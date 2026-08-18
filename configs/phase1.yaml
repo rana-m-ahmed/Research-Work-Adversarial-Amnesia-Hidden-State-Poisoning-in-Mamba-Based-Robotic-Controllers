@@ -1,0 +1,24 @@
+{
+  "phase": 1,
+  "dataset": {
+    "path_env": "HISPA_DATASET_PATH",
+    "read_only": true,
+    "expected_task": "Lift",
+    "expected_demo_count": 200
+  },
+  "split": {
+    "train_count": 140,
+    "validation_count": 30,
+    "test_count": 30,
+    "seed": 20260724,
+    "unit": "trajectory_id"
+  },
+  "observation": {
+    "expected_dimension": 55,
+    "normalization_epsilon": 1e-6
+  },
+  "evidence": {
+    "require_clean_worktree_for_finalization": true,
+    "overwrite_existing_run": false
+  }
+}
