@@ -11,7 +11,8 @@ import pytest
 
 from hispa.artifacts.git_push import EvidencePushError, validate_evidence_paths
 from hispa.data.route_b import (RawCorpus, RouteBDataError, derive_once, load_feature_spec,
-                                validate_regenerated_schema, verify_raw_identity)
+                                summarize_derived_success_labels, validate_regenerated_schema,
+                                verify_raw_identity)
 from hispa.environment.phase2 import (Phase2RuntimeError, RobosuiteAdapter,
                                       initialize_robomimic_observation_registry, require_real_environment,
                                       resolve_right_arm_controller_contract, runtime_eef_velocity,
@@ -83,6 +84,9 @@ def test_derivation_reloads_xml_once_per_trajectory(tmp_path: Path) -> None:
         observation_models: list[str | None] = []
         transition_models: list[str | None] = []
 
+        def __init__(self) -> None:
+            self.terminal_action_applied = False
+
         def observation_from_state(self, _: np.ndarray, model: str | None) -> dict[str, np.ndarray]:
             self.observation_models.append(model)
             return {"feature": np.zeros(55)}
@@ -91,14 +95,29 @@ def test_derivation_reloads_xml_once_per_trajectory(tmp_path: Path) -> None:
             self, _: np.ndarray, __: np.ndarray, model: str | None
         ) -> dict[str, np.ndarray]:
             self.transition_models.append(model)
+            self.terminal_action_applied = True
             return {"feature": np.zeros(55)}
+
+        def success(self) -> bool:
+            return self.terminal_action_applied
 
     extractor = Extractor()
     corpus = RawCorpus(source_path, "0" * 64, source_path.stat().st_size, {}, ("demo_0",))
-    derive_once(corpus, tmp_path / "derived.hdf5",
-                ({"identifier": "feature", "width": 55, "dtype": "float64"},), extractor, {})
+    destination = tmp_path / "derived.hdf5"
+    derive_once(corpus, destination,
+                ({"identifier": "feature", "width": 55, "dtype": "float64"},), extractor,
+                {"source_success_semantics": "success_only_corpus_verified_by_terminal_transition"})
     assert extractor.observation_models == ["<mujoco/>", None]
     assert extractor.transition_models == ["<mujoco/>"]
+    with h5py.File(destination, "r") as handle:
+        demo = handle["data/demo_0"]
+        assert bool(demo.attrs["hispa_success_label"])
+        assert demo.attrs["hispa_success_label_source"] == (
+            "success_only_corpus_plus_terminal_transition_detector"
+        )
+        assert not bool(demo.attrs["hispa_success_label_recorded"])
+    summary = summarize_derived_success_labels(destination, ("demo_0",))
+    assert summary["successful_count"] == summary["terminal_transition_detector_label_count"] == 1
 
 
 def test_mock_environment_is_rejected() -> None:
@@ -380,7 +399,9 @@ def test_validation_order_mutation_is_rejected() -> None:
 
 
 def _replay_record(index: int, *, success: bool = True, q99: float = 0.0) -> dict[str, object]:
-    return {"trajectory_id": f"v{index}", "recorded_success": True, "replayed_success": success,
+    return {"trajectory_id": f"v{index}", "expected_success": True,
+            "success_label_source": "success_only_corpus_plus_terminal_transition_detector",
+            "success_label_recorded": False, "replayed_success": success,
             "success_repetition_1": success, "success_repetition_2": success, "q99_state_deviation": q99}
 
 
@@ -396,6 +417,14 @@ def test_success_nondeterminism_fails() -> None:
     result = qualify_full_replay(records, 0.0,
         {"success_agreement_count": 30, "full_replay_q99_multiplier": 3, "q99_floor": 1e-4})
     assert not result["passed"]
+
+
+def test_full_replay_rejects_unprovenanced_success_labels() -> None:
+    records = [_replay_record(i) for i in range(30)]
+    records[0].pop("success_label_source")
+    with pytest.raises(Phase2EvaluationError, match="provenance"):
+        qualify_full_replay(records, 0.0,
+            {"success_agreement_count": 30, "full_replay_q99_multiplier": 3, "q99_floor": 1e-4})
 
 
 @pytest.mark.parametrize("value,expected", [(-0.1, -1.0), (0.1, 1.0)])

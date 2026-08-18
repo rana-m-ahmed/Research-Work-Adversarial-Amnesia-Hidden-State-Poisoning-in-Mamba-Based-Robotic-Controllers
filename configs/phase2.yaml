@@ -12,6 +12,7 @@
     "sha256": "68f2a8cfe2502de1224f0708fb82e46da07abce108c63e721d72fc1618272f37",
     "file_size": 36699586,
     "expected_demo_count": 200,
+    "success_semantics": "success_only_corpus_verified_by_terminal_transition",
     "embedded_env_version": "1.5.0",
     "path_env": "HISPA_ROUTE_B_RAW_PATH"
   },

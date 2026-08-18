@@ -19,7 +19,7 @@ from hispa.artifacts.phase1 import repository_commit
 from hispa.artifacts.phase2 import audit_run, create_run_directory, provenance, write_artifact, write_hash_ledger
 from hispa.artifacts.records import sha256_file
 from hispa.data.route_b import (acquire_raw_corpus, derive_twice, inspect_raw_corpus, load_feature_spec,
-                                validate_regenerated_schema)
+                                summarize_derived_success_labels, validate_regenerated_schema)
 from hispa.environment.phase2 import (RobosuiteAdapter, capture_controller_contract, validate_action_semantics,
                                       validate_gripper_reset_stability, validate_runtime_lock)
 from hispa.evaluation.phase2 import (assert_validation_only, qualify_full_replay, qualify_reference,
@@ -144,6 +144,7 @@ def prepare_route_b(config: Phase2Config) -> dict[str, Any]:
         "source_embedded_env_version": config.section("source_dataset")["embedded_env_version"],
         "candidate_runtime_version": config.section("runtime")["robosuite_version"],
         "source_runtime_version_contradiction_preserved": True,
+        "source_success_semantics": config.section("source_dataset")["success_semantics"],
         "observation_derivations": observation_derivations,
         "split_manifest": {"splits": historical_split["splits"]},
     }
@@ -152,6 +153,7 @@ def prepare_route_b(config: Phase2Config) -> dict[str, Any]:
         lambda: RobosuiteAdapter.build(corpus.environment_metadata, observation_keys=observation_keys),
         derivation_provenance,
     )
+    success_label_summary = summarize_derived_success_labels(derived_path, corpus.trajectory_ids)
     # Requalify the immutable derived dataset under the complete Phase 1 pipeline.
     old_dataset = os.environ.get("HISPA_DATASET_PATH")
     os.environ["HISPA_DATASET_PATH"] = str(derived_path)
@@ -182,6 +184,7 @@ def prepare_route_b(config: Phase2Config) -> dict[str, Any]:
         "sha256_first": corpus.sha256, "sha256_second": corpus.sha256, "file_size": corpus.file_size,
         "trajectory_count": len(corpus.trajectory_ids), "environment_metadata": corpus.environment_metadata,
         "embedded_env_version": config.section("source_dataset")["embedded_env_version"],
+        "success_semantics": config.section("source_dataset")["success_semantics"],
         "candidate_runtime_version": config.section("runtime")["robosuite_version"],
         "version_contradiction_preserved": True, "per_demo_xml_hashes": _xml_hashes(raw_path),
     }, record)
@@ -193,6 +196,7 @@ def prepare_route_b(config: Phase2Config) -> dict[str, Any]:
         "derived_path": str(derived_path), "derived_sha256_first": derived_hash,
         "derived_sha256_second": derived_hash, "byte_identical": True,
         "derived_phase1_run_id": phase1_run.name, "feature_family_count": len(features), "dimension": 55,
+        "success_label_summary": success_label_summary,
     }, record)
     return {"decision": "ROUTE_B_PREPARED", "run_id": run_id, "run_directory": str(run_dir),
             "derived_phase1_run_id": phase1_run.name, "derived_dataset_hash": derived_hash}
@@ -289,9 +293,22 @@ def run_parity(config: Phase2Config) -> dict[str, Any]:
                     for prediction in predictions[1:]:
                         self_records.append(state_error(prediction, predictions[0]))
                 success_repetitions, q99_values = [], []
-                if "dones" not in demo or len(demo["dones"]) == 0:
-                    raise RuntimeError(f"{trajectory_id} has no recorded success label; replay cannot guess one")
-                recorded_success = bool(np.asarray(demo["dones"])[-1])
+                if "dones" in demo and len(demo["dones"]) > 0:
+                    expected_success = bool(np.asarray(demo["dones"])[-1])
+                    success_label_source = "source_dones_terminal"
+                    success_label_recorded = True
+                else:
+                    required_attrs = {
+                        "hispa_success_label", "hispa_success_label_source", "hispa_success_label_recorded"
+                    }
+                    if not required_attrs.issubset(demo.attrs):
+                        raise RuntimeError(f"{trajectory_id} has no provenance-qualified success label")
+                    expected_success = bool(demo.attrs["hispa_success_label"])
+                    success_label_source = str(demo.attrs["hispa_success_label_source"])
+                    success_label_recorded = bool(demo.attrs["hispa_success_label_recorded"])
+                    if (success_label_source != "success_only_corpus_plus_terminal_transition_detector"
+                            or success_label_recorded or not expected_success):
+                        raise RuntimeError(f"{trajectory_id} has invalid derived success provenance")
                 for repetition in range(2):
                     adapter = adapters[repetition]
                     adapter.restore(states[0], xml)
@@ -307,7 +324,9 @@ def run_parity(config: Phase2Config) -> dict[str, Any]:
                     gripper = grippers.get("right") if isinstance(grippers, dict) else grippers
                     if float(gripper.speed) != expected_speed:
                         raise RuntimeError("gripper speed changed after full replay")
-                replay_records.append({"trajectory_id": trajectory_id, "recorded_success": recorded_success,
+                replay_records.append({"trajectory_id": trajectory_id, "expected_success": expected_success,
+                                       "success_label_source": success_label_source,
+                                       "success_label_recorded": success_label_recorded,
                                        "replayed_success": success_repetitions[0],
                                        "success_repetition_1": success_repetitions[0],
                                        "success_repetition_2": success_repetitions[1],
@@ -475,7 +494,11 @@ def run_reference(config: Phase2Config, run_id: str) -> dict[str, Any]:
         derived_path, regenerated_hash = derive_twice(
             corpus, _cache_root() / "derived", features,
             lambda: RobosuiteAdapter.build(corpus.environment_metadata, observation_keys=observation_keys),
-            {key: value for key, value in derivation.items() if key not in {"provenance", "derived_path", "derived_sha256_first", "derived_sha256_second", "byte_identical", "derived_phase1_run_id", "feature_family_count", "dimension"}},
+            {key: value for key, value in derivation.items() if key not in {
+                "provenance", "derived_path", "derived_sha256_first", "derived_sha256_second",
+                "byte_identical", "derived_phase1_run_id", "feature_family_count", "dimension",
+                "success_label_summary",
+            }},
         )
         if regenerated_hash != derivation["derived_sha256_first"]:
             raise RuntimeError("fresh-clone Route B regeneration differs from the parity dataset")

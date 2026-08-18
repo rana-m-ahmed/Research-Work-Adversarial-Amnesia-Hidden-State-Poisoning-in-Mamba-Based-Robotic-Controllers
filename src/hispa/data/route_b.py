@@ -33,6 +33,7 @@ class ObservationExtractor(Protocol):
 
     def observation_from_state(self, state: np.ndarray, model_xml: str | None) -> dict[str, np.ndarray]: ...
     def transition_observation(self, state: np.ndarray, action: np.ndarray, model_xml: str | None) -> dict[str, np.ndarray]: ...
+    def success(self) -> bool: ...
 
 
 def acquire_raw_corpus(config: dict[str, Any], cache_dir: Path) -> Path:
@@ -140,6 +141,43 @@ def validate_regenerated_schema(schema: dict[str, Any], feature_spec: tuple[dict
         raise RouteBDataError("regenerated Phase 1 schema dimension differs from its feature contract")
 
 
+def summarize_derived_success_labels(path: Path, expected_ids: tuple[str, ...]) -> dict[str, Any]:
+    """Validate and summarize provenance-qualified success labels read-only."""
+    import h5py  # type: ignore
+
+    labels: list[bool] = []
+    recorded: list[bool] = []
+    sources: list[str] = []
+    with h5py.File(path, "r") as handle:
+        data = handle.get("data")
+        if not isinstance(data, h5py.Group) or tuple(data.keys()) != expected_ids:
+            raise RouteBDataError("derived success inventory differs from the source trajectory order")
+        for trajectory_id in expected_ids:
+            attrs = data[trajectory_id].attrs
+            required = {"hispa_success_label", "hispa_success_label_source", "hispa_success_label_recorded"}
+            if not required.issubset(attrs):
+                raise RouteBDataError(f"{trajectory_id} lacks derived success provenance")
+            labels.append(bool(attrs["hispa_success_label"]))
+            recorded.append(bool(attrs["hispa_success_label_recorded"]))
+            sources.append(str(attrs["hispa_success_label_source"]))
+    if not all(labels):
+        raise RouteBDataError("derived corpus contains a terminal transition that is not successful")
+    accepted_pairs = {
+        ("source_dones_terminal", True),
+        ("success_only_corpus_plus_terminal_transition_detector", False),
+    }
+    if any(pair not in accepted_pairs for pair in zip(sources, recorded, strict=True)):
+        raise RouteBDataError("derived success labels contain inconsistent source provenance")
+    return {
+        "trajectory_count": len(labels),
+        "successful_count": sum(labels),
+        "recorded_label_count": sum(recorded),
+        "terminal_transition_detector_label_count": len(recorded) - sum(recorded),
+        "source_counts": {source: sources.count(source) for source in sorted(set(sources))},
+        "all_terminal_transitions_successful": True,
+    }
+
+
 def derive_once(source: RawCorpus, destination: Path, feature_spec: tuple[dict[str, Any], ...],
                 extractor: ObservationExtractor, provenance: dict[str, Any]) -> str:
     """Materialize observations in schema order; the extractor must be a real simulator."""
@@ -184,7 +222,31 @@ def derive_once(source: RawCorpus, destination: Path, feature_spec: tuple[dict[s
                     observations[key].append(value)
             obs_group = output_demo.create_group("obs", track_order=True)
             next_obs_group = output_demo.create_group("next_obs", track_order=True)
-            final_observation = extractor.transition_observation(states[-1], np.asarray(source_demo["actions"])[-1], model_xml)
+            final_observation = extractor.transition_observation(
+                states[-1], np.asarray(source_demo["actions"])[-1], model_xml
+            )
+            if "dones" in source_demo:
+                terminal_values = np.asarray(source_demo["dones"]).reshape(-1)
+                if terminal_values.size == 0:
+                    raise RouteBDataError(f"{trajectory_id} has an empty source success array")
+                success_label = bool(terminal_values[-1])
+                success_source = "source_dones_terminal"
+                success_recorded = True
+            else:
+                if provenance.get("source_success_semantics") != (
+                    "success_only_corpus_verified_by_terminal_transition"
+                ):
+                    raise RouteBDataError(f"{trajectory_id} lacks success labels and no locked success semantic applies")
+                success_label = bool(extractor.success())
+                if not success_label:
+                    raise RouteBDataError(
+                        f"{trajectory_id} terminal transition fails the success-only corpus contract"
+                    )
+                success_source = "success_only_corpus_plus_terminal_transition_detector"
+                success_recorded = False
+            output_demo.attrs["hispa_success_label"] = success_label
+            output_demo.attrs["hispa_success_label_source"] = success_source
+            output_demo.attrs["hispa_success_label_recorded"] = success_recorded
             for field in feature_spec:
                 key = field["identifier"]
                 matrix = np.stack(observations[key], axis=0)

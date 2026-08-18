@@ -27,7 +27,7 @@ class Phase2Config:
             raise ValueError("phase2 configuration has unknown or missing critical fields")
         expected = {
             "prerequisite": {"phase1_run_id", "dataset_hash", "required_decision", "required_route"},
-            "source_dataset": {"url", "revision", "sha256", "file_size", "expected_demo_count", "embedded_env_version", "path_env"},
+            "source_dataset": {"url", "revision", "sha256", "file_size", "expected_demo_count", "success_semantics", "embedded_env_version", "path_env"},
             "runtime": {"scientific_platform", "robosuite_commit", "robomimic_commit", "robosuite_version", "robomimic_version", "mujoco_version"},
             "derivation": {"accepted_schema", "expected_dimension", "repeat_count", "expected_action_dimension", "expected_state_dimension"},
             "parity": {"validation_trajectory_count", "minimum_transition_count", "self_replay_count", "reset_count", "median_multiplier", "median_floor", "q99_multiplier", "q99_floor", "full_replay_q99_multiplier", "success_agreement_count"},
@@ -40,6 +40,8 @@ class Phase2Config:
         source = payload["source_dataset"]
         if len(source["sha256"]) != 64 or source["file_size"] <= 0 or source["expected_demo_count"] != 200:
             raise ValueError("invalid locked Route B dataset identity")
+        if source["success_semantics"] != "success_only_corpus_verified_by_terminal_transition":
+            raise ValueError("Route B success-label semantics changed")
         runtime = payload["runtime"]
         if runtime["scientific_platform"] != "kaggle_linux" or runtime["mujoco_version"] != "3.2.3":
             raise ValueError("Phase 2 scientific runtime is not the locked Kaggle / MuJoCo runtime")

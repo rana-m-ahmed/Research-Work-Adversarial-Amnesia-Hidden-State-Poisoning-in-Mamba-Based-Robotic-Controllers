@@ -79,10 +79,21 @@ def qualify_full_replay(records: Iterable[dict[str, Any]], self_q99: float,
     limit = max(float(parity["full_replay_q99_multiplier"]) * float(self_q99), float(parity["q99_floor"]))
     if len(items) != expected:
         raise Phase2EvaluationError(f"full replay coverage must be {expected}/{expected}")
-    agreements = sum(bool(item.get("recorded_success")) == bool(item.get("replayed_success")) for item in items)
+    allowed_sources = {
+        "source_dones_terminal",
+        "success_only_corpus_plus_terminal_transition_detector",
+    }
+    if any(item.get("success_label_source") not in allowed_sources for item in items):
+        raise Phase2EvaluationError("full replay success labels lack accepted provenance")
+    if any(not isinstance(item.get("expected_success"), (bool, np.bool_)) for item in items):
+        raise Phase2EvaluationError("full replay expected success labels are malformed")
+    agreements = sum(bool(item["expected_success"]) == bool(item.get("replayed_success")) for item in items)
     deterministic = all(item.get("success_repetition_1") == item.get("success_repetition_2") for item in items)
     within = all(np.isfinite(item.get("q99_state_deviation", np.nan)) and item["q99_state_deviation"] <= limit for item in items)
+    source_counts = {source: sum(item["success_label_source"] == source for item in items)
+                     for source in sorted(allowed_sources)}
     return {"trajectory_count": len(items), "success_agreements": agreements, "required_agreements": expected,
+            "success_label_source_counts": source_counts,
             "state_q99_limit": limit, "deterministic_success": deterministic,
             "all_state_deviations_within_limit": within,
             "passed": agreements == expected and deterministic and within}
