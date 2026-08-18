@@ -95,4 +95,8 @@ def test_evidence_bundle_is_valid_and_contains_manifest(tmp_path):
 def test_notebook_has_clean_clickable_bundle_cell():
     notebook = json.loads((Path(__file__).parents[2] / "notebooks/00_dataset_lineage_and_schema.ipynb").read_text(encoding="utf-8"))
     assert all(cell.get("execution_count") is None and not cell.get("outputs") for cell in notebook["cells"] if cell["cell_type"] == "code")
+    all_code = "\n".join("".join(cell["source"]) for cell in notebook["cells"] if cell["cell_type"] == "code")
     assert "FileLink" in "".join(notebook["cells"][-1]["source"])
+    assert "git', 'clone'" in all_code
+    assert "HISPA_DATASET_INPUT_ROOT" in all_code
+    assert "GITHUB_TOKEN" in all_code
