@@ -10,7 +10,7 @@ from typing import Any
 import numpy as np
 
 from hispa.artifacts.phase1 import create_run_directory, provenance, validate_run, write_artifact, write_hash_manifest
-from hispa.data.phase1 import Phase1DataError, create_split, inspect_dataset, resolve_dataset_path, training_normalization
+from hispa.data.phase1 import Phase1DataError, create_split, inspect_dataset, resolve_dataset_path, training_normalization, validate_finite_samples
 from hispa.governance.authorization import AuthorizationState
 from hispa.governance.phase1 import Phase1Config
 from hispa.observations.phase1 import build_schema, dependency_graph, independent_reconstruction
@@ -34,6 +34,7 @@ def run_real(config: Phase1Config) -> dict[str, Any]:
         raise Phase1DataError(f"PROTOCOL_MISMATCH: expected task {config.dataset['expected_task']}, found {metadata['task_name']}")
     split = create_split([item["trajectory_id"] for item in inventory], seed=config.split["seed"],
                          train_count=config.split["train_count"], validation_count=config.split["validation_count"], test_count=config.split["test_count"])
+    validate_finite_samples(access.path, split["splits"]["train"] + split["splits"]["validation"])
     schema = build_schema(access.path, split["splits"]["train"][0], access.sha256, metadata["environment_metadata"], config.observation["expected_dimension"])
     reconstruction = independent_reconstruction(access.path, split["splits"]["train"][0], 0, schema)
     if not reconstruction["passed"]:

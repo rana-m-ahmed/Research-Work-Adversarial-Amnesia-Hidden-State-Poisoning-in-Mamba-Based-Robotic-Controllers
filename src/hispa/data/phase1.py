@@ -164,6 +164,19 @@ def create_split(ids: Iterable[str], *, seed: int, train_count: int, validation_
             "ordered_id_hashes": {name: hashlib.sha256("\n".join(values).encode()).hexdigest() for name, values in split.items()}}
 
 
+def validate_finite_samples(path: Path, trajectory_ids: list[str]) -> None:
+    """Validate data values only for the unlocked training/validation IDs."""
+    import h5py  # type: ignore
+    with h5py.File(path, "r") as handle:
+        for demo_id in trajectory_ids:
+            group = handle[f"data/{demo_id}"]
+            arrays = [group["actions"]] + [group["obs"][key] for key in group["obs"].keys()]
+            for dataset in arrays:
+                value = np.asarray(dataset)
+                if np.issubdtype(value.dtype, np.number) and not np.isfinite(value).all():
+                    raise Phase1DataError(f"non-finite values in unlocked trajectory {demo_id}")
+
+
 def training_normalization(path: Path, train_ids: list[str], epsilon: float) -> tuple[dict[str, Any], dict[str, np.ndarray]]:
     import h5py  # type: ignore
     if not train_ids:

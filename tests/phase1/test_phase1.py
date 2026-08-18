@@ -1,6 +1,6 @@
 import pytest
 
-from hispa.data.phase1 import Phase1DataError, create_split, resolve_dataset_path
+from hispa.data.phase1 import Phase1DataError, create_split, resolve_dataset_path, validate_finite_samples
 from hispa.observations.phase1 import validate_schema
 
 
@@ -44,3 +44,26 @@ def test_invalid_schema_is_rejected(bad_schema):
 def test_test_ids_do_not_overlap_training_ids():
     split = create_split([str(i) for i in range(200)], seed=1, train_count=140, validation_count=30, test_count=30)
     assert not set(split["splits"]["train"]).intersection(split["splits"]["test_locked"])
+
+
+def test_finite_validation_does_not_require_locked_test_values(tmp_path):
+    h5py = pytest.importorskip("h5py")
+    path = tmp_path / "fixture.hdf5"
+    with h5py.File(path, "w") as handle:
+        demo = handle.create_group("data/demo_0")
+        demo.create_dataset("actions", data=[[0.0] * 7])
+        obs = demo.create_group("obs")
+        obs.create_dataset("fixture_feature", data=[[0.0, 1.0]])
+    validate_finite_samples(path, ["demo_0"])
+
+
+def test_nonfinite_unlocked_data_is_rejected(tmp_path):
+    h5py = pytest.importorskip("h5py")
+    path = tmp_path / "fixture.hdf5"
+    with h5py.File(path, "w") as handle:
+        demo = handle.create_group("data/demo_0")
+        demo.create_dataset("actions", data=[[float("nan")] * 7])
+        obs = demo.create_group("obs")
+        obs.create_dataset("fixture_feature", data=[[0.0]])
+    with pytest.raises(Phase1DataError, match="non-finite"):
+        validate_finite_samples(path, ["demo_0"])
