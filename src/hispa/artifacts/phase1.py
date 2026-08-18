@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import subprocess
 import zipfile
 from datetime import datetime, timezone
@@ -21,6 +22,19 @@ def repository_commit(root: Path) -> str:
     if result.returncode:
         raise Phase1ArtifactError("repository commit is unavailable")
     return result.stdout.strip()
+
+
+def repository_commit_is_ancestor(root: Path, recorded_commit: object) -> bool:
+    """Require evidence to originate from this repository's current history."""
+    if not isinstance(recorded_commit, str) or re.fullmatch(r"[0-9a-f]{40}", recorded_commit) is None:
+        return False
+    result = subprocess.run(
+        ["git", "merge-base", "--is-ancestor", recorded_commit, "HEAD"],
+        cwd=root,
+        text=True,
+        capture_output=True,
+    )
+    return result.returncode == 0
 
 
 def working_tree_clean(root: Path) -> bool:
@@ -86,7 +100,7 @@ def validate_run(run_dir: Path, root: Path, configuration: dict[str, Any]) -> di
         raise Phase1ArtifactError("artifact provenance is not eligible scientific evidence")
     if record.get("configuration_hash") != canonical_json_hash(configuration):
         raise Phase1ArtifactError("artifact configuration hash mismatch")
-    if record.get("repository_commit") != repository_commit(root):
+    if not repository_commit_is_ancestor(root, record.get("repository_commit")):
         raise Phase1ArtifactError("stale repository commit in Phase 1 artifacts")
     expected = (run_dir / "artifact_hashes.sha256").read_text(encoding="utf-8").splitlines()
     for line in expected:

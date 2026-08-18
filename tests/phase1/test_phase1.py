@@ -3,7 +3,7 @@ import json
 import zipfile
 from pathlib import Path
 
-from hispa.artifacts.phase1 import package_evidence_bundle
+from hispa.artifacts.phase1 import package_evidence_bundle, repository_commit, repository_commit_is_ancestor
 from hispa.data.phase1 import DatasetAccess, Phase1DataError, create_split, inspect_dataset, resolve_dataset_path, validate_finite_samples
 from hispa.observations.phase1 import canonical_loader_spec, validate_schema
 
@@ -110,6 +110,13 @@ def test_evidence_bundle_is_valid_and_contains_manifest(tmp_path):
     assert zipfile.is_zipfile(bundle)
     with zipfile.ZipFile(bundle) as archive:
         assert {"artifact_hashes.sha256", "input.json"}.issubset(archive.namelist())
+
+
+def test_evidence_commit_must_be_in_current_repository_history():
+    root = Path(__file__).parents[2]
+    assert repository_commit_is_ancestor(root, repository_commit(root))
+    assert not repository_commit_is_ancestor(root, "0" * 40)
+    assert not repository_commit_is_ancestor(root, "not-a-commit")
 
 
 def test_notebook_has_clean_clickable_bundle_cell():

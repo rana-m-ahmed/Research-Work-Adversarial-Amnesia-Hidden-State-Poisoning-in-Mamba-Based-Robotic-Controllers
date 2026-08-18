@@ -1,0 +1,159 @@
+{
+  "canonical_loader_identifier": "hdf5_observation_group_key_iteration",
+  "dataset_hash": "18106c8c072020672fecdd2a9ffbfe7dc656823cb877f972ade7fad34d2a5b74",
+  "environment_metadata_hash": "11cc4e3b61d2adaabaf1965cb15bd06ea4bba9bf93ed898de2cce5b25d5157fd",
+  "features": [
+    {
+      "dependency_classification": "unresolved",
+      "dtype": "float64",
+      "end_offset": 10,
+      "identifier": "object",
+      "normalization_rule": "training_only_zscore",
+      "raw_unit_interpretation": "UNRESOLVED",
+      "source_dataset": "data/demo_52/obs/object",
+      "start_offset": 0,
+      "width": 10
+    },
+    {
+      "dependency_classification": "unresolved",
+      "dtype": "float64",
+      "end_offset": 13,
+      "identifier": "robot0_eef_pos",
+      "normalization_rule": "training_only_zscore",
+      "raw_unit_interpretation": "UNRESOLVED",
+      "source_dataset": "data/demo_52/obs/robot0_eef_pos",
+      "start_offset": 10,
+      "width": 3
+    },
+    {
+      "dependency_classification": "unresolved",
+      "dtype": "float64",
+      "end_offset": 17,
+      "identifier": "robot0_eef_quat",
+      "normalization_rule": "training_only_zscore",
+      "raw_unit_interpretation": "UNRESOLVED",
+      "source_dataset": "data/demo_52/obs/robot0_eef_quat",
+      "start_offset": 13,
+      "width": 4
+    },
+    {
+      "dependency_classification": "unresolved",
+      "dtype": "float64",
+      "end_offset": 20,
+      "identifier": "robot0_eef_vel_ang",
+      "normalization_rule": "training_only_zscore",
+      "raw_unit_interpretation": "UNRESOLVED",
+      "source_dataset": "data/demo_52/obs/robot0_eef_vel_ang",
+      "start_offset": 17,
+      "width": 3
+    },
+    {
+      "dependency_classification": "unresolved",
+      "dtype": "float64",
+      "end_offset": 23,
+      "identifier": "robot0_eef_vel_lin",
+      "normalization_rule": "training_only_zscore",
+      "raw_unit_interpretation": "UNRESOLVED",
+      "source_dataset": "data/demo_52/obs/robot0_eef_vel_lin",
+      "start_offset": 20,
+      "width": 3
+    },
+    {
+      "dependency_classification": "unresolved",
+      "dtype": "float64",
+      "end_offset": 25,
+      "identifier": "robot0_gripper_qpos",
+      "normalization_rule": "training_only_zscore",
+      "raw_unit_interpretation": "UNRESOLVED",
+      "source_dataset": "data/demo_52/obs/robot0_gripper_qpos",
+      "start_offset": 23,
+      "width": 2
+    },
+    {
+      "dependency_classification": "unresolved",
+      "dtype": "float64",
+      "end_offset": 27,
+      "identifier": "robot0_gripper_qvel",
+      "normalization_rule": "training_only_zscore",
+      "raw_unit_interpretation": "UNRESOLVED",
+      "source_dataset": "data/demo_52/obs/robot0_gripper_qvel",
+      "start_offset": 25,
+      "width": 2
+    },
+    {
+      "dependency_classification": "unresolved",
+      "dtype": "float64",
+      "end_offset": 34,
+      "identifier": "robot0_joint_pos",
+      "normalization_rule": "training_only_zscore",
+      "raw_unit_interpretation": "UNRESOLVED",
+      "source_dataset": "data/demo_52/obs/robot0_joint_pos",
+      "start_offset": 27,
+      "width": 7
+    },
+    {
+      "dependency_classification": "unresolved",
+      "dtype": "float64",
+      "end_offset": 41,
+      "identifier": "robot0_joint_pos_cos",
+      "normalization_rule": "training_only_zscore",
+      "raw_unit_interpretation": "UNRESOLVED",
+      "source_dataset": "data/demo_52/obs/robot0_joint_pos_cos",
+      "start_offset": 34,
+      "width": 7
+    },
+    {
+      "dependency_classification": "unresolved",
+      "dtype": "float64",
+      "end_offset": 48,
+      "identifier": "robot0_joint_pos_sin",
+      "normalization_rule": "training_only_zscore",
+      "raw_unit_interpretation": "UNRESOLVED",
+      "source_dataset": "data/demo_52/obs/robot0_joint_pos_sin",
+      "start_offset": 41,
+      "width": 7
+    },
+    {
+      "dependency_classification": "unresolved",
+      "dtype": "float64",
+      "end_offset": 55,
+      "identifier": "robot0_joint_vel",
+      "normalization_rule": "training_only_zscore",
+      "raw_unit_interpretation": "UNRESOLVED",
+      "source_dataset": "data/demo_52/obs/robot0_joint_vel",
+      "start_offset": 48,
+      "width": 7
+    }
+  ],
+  "final_dimension": 55,
+  "ordered_keys": [
+    "object",
+    "robot0_eef_pos",
+    "robot0_eef_quat",
+    "robot0_eef_vel_ang",
+    "robot0_eef_vel_lin",
+    "robot0_gripper_qpos",
+    "robot0_gripper_qvel",
+    "robot0_joint_pos",
+    "robot0_joint_pos_cos",
+    "robot0_joint_pos_sin",
+    "robot0_joint_vel"
+  ],
+  "provenance": {
+    "artifact_schema_version": "phase1/v1",
+    "configuration_hash": "576b8900e05838cc2eda005c0696e827f72e787b17bdca398a602fb281379b16",
+    "dataset_hash": "18106c8c072020672fecdd2a9ffbfe7dc656823cb877f972ade7fad34d2a5b74",
+    "producer_command": "python -m hispa.cli.phase1 --run",
+    "repository_commit": "ecb91410b84b4901ee807b5d5b242366b65ab007",
+    "run_id": "20260818T153413Z",
+    "runtime_information": {
+      "python": "3.12.13 (main, Mar  4 2026, 09:23:07) [GCC 11.4.0]"
+    },
+    "scientific_evidence": true,
+    "synthetic_fixture": false,
+    "timestamp_utc": "2026-08-18T15:34:13.264045+00:00",
+    "working_tree_clean": true
+  },
+  "schema_hash": "f82c8d0432fa921b6cfdeee6924d302fe5e22a8234b4802de054ea8c20e02f37",
+  "schema_version": "phase1/v1"
+}
