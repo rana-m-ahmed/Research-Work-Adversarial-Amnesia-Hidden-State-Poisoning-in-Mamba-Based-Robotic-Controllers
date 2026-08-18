@@ -100,3 +100,4 @@ def test_notebook_has_clean_clickable_bundle_cell():
     assert "git', 'clone'" in all_code
     assert "HISPA_DATASET_INPUT_ROOT" in all_code
     assert "GITHUB_TOKEN" in all_code
+    assert "GIT_CONFIG_KEY_0" in all_code
