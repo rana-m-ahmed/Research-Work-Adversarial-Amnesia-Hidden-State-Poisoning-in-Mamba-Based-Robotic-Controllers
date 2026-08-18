@@ -86,10 +86,13 @@ def inspect_dataset(access: DatasetAccess) -> tuple[dict[str, Any], list[dict[st
     import h5py  # type: ignore
     with h5py.File(access.path, "r") as handle:
         root_attrs = _attrs(handle)
-        env_args = _json_metadata(root_attrs, "env_args", "environment_metadata")
         demos = handle.get("data")
         if demos is None or not isinstance(demos, h5py.Group):
             raise Phase1DataError("HDF5 dataset has no /data demonstration group")
+        data_attrs = _attrs(demos)
+        env_args = _json_metadata(data_attrs, "env_args", "environment_metadata")
+        if env_args == UNRESOLVED:
+            env_args = _json_metadata(root_attrs, "env_args", "environment_metadata")
         demo_ids = list(demos.keys())
         if len(set(demo_ids)) != len(demo_ids):
             raise Phase1DataError("duplicate trajectory IDs")
@@ -125,6 +128,7 @@ def inspect_dataset(access: DatasetAccess) -> tuple[dict[str, Any], list[dict[st
             raise Phase1DataError("inconsistent action dimension")
         metadata = {"filename": access.filename, "resolved_path": str(access.path), "file_size": access.file_size,
             "sha256": access.sha256, "hdf5_version": access.hdf5_version, "root_attributes": root_attrs,
+            "data_group_attributes": data_attrs, "environment_metadata_source": "/data.attrs" if _json_metadata(data_attrs, "env_args", "environment_metadata") != UNRESOLVED else "/.attrs",
             "environment_metadata": env_args, "task_name": _metadata_value(env_args, "env_name", "task", "task_name"),
             "dataset_type": _metadata_value(env_args, "type", "dataset_type"),
             "robot_name": _metadata_value(env_args, "robots", "robot", "robot_name"),
@@ -146,6 +150,11 @@ def _metadata_value(metadata: Any, *keys: str) -> Any:
     for key in keys:
         if key in metadata:
             return metadata[key]
+    for value in metadata.values():
+        if isinstance(value, dict):
+            nested = _metadata_value(value, *keys)
+            if nested != UNRESOLVED:
+                return nested
     return UNRESOLVED
 
 

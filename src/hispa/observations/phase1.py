@@ -11,30 +11,36 @@ import numpy as np
 from hispa.data.phase1 import Phase1DataError, UNRESOLVED
 
 
-def canonical_loader_spec(path: Path, trajectory_id: str, environment_metadata: dict[str, Any]) -> list[dict[str, Any]]:
+def canonical_loader_spec(path: Path, trajectory_id: str, environment_metadata: dict[str, Any]) -> tuple[list[dict[str, Any]], str]:
     import h5py  # type: ignore
     declared_order = environment_metadata.get("observation_keys") or environment_metadata.get("obs_keys")
-    if not isinstance(declared_order, list) or not all(isinstance(key, str) for key in declared_order):
-        raise Phase1DataError("canonical observation order is unresolved in dataset metadata")
     with h5py.File(path, "r") as handle:
         obs = handle[f"data/{trajectory_id}/obs"]
-        if set(declared_order) != set(obs.keys()):
-            raise Phase1DataError("declared canonical observation order does not match dataset observation keys")
-        return [{"identifier": key, "width": int(np.prod(obs[key].shape[1:])), "dtype": str(obs[key].dtype),
-                 "source_dataset": f"data/{trajectory_id}/obs/{key}"} for key in declared_order]
+        stored_order = list(obs.keys())
+        if isinstance(declared_order, list) and all(isinstance(key, str) for key in declared_order):
+            if set(declared_order) != set(stored_order):
+                raise Phase1DataError("declared canonical observation order does not match dataset observation keys")
+            order, source = declared_order, "dataset_environment_metadata_observation_keys"
+        else:
+            # Mirrors the canonical HDF5 loader's direct group-key iteration; no sorting or key names are introduced.
+            order, source = stored_order, "hdf5_observation_group_key_iteration"
+        fields = [{"identifier": key, "width": int(np.prod(obs[key].shape[1:])), "dtype": str(obs[key].dtype),
+                   "source_dataset": f"data/{trajectory_id}/obs/{key}"} for key in order]
+        return fields, source
 
 
 def build_schema(path: Path, trajectory_id: str, dataset_hash: str, environment_metadata: dict[str, Any], expected_dimension: int) -> dict[str, Any]:
     fields, offset = [], 0
-    for source in canonical_loader_spec(path, trajectory_id, environment_metadata):
-        width = source["width"]
-        field = source | {"start_offset": offset, "end_offset": offset + width,
+    loader_fields, loader_identifier = canonical_loader_spec(path, trajectory_id, environment_metadata)
+    for source_field in loader_fields:
+        width = source_field["width"]
+        field = source_field | {"start_offset": offset, "end_offset": offset + width,
             "normalization_rule": "training_only_zscore", "dependency_classification": "unresolved",
             "raw_unit_interpretation": UNRESOLVED}
         fields.append(field)
         offset += width
     schema = {"schema_version": "phase1/v1", "dataset_hash": dataset_hash,
-        "canonical_loader_identifier": "dataset_environment_metadata_observation_keys", "ordered_keys": [item["identifier"] for item in fields],
+        "canonical_loader_identifier": loader_identifier, "ordered_keys": [item["identifier"] for item in fields],
         "features": fields, "environment_metadata_hash": hashlib.sha256(json.dumps(environment_metadata, sort_keys=True, default=str).encode()).hexdigest(),
         "final_dimension": offset}
     validate_schema(schema, expected_dimension)

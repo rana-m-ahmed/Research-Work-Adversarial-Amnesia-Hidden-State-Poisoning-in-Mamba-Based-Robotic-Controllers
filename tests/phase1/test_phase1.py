@@ -4,7 +4,7 @@ import zipfile
 from pathlib import Path
 
 from hispa.artifacts.phase1 import package_evidence_bundle
-from hispa.data.phase1 import Phase1DataError, create_split, resolve_dataset_path, validate_finite_samples
+from hispa.data.phase1 import DatasetAccess, Phase1DataError, create_split, inspect_dataset, resolve_dataset_path, validate_finite_samples
 from hispa.observations.phase1 import canonical_loader_spec, validate_schema
 
 
@@ -73,14 +73,34 @@ def test_nonfinite_unlocked_data_is_rejected(tmp_path):
         validate_finite_samples(path, ["demo_0"])
 
 
-def test_unresolved_order_is_fail_closed(tmp_path):
+def test_canonical_order_uses_direct_hdf5_group_iteration(tmp_path):
     h5py = pytest.importorskip("h5py")
     path = tmp_path / "fixture.hdf5"
     with h5py.File(path, "w") as handle:
         obs = handle.create_group("data/demo_0/obs")
         obs.create_dataset("x", data=[[1.0]])
-    with pytest.raises(Phase1DataError, match="order is unresolved"):
-        canonical_loader_spec(path, "demo_0", {})
+    fields, source = canonical_loader_spec(path, "demo_0", {})
+    assert [field["identifier"] for field in fields] == ["x"]
+    assert source == "hdf5_observation_group_key_iteration"
+
+
+def test_robomimic_env_args_are_read_from_data_group(tmp_path):
+    h5py = pytest.importorskip("h5py")
+    path = tmp_path / "fixture.hdf5"
+    with h5py.File(path, "w") as handle:
+        data = handle.create_group("data")
+        data.attrs["env_args"] = json.dumps({"env_name": "Lift", "env_kwargs": {"robots": ["Panda"], "controller_configs": {"type": "OSC_POSE"}}})
+        demo = data.create_group("demo_0")
+        demo.create_dataset("actions", data=[[0.0] * 7])
+        demo.create_dataset("states", data=[[0.0]])
+        obs = demo.create_group("obs")
+        obs.create_dataset("fixture_feature", data=[[0.0]])
+    access = DatasetAccess(path, path.name, path.stat().st_size, "fixture-hash", str(h5py.version.version))
+    metadata, inventory = inspect_dataset(access)
+    assert metadata["task_name"] == "Lift"
+    assert metadata["controller_configuration"] == {"type": "OSC_POSE"}
+    assert metadata["environment_metadata_source"] == "/data.attrs"
+    assert len(inventory) == 1
 
 
 def test_evidence_bundle_is_valid_and_contains_manifest(tmp_path):
@@ -104,5 +124,6 @@ def test_notebook_has_clean_clickable_bundle_cell():
     assert "/kaggle/input/datasets/sabahatabbas/robomimic-lift-dataset" in all_code
     assert "GITHUB_TOKEN" in all_code
     assert "GIT_CONFIG_KEY_0" in all_code
+    assert "pull', '--ff-only'" in all_code
     assert "HISPA_REPOSITORY_URL" not in all_code
     assert "Research-Work-Adversarial-Amnesia-Hidden-State-Poisoning-in-Mamba-Based-Robotic-Controllers.git" in all_code
