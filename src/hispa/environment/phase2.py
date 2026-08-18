@@ -218,13 +218,38 @@ def require_real_environment(environment: Any) -> None:
         raise Phase2RuntimeError("real environment lacks reset_to or step")
 
 
+def initialize_robomimic_observation_registry(observation_keys: tuple[str, ...]) -> dict[str, list[str]]:
+    """Initialize Robomimic's global modality map from the generated schema."""
+    if not observation_keys or len(observation_keys) != len(set(observation_keys)):
+        raise Phase2RuntimeError("observation registry requires unique generated schema keys")
+    if any(not isinstance(key, str) or not key for key in observation_keys):
+        raise Phase2RuntimeError("observation registry contains an invalid generated schema key")
+    obs_utils = importlib.import_module("robomimic.utils.obs_utils")
+    initializer = getattr(obs_utils, "initialize_obs_utils_with_obs_specs", None)
+    if not callable(initializer):
+        raise Phase2RuntimeError("pinned Robomimic observation initializer is unavailable")
+    specification = {"obs": {"low_dim": list(observation_keys), "rgb": [], "depth": []}}
+    initializer(specification)
+    mapping = getattr(obs_utils, "OBS_KEYS_TO_MODALITIES", None)
+    if not isinstance(mapping, Mapping) or any(mapping.get(key) != "low_dim" for key in observation_keys):
+        raise Phase2RuntimeError("Robomimic observation registry initialization did not take effect")
+    return specification["obs"]
+
+
 @dataclass
 class RobosuiteAdapter:
     environment: Any
     expected_gripper_speed: float | None = None
 
     @classmethod
-    def build(cls, env_metadata: dict[str, Any], *, seed: int | None = None) -> "RobosuiteAdapter":
+    def build(
+        cls,
+        env_metadata: dict[str, Any],
+        *,
+        observation_keys: tuple[str, ...],
+        seed: int | None = None,
+    ) -> "RobosuiteAdapter":
+        initialize_robomimic_observation_registry(observation_keys)
         module = importlib.import_module("robomimic.envs.env_robosuite")
         env_name = env_metadata.get("env_name")
         env_kwargs = env_metadata.get("env_kwargs")

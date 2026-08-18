@@ -17,7 +17,7 @@ import numpy as np
 from hispa.artifacts.git_push import push_evidence
 from hispa.artifacts.phase1 import repository_commit
 from hispa.artifacts.phase2 import audit_run, create_run_directory, provenance, write_artifact, write_hash_ledger
-from hispa.artifacts.records import atomic_json_write, sha256_file
+from hispa.artifacts.records import sha256_file
 from hispa.data.route_b import (acquire_raw_corpus, derive_twice, inspect_raw_corpus, load_feature_spec,
                                 validate_regenerated_schema)
 from hispa.environment.phase2 import (RobosuiteAdapter, capture_controller_contract, validate_action_semantics,
@@ -118,15 +118,20 @@ def prepare_route_b(config: Phase2Config) -> dict[str, Any]:
     corpus = inspect_raw_corpus(raw_path, config.section("source_dataset"))
     accepted_schema = (ROOT / config.section("derivation")["accepted_schema"]).resolve()
     features = load_feature_spec(accepted_schema, config.section("derivation")["expected_dimension"])
+    observation_keys = tuple(field["identifier"] for field in features)
     historical_split = _json(ROOT / "artifacts" / "phase1" / "runs" / prerequisite.phase1_run_id / "split_manifest.json")
     base_commit = repository_commit(ROOT)
     run_id, run_dir = create_run_directory(ROOT)
-    adapter = RobosuiteAdapter.build(corpus.environment_metadata)
-    derived_environment_metadata = adapter.environment.serialize()
-    controller = capture_controller_contract(adapter)
-    action_semantics = validate_action_semantics(adapter, controller)
-    reset = validate_gripper_reset_stability(adapter, controller["gripper_speed"], config.section("parity")["reset_count"])
-    adapter.close()
+    adapter = RobosuiteAdapter.build(corpus.environment_metadata, observation_keys=observation_keys)
+    try:
+        derived_environment_metadata = adapter.environment.serialize()
+        controller = capture_controller_contract(adapter)
+        action_semantics = validate_action_semantics(adapter, controller)
+        reset = validate_gripper_reset_stability(
+            adapter, controller["gripper_speed"], config.section("parity")["reset_count"]
+        )
+    finally:
+        adapter.close()
     derivation_provenance = {
         "source_sha256": corpus.sha256,
         "schema_hash": _json(accepted_schema)["schema_hash"],
@@ -141,7 +146,9 @@ def prepare_route_b(config: Phase2Config) -> dict[str, Any]:
         "split_manifest": {"splits": historical_split["splits"]},
     }
     derived_path, derived_hash = derive_twice(
-        corpus, cache / "derived", features, lambda: RobosuiteAdapter.build(corpus.environment_metadata), derivation_provenance
+        corpus, cache / "derived", features,
+        lambda: RobosuiteAdapter.build(corpus.environment_metadata, observation_keys=observation_keys),
+        derivation_provenance,
     )
     # Requalify the immutable derived dataset under the complete Phase 1 pipeline.
     old_dataset = os.environ.get("HISPA_DATASET_PATH")
@@ -227,11 +234,16 @@ def run_parity(config: Phase2Config) -> dict[str, Any]:
     if sha256_file(derived_path) != derivation["derived_sha256_first"]:
         raise RuntimeError("derived dataset cache changed after preparation")
     phase1_run = ROOT / "artifacts" / "phase1" / "runs" / derivation["derived_phase1_run_id"]
+    features = load_feature_spec(
+        phase1_run / "observation_schema.json", config.section("derivation")["expected_dimension"]
+    )
+    observation_keys = tuple(field["identifier"] for field in features)
     split = _json(phase1_run / "split_manifest.json")
     validation_ids = assert_validation_only(split["splits"]["validation"], split)
     env_metadata = _json(run_dir / "source_dataset_manifest.json")["environment_metadata"]
     parity = config.section("parity")
-    adapters = [RobosuiteAdapter.build(env_metadata) for _ in range(parity["self_replay_count"])]
+    adapters = [RobosuiteAdapter.build(env_metadata, observation_keys=observation_keys)
+                for _ in range(parity["self_replay_count"])]
     controller = _json(run_dir / "controller_contract.json")
     expected_speed = controller["gripper_speed"]
     candidate_records: list[dict[str, Any]] = []
@@ -362,11 +374,13 @@ def _trajectory_validation_records(candidates: list[tuple[int, Path]]) -> tuple[
     return records, detail
 
 
-def _initial_state_manifest(env_metadata: dict[str, Any], seeds: list[int]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+def _initial_state_manifest(
+    env_metadata: dict[str, Any], seeds: list[int], observation_keys: tuple[str, ...]
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     private: list[dict[str, Any]] = []
     public: list[dict[str, Any]] = []
     for index, seed in enumerate(seeds):
-        adapter = RobosuiteAdapter.build(env_metadata, seed=seed)
+        adapter = RobosuiteAdapter.build(env_metadata, observation_keys=observation_keys, seed=seed)
         try:
             base = getattr(adapter.environment, "env", adapter.environment)
             adapter.environment.reset()
@@ -382,11 +396,16 @@ def _initial_state_manifest(env_metadata: dict[str, Any], seeds: list[int]) -> t
     return private, public
 
 
-def _evaluate_reference(checkpoint: Path, env_metadata: dict[str, Any], initial_states: list[dict[str, Any]],
-                        horizon: int) -> list[dict[str, Any]]:
+def _evaluate_reference(
+    checkpoint: Path,
+    env_metadata: dict[str, Any],
+    initial_states: list[dict[str, Any]],
+    horizon: int,
+    observation_keys: tuple[str, ...],
+) -> list[dict[str, Any]]:
     from robomimic.utils.file_utils import policy_from_checkpoint  # type: ignore
     policy, _ = policy_from_checkpoint(ckpt_path=str(checkpoint), verbose=False)
-    adapter = RobosuiteAdapter.build(env_metadata)
+    adapter = RobosuiteAdapter.build(env_metadata, observation_keys=observation_keys)
     records: list[dict[str, Any]] = []
     try:
         for initial in initial_states:
@@ -425,6 +444,9 @@ def run_reference(config: Phase2Config, run_id: str) -> dict[str, Any]:
         raise RuntimeError("reference training is forbidden until real parity evidence passes")
     source_manifest = _json(run_dir / "source_dataset_manifest.json")
     derivation = _json(run_dir / "derivation_manifest.json")
+    schema_path = ROOT / "artifacts" / "phase1" / "runs" / derivation["derived_phase1_run_id"] / "observation_schema.json"
+    features = load_feature_spec(schema_path, config.section("derivation")["expected_dimension"])
+    observation_keys = tuple(field["identifier"] for field in features)
     current_runtime_hash = hashlib.sha256(json.dumps(current_runtime, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
     if current_runtime_hash != derivation["runtime_manifest_hash"]:
         raise RuntimeError("reference runtime differs from the complete parity runtime lock")
@@ -432,10 +454,9 @@ def run_reference(config: Phase2Config, run_id: str) -> dict[str, Any]:
     if not derived_path.is_file():
         raw_path = acquire_raw_corpus(config.section("source_dataset"), _cache_root() / "source")
         corpus = inspect_raw_corpus(raw_path, config.section("source_dataset"))
-        schema_path = ROOT / "artifacts" / "phase1" / "runs" / derivation["derived_phase1_run_id"] / "observation_schema.json"
-        features = load_feature_spec(schema_path, config.section("derivation")["expected_dimension"])
         derived_path, regenerated_hash = derive_twice(
-            corpus, _cache_root() / "derived", features, lambda: RobosuiteAdapter.build(corpus.environment_metadata),
+            corpus, _cache_root() / "derived", features,
+            lambda: RobosuiteAdapter.build(corpus.environment_metadata, observation_keys=observation_keys),
             {key: value for key, value in derivation.items() if key not in {"provenance", "derived_path", "derived_sha256_first", "derived_sha256_second", "byte_identical", "derived_phase1_run_id", "feature_family_count", "dimension"}},
         )
         if regenerated_hash != derivation["derived_sha256_first"]:
@@ -462,7 +483,7 @@ def run_reference(config: Phase2Config, run_id: str) -> dict[str, Any]:
         "experiment.rollout.enabled": False,
     }
     recipe_dir = work / "recipe"
-    recipe_manifest = write_frozen_recipe(recipe_dir, generated, overrides, reference["allowed_overrides"])
+    write_frozen_recipe(recipe_dir, generated, overrides, reference["allowed_overrides"])
     frozen_config = recipe_dir / "frozen_bc_rnn_config.json"
     from robomimic.config import config_factory  # type: ignore
     frozen_payload = _json(frozen_config)
@@ -481,11 +502,14 @@ def run_reference(config: Phase2Config, run_id: str) -> dict[str, Any]:
     checkpoint_manifest = validate_checkpoint(checkpoint, reference["maximum_checkpoint_bytes"])
     seeds = paired_initial_state_seeds(reference["seed"], reference["rollout_count"])
     env_metadata = _json(run_dir / "source_dataset_manifest.json")["environment_metadata"]
-    private_states, public_states = _initial_state_manifest(env_metadata, seeds)
+    private_states, public_states = _initial_state_manifest(env_metadata, seeds, observation_keys)
     horizon = frozen_payload.get("experiment", {}).get("rollout", {}).get("horizon")
     if not isinstance(horizon, int) or horizon <= 0:
         raise RuntimeError("upstream BC-RNN recipe does not declare a positive evaluation horizon")
-    repetitions = [_evaluate_reference(checkpoint, env_metadata, private_states, horizon) for _ in range(reference["repeat_count"])]
+    repetitions = [
+        _evaluate_reference(checkpoint, env_metadata, private_states, horizon, observation_keys)
+        for _ in range(reference["repeat_count"])
+    ]
     qualification = qualify_reference(repetitions, reference)
     for name in ("upstream_bc_rnn_config.json", "bc_rnn_override_patch.json", "frozen_bc_rnn_config.json", "reference_recipe_manifest.json"):
         _atomic_copy(recipe_dir / name, run_dir / name)

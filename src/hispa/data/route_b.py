@@ -209,13 +209,22 @@ def derive_once(source: RawCorpus, destination: Path, feature_spec: tuple[dict[s
 def derive_twice(source: RawCorpus, output_root: Path, feature_spec: tuple[dict[str, Any], ...],
                  extractor_factory: Any, provenance: dict[str, Any]) -> tuple[Path, str]:
     """Require two independent, byte-identical derivations before retaining one."""
+    def execute(destination: Path) -> str:
+        extractor = extractor_factory()
+        try:
+            return derive_once(source, destination, feature_spec, extractor, provenance)
+        finally:
+            close = getattr(extractor, "close", None)
+            if callable(close):
+                close()
+
     output_root.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="hispa-route-b-a-", dir=output_root) as first_dir, \
          tempfile.TemporaryDirectory(prefix="hispa-route-b-b-", dir=output_root) as second_dir:
         first = Path(first_dir) / "derived.hdf5"
         second = Path(second_dir) / "derived.hdf5"
-        first_hash = derive_once(source, first, feature_spec, extractor_factory(), provenance)
-        second_hash = derive_once(source, second, feature_spec, extractor_factory(), provenance)
+        first_hash = execute(first)
+        second_hash = execute(second)
         if first_hash != second_hash:
             raise RouteBDataError("independent Route B derivations are not byte-identical")
         retained = output_root / f"route_b_derived_{first_hash[:16]}.hdf5"

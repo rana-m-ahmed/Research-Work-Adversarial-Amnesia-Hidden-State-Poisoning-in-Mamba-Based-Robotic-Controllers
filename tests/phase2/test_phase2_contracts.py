@@ -11,7 +11,8 @@ import pytest
 
 from hispa.artifacts.git_push import EvidencePushError, validate_evidence_paths
 from hispa.data.route_b import RouteBDataError, load_feature_spec, validate_regenerated_schema, verify_raw_identity
-from hispa.environment.phase2 import (Phase2RuntimeError, RobosuiteAdapter, require_real_environment,
+from hispa.environment.phase2 import (Phase2RuntimeError, RobosuiteAdapter,
+                                      initialize_robomimic_observation_registry, require_real_environment,
                                       resolve_right_arm_controller_contract, validate_action_semantics,
                                       validate_gripper_reset_stability)
 from hispa.evaluation.phase2 import (ErrorSummary, Phase2EvaluationError, assert_validation_only,
@@ -77,6 +78,29 @@ def test_synthetic_environment_is_rejected() -> None:
         def reset_to(self, _: object) -> None: pass
     with pytest.raises(Phase2RuntimeError, match="non-Robosuite"):
         require_real_environment(Synthetic())
+
+
+def test_observation_registry_is_initialized_from_generated_order(monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = SimpleNamespace(OBS_KEYS_TO_MODALITIES=None)
+
+    def initialize(specification: dict[str, dict[str, list[str]]]) -> None:
+        fake.OBS_KEYS_TO_MODALITIES = {
+            key: modality
+            for modality, keys in specification["obs"].items()
+            for key in keys
+        }
+
+    fake.initialize_obs_utils_with_obs_specs = initialize
+    monkeypatch.setattr("hispa.environment.phase2.importlib.import_module", lambda _: fake)
+    keys = ("object", "robot0_eef_pos", "robot0_joint_pos")
+    result = initialize_robomimic_observation_registry(keys)
+    assert result == {"low_dim": list(keys), "rgb": [], "depth": []}
+    assert fake.OBS_KEYS_TO_MODALITIES == {key: "low_dim" for key in keys}
+
+
+def test_observation_registry_rejects_duplicate_generated_keys() -> None:
+    with pytest.raises(Phase2RuntimeError, match="unique"):
+        initialize_robomimic_observation_registry(("robot0_joint_pos", "robot0_joint_pos"))
 
 
 def _runtime_osc(**overrides: object) -> SimpleNamespace:
