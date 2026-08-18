@@ -12,7 +12,8 @@ import pytest
 from hispa.artifacts.git_push import EvidencePushError, validate_evidence_paths
 from hispa.data.route_b import RouteBDataError, load_feature_spec, validate_regenerated_schema, verify_raw_identity
 from hispa.environment.phase2 import (Phase2RuntimeError, RobosuiteAdapter, require_real_environment,
-                                      validate_action_semantics, validate_gripper_reset_stability)
+                                      resolve_right_arm_controller_contract, validate_action_semantics,
+                                      validate_gripper_reset_stability)
 from hispa.evaluation.phase2 import (ErrorSummary, Phase2EvaluationError, assert_validation_only,
                                      normalize_gripper_action, qualify_full_replay, qualify_reference,
                                      qualify_transition_distribution, state_error, summarize_errors,
@@ -76,6 +77,55 @@ def test_synthetic_environment_is_rejected() -> None:
         def reset_to(self, _: object) -> None: pass
     with pytest.raises(Phase2RuntimeError, match="non-Robosuite"):
         require_real_environment(Synthetic())
+
+
+def _runtime_osc(**overrides: object) -> SimpleNamespace:
+    values: dict[str, object] = {
+        "name": "OSC_POSE",
+        "input_max": np.ones(6),
+        "input_min": -np.ones(6),
+        "output_max": np.array([0.05, 0.05, 0.05, 0.5, 0.5, 0.5]),
+        "output_min": np.array([-0.05, -0.05, -0.05, -0.5, -0.5, -0.5]),
+        "input_type": "delta",
+        "input_ref_frame": "world",
+    }
+    values.update(overrides)
+    return SimpleNamespace(**values)
+
+
+def _legacy_sparse_robot(**runtime_overrides: object) -> SimpleNamespace:
+    right = {
+        "type": "OSC_POSE",
+        "input_max": 1,
+        "input_min": -1,
+        "output_max": [0.05, 0.05, 0.05, 0.5, 0.5, 0.5],
+        "output_min": [-0.05, -0.05, -0.05, -0.5, -0.5, -0.5],
+        "control_delta": True,
+        "input_ref_frame": "world",
+    }
+    return SimpleNamespace(
+        composite_controller_config={"type": "BASIC", "body_parts": {"right": dict(right)}},
+        part_controller_config={"right": dict(right)},
+        part_controllers={"right": _runtime_osc(**runtime_overrides)},
+    )
+
+
+def test_legacy_sparse_controller_resolves_effective_input_type() -> None:
+    resolved, sources, legacy_delta = resolve_right_arm_controller_contract(_legacy_sparse_robot())
+    assert resolved["input_type"] == "delta"
+    assert resolved["input_max"] == [1.0] * 6
+    assert sources["input_type"] == "instantiated_right_arm_controller"
+    assert legacy_delta is True
+
+
+def test_runtime_controller_contradiction_is_rejected() -> None:
+    with pytest.raises(Phase2RuntimeError, match="input_ref_frame contradicts"):
+        resolve_right_arm_controller_contract(_legacy_sparse_robot(input_ref_frame="base"))
+
+
+def test_nonfinite_runtime_controller_scale_is_rejected() -> None:
+    with pytest.raises(Phase2RuntimeError, match="non-finite"):
+        resolve_right_arm_controller_contract(_legacy_sparse_robot(output_max=[0.05] * 5 + [np.nan]))
 
 
 def test_schema_permutation_is_rejected() -> None:
@@ -161,7 +211,8 @@ def test_gripper_speed_reversion_is_rejected() -> None:
     def reset() -> dict:
         nonlocal calls
         calls += 1
-        if calls == 2: env.robots[0].gripper.speed = 0.01
+        if calls == 2:
+            env.robots[0].gripper.speed = 0.01
         return {}
     env.reset = reset  # type: ignore[method-assign]
     with pytest.raises(Phase2RuntimeError, match="reverted"):

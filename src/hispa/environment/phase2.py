@@ -9,6 +9,7 @@ import json
 import platform
 import subprocess
 import sys
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from types import ModuleType
@@ -20,6 +21,131 @@ import numpy as np
 
 class Phase2RuntimeError(RuntimeError):
     """Raised when a pinned real simulator invariant is not met."""
+
+
+_RIGHT_CONTROLLER_FIELDS = (
+    "input_max",
+    "input_min",
+    "output_max",
+    "output_min",
+    "input_type",
+    "input_ref_frame",
+)
+
+
+def _right_arm_config(config: Any) -> Mapping[str, Any] | None:
+    """Return the right-arm leaf from supported Robosuite config layouts."""
+    if not isinstance(config, Mapping):
+        return None
+    candidates = (
+        config.get("right"),
+        config.get("arms", {}).get("right") if isinstance(config.get("arms"), Mapping) else None,
+    )
+    body_parts = config.get("body_parts")
+    if isinstance(body_parts, Mapping):
+        candidates += (
+            body_parts.get("right"),
+            body_parts.get("arms", {}).get("right")
+            if isinstance(body_parts.get("arms"), Mapping)
+            else None,
+        )
+    return next((candidate for candidate in candidates if isinstance(candidate, Mapping)), None)
+
+
+def _evidence_value(value: Any) -> Any:
+    """Convert a controller value to deterministic JSON-compatible evidence."""
+    if isinstance(value, Mapping):
+        return {str(key): _evidence_value(item) for key, item in value.items()}
+    if isinstance(value, np.ndarray):
+        return value.tolist()
+    if isinstance(value, np.generic):
+        return value.item()
+    if isinstance(value, (list, tuple)):
+        return [_evidence_value(item) for item in value]
+    if isinstance(value, (str, int, float, bool)) or value is None:
+        return value
+    raise Phase2RuntimeError(f"controller field has unsupported runtime type {type(value).__name__}")
+
+
+def _controller_values_equal(declared: Any, runtime: Any) -> bool:
+    if isinstance(declared, str) or isinstance(runtime, str):
+        return declared == runtime
+    try:
+        left = np.asarray(declared)
+        right = np.asarray(runtime)
+        left, right = np.broadcast_arrays(left, right)
+    except (TypeError, ValueError):
+        return declared == runtime
+    return bool(np.array_equal(left, right))
+
+
+def resolve_right_arm_controller_contract(robot: Any) -> tuple[dict[str, Any], dict[str, str], bool | None]:
+    """Resolve declared and effective OSC_POSE fields without inventing defaults.
+
+    Robosuite 1.5.1 retains the dataset's sparse composite configuration while
+    the instantiated part controller holds effective constructor defaults. Both
+    layers are audited, and any overlapping values must agree.
+    """
+    composite = _right_arm_config(getattr(robot, "composite_controller_config", None))
+    postprocessed = _right_arm_config(getattr(robot, "part_controller_config", None))
+    part_controllers = getattr(robot, "part_controllers", None)
+    runtime = part_controllers.get("right") if isinstance(part_controllers, Mapping) else None
+    if composite is None or postprocessed is None or runtime is None:
+        raise Phase2RuntimeError("right-arm controller declaration, postprocessed config, or runtime instance is unavailable")
+
+    declared_types = [source.get("type") for source in (composite, postprocessed) if source.get("type") is not None]
+    runtime_name = getattr(runtime, "name", None)
+    if isinstance(runtime_name, str):
+        declared_types.append(runtime_name)
+    if not declared_types or any(value != "OSC_POSE" for value in declared_types):
+        raise Phase2RuntimeError("constructed controller is not consistently OSC_POSE")
+
+    legacy_delta_values = [source.get("control_delta") for source in (composite, postprocessed)
+                           if "control_delta" in source]
+    if any(not isinstance(value, (bool, np.bool_)) for value in legacy_delta_values):
+        raise Phase2RuntimeError("legacy control_delta declaration is not boolean")
+    if legacy_delta_values and len(set(bool(value) for value in legacy_delta_values)) != 1:
+        raise Phase2RuntimeError("legacy control_delta declarations contradict each other")
+    legacy_delta = bool(legacy_delta_values[0]) if legacy_delta_values else None
+
+    resolved = _evidence_value(composite)
+    if not isinstance(resolved, dict):  # pragma: no cover - guaranteed by _right_arm_config
+        raise Phase2RuntimeError("right-arm controller declaration is not a mapping")
+    resolved["type"] = "OSC_POSE"
+    sources: dict[str, str] = {"type": "declared_and_instantiated" if isinstance(runtime_name, str) else "declared"}
+    for field in _RIGHT_CONTROLLER_FIELDS:
+        declarations = [(name, source[field]) for name, source in (
+            ("composite_controller_config", composite),
+            ("part_controller_config", postprocessed),
+        ) if field in source]
+        runtime_value = getattr(runtime, field, None)
+        runtime_available = runtime_value is not None
+        if not runtime_available:
+            if not declarations:
+                raise Phase2RuntimeError(f"OSC_POSE runtime field {field} is unresolved")
+            runtime_value = declarations[-1][1]
+            field_source = declarations[-1][0]
+        else:
+            field_source = "instantiated_right_arm_controller"
+        if field in {"input_max", "input_min", "output_max", "output_min"}:
+            try:
+                finite = np.isfinite(np.asarray(runtime_value, dtype=np.float64)).all()
+            except (TypeError, ValueError) as exc:
+                raise Phase2RuntimeError(f"OSC_POSE {field} is not numeric") from exc
+            if not finite:
+                raise Phase2RuntimeError(f"OSC_POSE {field} contains non-finite values")
+        if runtime_available:
+            for name, declared in declarations:
+                if not _controller_values_equal(declared, runtime_value):
+                    raise Phase2RuntimeError(f"OSC_POSE {field} contradicts {name}")
+        resolved[field] = _evidence_value(runtime_value)
+        sources[field] = field_source
+
+    if legacy_delta is not None:
+        expected_input_type = "delta" if legacy_delta else "absolute"
+        if resolved["input_type"] != expected_input_type:
+            raise Phase2RuntimeError("legacy control_delta and effective input_type contradict each other")
+    return resolved, sources, legacy_delta
 
 
 def _distribution_commit(distribution: str) -> str | None:
@@ -187,13 +313,7 @@ def capture_controller_contract(adapter: RobosuiteAdapter) -> dict[str, Any]:
     serialized = json.loads(json.dumps(config, default=str))
     if serialized.get("type") != "BASIC":
         raise Phase2RuntimeError("constructed composite controller is not BASIC")
-    body_parts = serialized.get("body_parts", {})
-    right = body_parts.get("arms", {}).get("right") or body_parts.get("right") or serialized.get("right")
-    if not isinstance(right, dict) or right.get("type") != "OSC_POSE":
-        raise Phase2RuntimeError("constructed controller is not nested BASIC/right/OSC_POSE")
-    required = ("input_max", "input_min", "output_max", "output_min", "input_type", "input_ref_frame")
-    if any(key not in right for key in required):
-        raise Phase2RuntimeError("OSC_POSE scaling, delta semantics, or reference frame is unresolved")
+    right, right_sources, legacy_control_delta = resolve_right_arm_controller_contract(robot)
     grippers = robot.gripper
     gripper = grippers.get("right") if isinstance(grippers, dict) else grippers
     speed = getattr(gripper, "speed", None)
@@ -208,6 +328,8 @@ def capture_controller_contract(adapter: RobosuiteAdapter) -> dict[str, Any]:
     return {
         "composite_type": serialized.get("type"),
         "right_controller": right,
+        "right_controller_field_sources": right_sources,
+        "legacy_control_delta": legacy_control_delta,
         "control_frequency": getattr(base, "control_freq", None),
         "model_timestep": getattr(base, "model_timestep", None),
         "control_timestep": getattr(base, "control_timestep", None),
