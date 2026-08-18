@@ -10,7 +10,8 @@ from hispa.governance.authorization import AuthorizationState
 
 ROOT = Path(__file__).resolve().parents[3]
 REQUIRED = ("README.md", "AGENTS.md", "pyproject.toml", "SECURITY.md", "CONTRIBUTING.md",
-            "configs/governance_state.json", "docs/V3_IMPLEMENTATION_PLAN.md", "docs/MIGRATION_MANIFEST.md")
+            "configs/governance_state.json", "docs/implementation/V3_IMPLEMENTATION_PLAN.md",
+            "docs/migration/MIGRATION_MANIFEST.md", "docs/plans/Adversarial_Amnesia_HiSPA_Amended_Pilot_Plan_v3.0.md")
 FORBIDDEN = ("src/phase4", "src/mamba", "artifacts/historical", "evidence/kaggle_runs")
 
 
@@ -38,7 +39,8 @@ def main() -> int:
             problems.append(f"invalid notebook {path.relative_to(ROOT)}: {error}")
     tracked = subprocess.run(["git", "ls-files"], cwd=ROOT, text=True, capture_output=True)
     if tracked.returncode == 0:
-        bad = [line for line in tracked.stdout.splitlines() if line.endswith(".env") or "/datasets/" in f"/{line}" and line != "datasets/.gitkeep"]
+        bad = [line for line in tracked.stdout.splitlines()
+               if line.endswith(".env") or (line.startswith("datasets/") and line != "datasets/.gitkeep")]
         problems += [f"forbidden tracked sensitive/generated file: {line}" for line in bad]
     if problems:
         print("INVALID")
