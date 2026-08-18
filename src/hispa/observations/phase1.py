@@ -11,18 +11,22 @@ import numpy as np
 from hispa.data.phase1 import Phase1DataError, UNRESOLVED
 
 
-def canonical_loader_spec(path: Path, trajectory_id: str) -> list[dict[str, Any]]:
+def canonical_loader_spec(path: Path, trajectory_id: str, environment_metadata: dict[str, Any]) -> list[dict[str, Any]]:
     import h5py  # type: ignore
+    declared_order = environment_metadata.get("observation_keys") or environment_metadata.get("obs_keys")
+    if not isinstance(declared_order, list) or not all(isinstance(key, str) for key in declared_order):
+        raise Phase1DataError("canonical observation order is unresolved in dataset metadata")
     with h5py.File(path, "r") as handle:
         obs = handle[f"data/{trajectory_id}/obs"]
-        # Native HDF5 group iteration is the sole order source. No feature names are embedded here.
+        if set(declared_order) != set(obs.keys()):
+            raise Phase1DataError("declared canonical observation order does not match dataset observation keys")
         return [{"identifier": key, "width": int(np.prod(obs[key].shape[1:])), "dtype": str(obs[key].dtype),
-                 "source_dataset": f"data/{trajectory_id}/obs/{key}"} for key in obs.keys()]
+                 "source_dataset": f"data/{trajectory_id}/obs/{key}"} for key in declared_order]
 
 
 def build_schema(path: Path, trajectory_id: str, dataset_hash: str, environment_metadata: dict[str, Any], expected_dimension: int) -> dict[str, Any]:
     fields, offset = [], 0
-    for source in canonical_loader_spec(path, trajectory_id):
+    for source in canonical_loader_spec(path, trajectory_id, environment_metadata):
         width = source["width"]
         field = source | {"start_offset": offset, "end_offset": offset + width,
             "normalization_rule": "training_only_zscore", "dependency_classification": "unresolved",
@@ -30,7 +34,7 @@ def build_schema(path: Path, trajectory_id: str, dataset_hash: str, environment_
         fields.append(field)
         offset += width
     schema = {"schema_version": "phase1/v1", "dataset_hash": dataset_hash,
-        "canonical_loader_identifier": "hdf5_native_obs_group_iteration", "ordered_keys": [item["identifier"] for item in fields],
+        "canonical_loader_identifier": "dataset_environment_metadata_observation_keys", "ordered_keys": [item["identifier"] for item in fields],
         "features": fields, "environment_metadata_hash": hashlib.sha256(json.dumps(environment_metadata, sort_keys=True, default=str).encode()).hexdigest(),
         "final_dimension": offset}
     validate_schema(schema, expected_dimension)

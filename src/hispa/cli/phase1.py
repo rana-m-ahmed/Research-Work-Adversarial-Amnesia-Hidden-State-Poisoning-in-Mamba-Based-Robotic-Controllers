@@ -9,7 +9,7 @@ from typing import Any
 
 import numpy as np
 
-from hispa.artifacts.phase1 import create_run_directory, provenance, validate_run, write_artifact, write_hash_manifest
+from hispa.artifacts.phase1 import create_run_directory, package_evidence_bundle, provenance, validate_run, write_artifact, write_hash_manifest
 from hispa.data.phase1 import Phase1DataError, create_split, inspect_dataset, resolve_dataset_path, training_normalization, validate_finite_samples
 from hispa.governance.authorization import AuthorizationState
 from hispa.governance.phase1 import Phase1Config
@@ -62,7 +62,9 @@ def run_real(config: Phase1Config) -> dict[str, Any]:
     write_artifact(run_dir / "phase_1_decision.json", {"decision": decision, "g0_authorized": False, "phase_2_only_authorized": decision == "PASS", "reconstruction": reconstruction}, record)
     (run_dir / "phase_1_report.md").write_text(f"# Phase 1\n\nDecision: **{decision}**\n\nPhase 2 route: **{route}**\n\n{explanation}\n", encoding="utf-8")
     write_hash_manifest(run_dir)
-    return {"mode": "evidence_generation", "decision": decision, "run_directory": str(run_dir), "route": route}
+    bundle = package_evidence_bundle(run_dir)
+    return {"mode": "evidence_generation", "decision": decision, "run_directory": str(run_dir), "route": route,
+            "evidence_bundle": str(bundle)}
 
 
 def main(argv: list[str] | None = None) -> int:

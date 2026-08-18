@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import subprocess
+import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -57,11 +58,25 @@ def write_hash_manifest(run_dir: Path) -> None:
     (run_dir / "artifact_hashes.sha256").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
+def package_evidence_bundle(run_dir: Path) -> Path:
+    """Create a portable download bundle after all source artifacts are finalized."""
+    bundle = run_dir / "phase1_evidence_bundle.zip"
+    if bundle.exists():
+        raise Phase1ArtifactError("refusing to overwrite evidence bundle")
+    with zipfile.ZipFile(bundle, "x", compression=zipfile.ZIP_DEFLATED) as archive:
+        for path in sorted(run_dir.iterdir()):
+            if path.is_file() and path != bundle:
+                archive.write(path, path.name)
+    if zipfile.is_zipfile(bundle) is False:
+        raise Phase1ArtifactError("evidence bundle creation failed")
+    return bundle
+
+
 def validate_run(run_dir: Path, root: Path, configuration: dict[str, Any]) -> dict[str, Any]:
     required = {"dataset_manifest.json", "dataset_sha256.txt", "environment_metadata.json", "dataset_structure.json",
                 "trajectory_inventory.json", "observation_schema.json", "observation_dependency_graph.json", "split_manifest.json",
                 "normalization_contract.json", "normalization_statistics.npz", "runtime_preflight_manifest.json",
-                "phase_2_route_recommendation.json", "phase_1_decision.json", "phase_1_report.md", "artifact_hashes.sha256"}
+                "phase_2_route_recommendation.json", "phase_1_decision.json", "phase_1_report.md", "artifact_hashes.sha256", "phase1_evidence_bundle.zip"}
     missing = sorted(name for name in required if not (run_dir / name).is_file())
     if missing:
         raise Phase1ArtifactError(f"missing required Phase 1 artifacts: {', '.join(missing)}")

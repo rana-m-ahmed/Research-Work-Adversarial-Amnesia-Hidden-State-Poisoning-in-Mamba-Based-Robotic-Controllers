@@ -1,7 +1,11 @@
 import pytest
+import json
+import zipfile
+from pathlib import Path
 
+from hispa.artifacts.phase1 import package_evidence_bundle
 from hispa.data.phase1 import Phase1DataError, create_split, resolve_dataset_path, validate_finite_samples
-from hispa.observations.phase1 import validate_schema
+from hispa.observations.phase1 import canonical_loader_spec, validate_schema
 
 
 def test_dataset_path_is_required(monkeypatch):
@@ -67,3 +71,28 @@ def test_nonfinite_unlocked_data_is_rejected(tmp_path):
         obs.create_dataset("fixture_feature", data=[[0.0]])
     with pytest.raises(Phase1DataError, match="non-finite"):
         validate_finite_samples(path, ["demo_0"])
+
+
+def test_unresolved_order_is_fail_closed(tmp_path):
+    h5py = pytest.importorskip("h5py")
+    path = tmp_path / "fixture.hdf5"
+    with h5py.File(path, "w") as handle:
+        obs = handle.create_group("data/demo_0/obs")
+        obs.create_dataset("x", data=[[1.0]])
+    with pytest.raises(Phase1DataError, match="order is unresolved"):
+        canonical_loader_spec(path, "demo_0", {})
+
+
+def test_evidence_bundle_is_valid_and_contains_manifest(tmp_path):
+    (tmp_path / "artifact_hashes.sha256").write_text("abc  input.json\n")
+    (tmp_path / "input.json").write_text("{}")
+    bundle = package_evidence_bundle(tmp_path)
+    assert zipfile.is_zipfile(bundle)
+    with zipfile.ZipFile(bundle) as archive:
+        assert {"artifact_hashes.sha256", "input.json"}.issubset(archive.namelist())
+
+
+def test_notebook_has_clean_clickable_bundle_cell():
+    notebook = json.loads((Path(__file__).parents[2] / "notebooks/00_dataset_lineage_and_schema.ipynb").read_text(encoding="utf-8"))
+    assert all(cell.get("execution_count") is None and not cell.get("outputs") for cell in notebook["cells"] if cell["cell_type"] == "code")
+    assert "FileLink" in "".join(notebook["cells"][-1]["source"])
