@@ -168,8 +168,10 @@ def derive_once(source: RawCorpus, destination: Path, feature_spec: tuple[dict[s
             states = np.asarray(source_demo["states"])
             model_xml = _model_xml(source_demo)
             observations: dict[str, list[np.ndarray]] = {field["identifier"]: [] for field in feature_spec}
-            for state in states:
-                runtime_observation = extractor.observation_from_state(state, model_xml)
+            for timestep, state in enumerate(states):
+                runtime_observation = extractor.observation_from_state(
+                    state, model_xml if timestep == 0 else None
+                )
                 if not isinstance(runtime_observation, dict):
                     raise RouteBDataError("real simulator did not return an observation mapping")
                 for field in feature_spec:

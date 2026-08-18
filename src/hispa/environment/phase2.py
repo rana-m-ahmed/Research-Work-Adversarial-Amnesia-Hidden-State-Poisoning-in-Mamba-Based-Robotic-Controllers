@@ -31,6 +31,8 @@ _RIGHT_CONTROLLER_FIELDS = (
     "input_type",
     "input_ref_frame",
 )
+_EEF_LINEAR_VELOCITY_SUFFIX = "eef_vel_lin"
+_EEF_ANGULAR_VELOCITY_SUFFIX = "eef_vel_ang"
 
 
 def _right_arm_config(config: Any) -> Mapping[str, Any] | None:
@@ -236,10 +238,60 @@ def initialize_robomimic_observation_registry(observation_keys: tuple[str, ...])
     return specification["obs"]
 
 
+def runtime_eef_velocity(robot: Any) -> tuple[np.ndarray, np.ndarray]:
+    """Read the pinned Robosuite EEF velocity implementation at current state."""
+    velocities = getattr(robot, "_hand_total_velocity", None)
+    if not isinstance(velocities, Mapping) or "right" not in velocities:
+        raise Phase2RuntimeError("Robosuite right-arm EEF velocity source is unavailable")
+    value = np.asarray(velocities["right"], dtype=np.float64).reshape(-1)
+    if value.shape != (6,) or not np.isfinite(value).all():
+        raise Phase2RuntimeError("Robosuite right-arm EEF velocity is not finite 6-D data")
+    return value[:3].copy(), value[3:].copy()
+
+
+def validate_eef_velocity_implementation(robot: Any) -> dict[str, Any]:
+    """Independently reconstruct Robosuite's Jacobian-based EEF velocity."""
+    linear, angular = runtime_eef_velocity(robot)
+    sim = getattr(robot, "sim", None)
+    model = getattr(robot, "robot_model", None)
+    eef_names = getattr(model, "eef_name", None)
+    indices = getattr(robot, "_ref_joint_vel_indexes", None)
+    split = getattr(robot, "_joint_split_idx", None)
+    if sim is None or not isinstance(eef_names, Mapping) or "right" not in eef_names:
+        raise Phase2RuntimeError("EEF velocity Jacobian source metadata is unavailable")
+    if (not isinstance(indices, (list, tuple, np.ndarray))
+            or not isinstance(split, (int, np.integer)) or int(split) <= 0):
+        raise Phase2RuntimeError("right-arm velocity-index layout is unresolved")
+    right_indices = np.asarray(indices[:int(split)], dtype=np.int64)
+    qvel = np.asarray(sim.data.qvel[right_indices], dtype=np.float64)
+    body_name = eef_names["right"]
+    jacobian_linear = np.asarray(sim.data.get_body_jacp(body_name), dtype=np.float64).reshape(3, -1)
+    jacobian_angular = np.asarray(sim.data.get_body_jacr(body_name), dtype=np.float64).reshape(3, -1)
+    independent = np.concatenate((
+        jacobian_linear[:, right_indices].dot(qvel),
+        jacobian_angular[:, right_indices].dot(qvel),
+    ))
+    canonical = np.concatenate((linear, angular))
+    tolerance = max(10 * np.finfo(canonical.dtype).eps, 1e-7)
+    maximum_error = float(np.max(np.abs(canonical - independent)))
+    if not np.isfinite(independent).all() or maximum_error > tolerance:
+        raise Phase2RuntimeError("independent EEF velocity reconstruction disagrees with Robosuite")
+    return {
+        "source": "robosuite.robots.robot.Robot._hand_total_velocity[right]",
+        "independent_reconstruction": "MuJoCo body Jacobians multiplied by right-arm joint velocities",
+        "canonical_vector_sha256": hashlib.sha256(canonical.tobytes()).hexdigest(),
+        "independent_vector_sha256": hashlib.sha256(independent.tobytes()).hexdigest(),
+        "maximum_absolute_error": maximum_error,
+        "tolerance": tolerance,
+        "passed": True,
+    }
+
+
 @dataclass
 class RobosuiteAdapter:
     environment: Any
     expected_gripper_speed: float | None = None
+    observation_keys: tuple[str, ...] = ()
 
     @classmethod
     def build(
@@ -270,7 +322,55 @@ class RobosuiteAdapter:
         base = getattr(environment, "env", environment)
         grippers = base.robots[0].gripper
         gripper = grippers.get("right") if isinstance(grippers, dict) else grippers
-        return cls(environment, float(gripper.speed))
+        return cls(environment=environment, expected_gripper_speed=float(gripper.speed),
+                   observation_keys=observation_keys)
+
+    def observation_derivation_contract(self) -> dict[str, dict[str, Any]]:
+        contract: dict[str, dict[str, Any]] = {}
+        for key in self.observation_keys:
+            if key.endswith(_EEF_LINEAR_VELOCITY_SUFFIX):
+                component = "linear[0:3]"
+            elif key.endswith(_EEF_ANGULAR_VELOCITY_SUFFIX):
+                component = "angular[3:6]"
+            else:
+                continue
+            contract[key] = {
+                "classification": "kinematically_derived",
+                "source": "robosuite.robots.robot.Robot._hand_total_velocity[right]",
+                "component": component,
+                "parents": ["MuJoCo EEF body Jacobian", "right-arm joint velocity"],
+                "recomputation": "hispa.environment.phase2.validate_eef_velocity_implementation",
+            }
+        return contract
+
+    def validate_observation_derivations(self) -> dict[str, Any]:
+        base = getattr(self.environment, "env", self.environment)
+        velocity_contract = self.observation_derivation_contract()
+        if velocity_contract:
+            validation = validate_eef_velocity_implementation(base.robots[0])
+        else:
+            validation = {"passed": True, "not_required": True}
+        return {"features": velocity_contract, "eef_velocity": validation, "passed": True}
+
+    def _complete_observation(self, observation: Mapping[str, Any]) -> dict[str, np.ndarray]:
+        result = {str(key): np.asarray(value) for key, value in observation.items()}
+        velocity_keys = [key for key in self.observation_keys
+                         if key.endswith((_EEF_LINEAR_VELOCITY_SUFFIX, _EEF_ANGULAR_VELOCITY_SUFFIX))]
+        if not velocity_keys:
+            return result
+        base = getattr(self.environment, "env", self.environment)
+        linear, angular = runtime_eef_velocity(base.robots[0])
+        for key in velocity_keys:
+            expected = linear if key.endswith(_EEF_LINEAR_VELOCITY_SUFFIX) else angular
+            if key in result:
+                tolerance = max(10 * np.finfo(expected.dtype).eps, 1e-7)
+                actual = np.asarray(result[key], dtype=np.float64).reshape(-1)
+                if (actual.shape != (3,) or not np.isfinite(actual).all()
+                        or float(np.max(np.abs(actual - expected))) > tolerance):
+                    raise Phase2RuntimeError(f"runtime observation {key} contradicts simulator kinematics")
+            else:
+                result[key] = expected
+        return result
 
     def observation_from_state(self, state: np.ndarray, model_xml: str | None) -> dict[str, np.ndarray]:
         payload: dict[str, Any] = {"states": np.asarray(state)}
@@ -279,7 +379,7 @@ class RobosuiteAdapter:
         result = self.environment.reset_to(payload)
         if not isinstance(result, dict):
             result = self.environment.get_observation()
-        return {str(key): np.asarray(value) for key, value in result.items()}
+        return self._complete_observation(result)
 
     def restore(self, state: np.ndarray, model_xml: str | None) -> dict[str, np.ndarray]:
         return self.observation_from_state(state, model_xml)
@@ -292,12 +392,12 @@ class RobosuiteAdapter:
     def step(self, action: np.ndarray) -> tuple[dict[str, Any], float, bool, dict[str, Any]]:
         self._assert_gripper_speed("before action")
         before = self.sim_state()
-        output = self.environment.step(np.asarray(action, dtype=np.float64))
+        observation, reward, done, info = self.environment.step(np.asarray(action, dtype=np.float64))
         after = self.sim_state()
         self._assert_gripper_speed("after action")
         if np.any(action != 0.0) and np.array_equal(before, after):
             raise Phase2RuntimeError("nonzero action produced a zero-step rollout")
-        return output
+        return self._complete_observation(observation), reward, done, info
 
     def _assert_gripper_speed(self, location: str) -> None:
         if self.expected_gripper_speed is None:

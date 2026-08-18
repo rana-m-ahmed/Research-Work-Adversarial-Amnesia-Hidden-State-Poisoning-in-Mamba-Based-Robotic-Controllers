@@ -10,10 +10,12 @@ import numpy as np
 import pytest
 
 from hispa.artifacts.git_push import EvidencePushError, validate_evidence_paths
-from hispa.data.route_b import RouteBDataError, load_feature_spec, validate_regenerated_schema, verify_raw_identity
+from hispa.data.route_b import (RawCorpus, RouteBDataError, derive_once, load_feature_spec,
+                                validate_regenerated_schema, verify_raw_identity)
 from hispa.environment.phase2 import (Phase2RuntimeError, RobosuiteAdapter,
                                       initialize_robomimic_observation_registry, require_real_environment,
-                                      resolve_right_arm_controller_contract, validate_action_semantics,
+                                      resolve_right_arm_controller_contract, runtime_eef_velocity,
+                                      validate_action_semantics, validate_eef_velocity_implementation,
                                       validate_gripper_reset_stability)
 from hispa.evaluation.phase2 import (ErrorSummary, Phase2EvaluationError, assert_validation_only,
                                      normalize_gripper_action, qualify_full_replay, qualify_reference,
@@ -67,6 +69,38 @@ def test_duplicate_schema_feature_is_rejected(tmp_path: Path) -> None:
         load_feature_spec(path, 55)
 
 
+def test_derivation_reloads_xml_once_per_trajectory(tmp_path: Path) -> None:
+    import h5py
+
+    source_path = tmp_path / "raw.hdf5"
+    with h5py.File(source_path, "w") as handle:
+        demo = handle.create_group("data/demo_0")
+        demo.attrs["model_file"] = "<mujoco/>"
+        demo.create_dataset("states", data=np.zeros((2, 32)))
+        demo.create_dataset("actions", data=np.zeros((2, 7)))
+
+    class Extractor:
+        observation_models: list[str | None] = []
+        transition_models: list[str | None] = []
+
+        def observation_from_state(self, _: np.ndarray, model: str | None) -> dict[str, np.ndarray]:
+            self.observation_models.append(model)
+            return {"feature": np.zeros(55)}
+
+        def transition_observation(
+            self, _: np.ndarray, __: np.ndarray, model: str | None
+        ) -> dict[str, np.ndarray]:
+            self.transition_models.append(model)
+            return {"feature": np.zeros(55)}
+
+    extractor = Extractor()
+    corpus = RawCorpus(source_path, "0" * 64, source_path.stat().st_size, {}, ("demo_0",))
+    derive_once(corpus, tmp_path / "derived.hdf5",
+                ({"identifier": "feature", "width": 55, "dtype": "float64"},), extractor, {})
+    assert extractor.observation_models == ["<mujoco/>", None]
+    assert extractor.transition_models == ["<mujoco/>"]
+
+
 def test_mock_environment_is_rejected() -> None:
     with pytest.raises(Phase2RuntimeError, match="mock"):
         require_real_environment(Mock())
@@ -101,6 +135,66 @@ def test_observation_registry_is_initialized_from_generated_order(monkeypatch: p
 def test_observation_registry_rejects_duplicate_generated_keys() -> None:
     with pytest.raises(Phase2RuntimeError, match="unique"):
         initialize_robomimic_observation_registry(("robot0_joint_pos", "robot0_joint_pos"))
+
+
+def _eef_velocity_robot() -> SimpleNamespace:
+    qvel = np.array([0.0, 2.0, 0.0, -1.0])
+    jacobian_linear = np.array([
+        [0.0, 1.0, 0.0, 2.0],
+        [0.0, 0.5, 0.0, -0.5],
+        [0.0, -1.0, 0.0, 1.0],
+    ])
+    jacobian_angular = np.array([
+        [0.0, 0.0, 0.0, 1.0],
+        [0.0, 2.0, 0.0, 0.0],
+        [0.0, 1.0, 0.0, -1.0],
+    ])
+    indices = [1, 3]
+    selected = qvel[indices]
+    expected = np.concatenate((jacobian_linear[:, indices].dot(selected),
+                               jacobian_angular[:, indices].dot(selected)))
+    data = SimpleNamespace(
+        qvel=qvel,
+        get_body_jacp=lambda _: jacobian_linear.reshape(-1),
+        get_body_jacr=lambda _: jacobian_angular.reshape(-1),
+    )
+    return SimpleNamespace(
+        _hand_total_velocity={"right": expected},
+        _ref_joint_vel_indexes=indices,
+        _joint_split_idx=2,
+        robot_model=SimpleNamespace(eef_name={"right": "eef"}),
+        sim=SimpleNamespace(data=data),
+    )
+
+
+def test_eef_velocity_is_independently_reconstructed() -> None:
+    robot = _eef_velocity_robot()
+    linear, angular = runtime_eef_velocity(robot)
+    result = validate_eef_velocity_implementation(robot)
+    assert linear.shape == angular.shape == (3,)
+    assert result["passed"] and result["maximum_absolute_error"] == 0.0
+    assert result["canonical_vector_sha256"] == result["independent_vector_sha256"]
+
+
+def test_missing_eef_velocity_observations_are_kinematically_derived() -> None:
+    robot = _eef_velocity_robot()
+    environment = SimpleNamespace(robots=[robot])
+    keys = ("robot0_eef_vel_ang", "robot0_eef_vel_lin")
+    adapter = RobosuiteAdapter(environment=environment, observation_keys=keys)
+    completed = adapter._complete_observation({})
+    linear, angular = runtime_eef_velocity(robot)
+    assert np.array_equal(completed["robot0_eef_vel_lin"], linear)
+    assert np.array_equal(completed["robot0_eef_vel_ang"], angular)
+
+
+def test_existing_eef_velocity_observation_mismatch_is_rejected() -> None:
+    robot = _eef_velocity_robot()
+    adapter = RobosuiteAdapter(
+        environment=SimpleNamespace(robots=[robot]),
+        observation_keys=("robot0_eef_vel_lin",),
+    )
+    with pytest.raises(Phase2RuntimeError, match="contradicts simulator kinematics"):
+        adapter._complete_observation({"robot0_eef_vel_lin": np.zeros(3)})
 
 
 def _runtime_osc(**overrides: object) -> SimpleNamespace:

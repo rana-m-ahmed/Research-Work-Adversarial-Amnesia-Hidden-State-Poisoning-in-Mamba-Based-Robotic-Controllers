@@ -127,6 +127,7 @@ def prepare_route_b(config: Phase2Config) -> dict[str, Any]:
         derived_environment_metadata = adapter.environment.serialize()
         controller = capture_controller_contract(adapter)
         action_semantics = validate_action_semantics(adapter, controller)
+        observation_derivations = adapter.validate_observation_derivations()
         reset = validate_gripper_reset_stability(
             adapter, controller["gripper_speed"], config.section("parity")["reset_count"]
         )
@@ -143,6 +144,7 @@ def prepare_route_b(config: Phase2Config) -> dict[str, Any]:
         "source_embedded_env_version": config.section("source_dataset")["embedded_env_version"],
         "candidate_runtime_version": config.section("runtime")["robosuite_version"],
         "source_runtime_version_contradiction_preserved": True,
+        "observation_derivations": observation_derivations,
         "split_manifest": {"splits": historical_split["splits"]},
     }
     derived_path, derived_hash = derive_twice(
@@ -219,6 +221,22 @@ def _observation_runtime_validation(derived_path: Path, validation_id: str, reco
                 {"feature": sine, "classification": "algebraically_derived", "parent": joint, "max_error": sin_error, "tolerance": tolerance},
                 {"feature": cosine, "classification": "algebraically_derived", "parent": joint, "max_error": cos_error, "tolerance": tolerance},
             ]
+        velocity_validation = record.get("observation_derivations", {}).get("eef_velocity")
+        velocity_features = record.get("observation_derivations", {}).get("features", {})
+        if velocity_features:
+            if not isinstance(velocity_validation, dict) or velocity_validation.get("passed") is not True:
+                raise RuntimeError("EEF velocity derivation lacks independent runtime validation")
+            for key, contract in velocity_features.items():
+                if key not in identifiers or key not in obs:
+                    raise RuntimeError(f"derived EEF velocity feature is absent: {key}")
+                resolved.append({
+                    "feature": key,
+                    "classification": contract["classification"],
+                    "parents": contract["parents"],
+                    "source": contract["source"],
+                    "maximum_absolute_error": velocity_validation["maximum_absolute_error"],
+                    "tolerance": velocity_validation["tolerance"],
+                })
     unresolved = [item["feature_identifier"] for item in dependencies["features"]
                   if item["feature_identifier"] not in {entry["feature"] for entry in resolved}]
     return {"schema_hash": schema["schema_hash"], "resolved_dependencies": resolved,
