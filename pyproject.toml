@@ -10,7 +10,8 @@ requires-python = ">=3.11"
 dependencies = ["numpy>=1.26"]
 
 [project.optional-dependencies]
-kaggle = ["h5py>=3.10"]
+kaggle = ["h5py==3.16.0"]
+phase2 = ["mujoco==3.2.3"]
 dev = ["pytest>=8.0"]
 
 [tool.pytest.ini_options]

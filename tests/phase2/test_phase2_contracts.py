@@ -1,0 +1,324 @@
+"""Fast fail-closed tests for Phase 2 scientific and delivery contracts."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock
+
+import numpy as np
+import pytest
+
+from hispa.artifacts.git_push import EvidencePushError, validate_evidence_paths
+from hispa.data.route_b import RouteBDataError, load_feature_spec, validate_regenerated_schema, verify_raw_identity
+from hispa.environment.phase2 import (Phase2RuntimeError, RobosuiteAdapter, require_real_environment,
+                                      validate_action_semantics, validate_gripper_reset_stability)
+from hispa.evaluation.phase2 import (ErrorSummary, Phase2EvaluationError, assert_validation_only,
+                                     normalize_gripper_action, qualify_full_replay, qualify_reference,
+                                     qualify_transition_distribution, state_error, summarize_errors,
+                                     validate_arm_action)
+from hispa.governance.phase2 import Phase2Config
+from hispa.training.reference import (ReferencePolicyError, apply_audited_overrides,
+                                      paired_initial_state_seeds, select_checkpoint, validate_checkpoint)
+
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def test_phase2_configuration_parses() -> None:
+    assert Phase2Config.from_file(ROOT / "configs/phase2.yaml").raw["phase"] == 2
+
+
+def test_phase2_configuration_rejects_unknown_field(tmp_path: Path) -> None:
+    payload = json.loads((ROOT / "configs/phase2.yaml").read_text())
+    payload["unexpected"] = True
+    path = tmp_path / "config.json"
+    path.write_text(json.dumps(payload))
+    with pytest.raises(ValueError, match="unknown or missing"):
+        Phase2Config.from_file(path)
+
+
+def test_raw_hash_mismatch_is_rejected(tmp_path: Path) -> None:
+    path = tmp_path / "source.hdf5"
+    path.write_bytes(b"not-the-locked-corpus")
+    with pytest.raises(RouteBDataError, match="hash"):
+        verify_raw_identity(path, {"file_size": path.stat().st_size, "sha256": "0" * 64})
+
+
+@pytest.mark.parametrize("width", [53, 54, 56])
+def test_non_55d_schema_is_rejected(tmp_path: Path, width: int) -> None:
+    schema = {"features": [{"identifier": f"f{i}", "width": 1, "start_offset": i, "end_offset": i + 1,
+                             "dtype": "float64"} for i in range(width)], "final_dimension": width}
+    path = tmp_path / "schema.json"
+    path.write_text(json.dumps(schema))
+    with pytest.raises(RouteBDataError):
+        load_feature_spec(path, 55)
+
+
+def test_duplicate_schema_feature_is_rejected(tmp_path: Path) -> None:
+    features = [{"identifier": f"f{i}", "width": 5, "start_offset": i * 5, "end_offset": (i + 1) * 5,
+                 "dtype": "float64"} for i in range(11)]
+    features[-1]["identifier"] = features[0]["identifier"]
+    path = tmp_path / "schema.json"
+    path.write_text(json.dumps({"features": features, "final_dimension": 55}))
+    with pytest.raises(RouteBDataError, match="duplicate"):
+        load_feature_spec(path, 55)
+
+
+def test_mock_environment_is_rejected() -> None:
+    with pytest.raises(Phase2RuntimeError, match="mock"):
+        require_real_environment(Mock())
+
+
+def test_synthetic_environment_is_rejected() -> None:
+    class Synthetic:
+        def step(self, _: object) -> None: pass
+        def reset_to(self, _: object) -> None: pass
+    with pytest.raises(Phase2RuntimeError, match="non-Robosuite"):
+        require_real_environment(Synthetic())
+
+
+def test_schema_permutation_is_rejected() -> None:
+    spec = tuple({"identifier": f"f{i}", "width": 5, "dtype": "float64"} for i in range(11))
+    schema = {"ordered_keys": [field["identifier"] for field in reversed(spec)],
+              "features": list(reversed(spec)), "final_dimension": 55}
+    with pytest.raises(RouteBDataError, match="permuted"):
+        validate_regenerated_schema(schema, spec)
+
+
+class _FakeSimState:
+    def __init__(self, values: np.ndarray): self.values = values
+    def flatten(self) -> np.ndarray: return self.values.copy()
+
+
+class _FakeSim:
+    def __init__(self): self.values = np.zeros(2)
+    def get_state(self) -> _FakeSimState: return _FakeSimState(self.values)
+
+
+class _FakeEnv:
+    __module__ = "robosuite.testing"
+    def __init__(self):
+        self.sim = _FakeSim()
+        self.hard_reset = True
+        self.robots = [SimpleNamespace(gripper=SimpleNamespace(speed=0.2))]
+    def reset_to(self, _: object) -> dict[str, np.ndarray]: return {}
+    def reset(self) -> dict[str, np.ndarray]: return {}
+    def step(self, action: np.ndarray) -> tuple[dict, float, bool, dict]: return {}, 0.0, False, {}
+    def is_success(self) -> bool: return False
+
+
+class _PandaLikeGripper:
+    speed = 0.2
+    def __init__(self) -> None: self.current_action = np.zeros(2)
+    def format_action(self, action: np.ndarray) -> np.ndarray:
+        self.current_action = np.clip(self.current_action + np.array([-1.0, 1.0]) * self.speed * np.sign(action), -1, 1)
+        return self.current_action
+
+
+class _DynamicEnv(_FakeEnv):
+    def __init__(self):
+        super().__init__()
+        self.robots[0].gripper = {"right": _PandaLikeGripper()}
+    def step(self, action: np.ndarray) -> tuple[dict, float, bool, dict]:
+        self.sim.values += np.array([float(np.sum(action)), 1.0])
+        return {}, 0.0, False, {}
+
+
+def test_zero_step_rollout_is_rejected() -> None:
+    adapter = RobosuiteAdapter(_FakeEnv())
+    with pytest.raises(Phase2RuntimeError, match="zero-step"):
+        adapter.step(np.ones(7))
+
+
+def _controller_contract(**right: object) -> dict[str, object]:
+    values = {"input_type": "delta", "input_ref_frame": "world", "input_min": [-1] * 6,
+              "input_max": [1] * 6, "output_min": [-0.05] * 6, "output_max": [0.05] * 6}
+    values.update(right)
+    return {"right_controller": values}
+
+
+@pytest.mark.parametrize("mutation", [{"input_type": "absolute"}, {"input_ref_frame": "base"}])
+def test_controller_semantics_drift_is_rejected(mutation: dict[str, str]) -> None:
+    with pytest.raises(Phase2RuntimeError):
+        validate_action_semantics(RobosuiteAdapter(_FakeEnv()), _controller_contract(**mutation))
+
+
+def test_controller_scaling_shape_is_rejected() -> None:
+    with pytest.raises(Phase2RuntimeError, match="scale"):
+        validate_action_semantics(RobosuiteAdapter(_FakeEnv()), _controller_contract(input_min=[-1, -1]))
+
+
+def test_action_semantics_records_exact_panda_gripper_mapping() -> None:
+    result = validate_action_semantics(RobosuiteAdapter(_DynamicEnv()),
+                                       _controller_contract() | {"gripper_speed": 0.2})
+    assert result["gripper_mapping"] == {"negative": "open", "positive": "close"}
+
+
+def test_gripper_speed_reversion_is_rejected() -> None:
+    env = _FakeEnv()
+    calls = 0
+    def reset() -> dict:
+        nonlocal calls
+        calls += 1
+        if calls == 2: env.robots[0].gripper.speed = 0.01
+        return {}
+    env.reset = reset  # type: ignore[method-assign]
+    with pytest.raises(Phase2RuntimeError, match="reverted"):
+        validate_gripper_reset_stability(RobosuiteAdapter(env), 0.2, 3)
+
+
+def test_nonfinite_state_error_is_rejected() -> None:
+    with pytest.raises(Phase2EvaluationError, match="non-finite"):
+        state_error(np.array([np.nan]), np.array([0.0]))
+
+
+def test_insufficient_transition_coverage_is_rejected() -> None:
+    with pytest.raises(Phase2EvaluationError, match="coverage"):
+        summarize_errors([{"linf": 0.0, "rmse": 0.0, "l2": 0.0}], 1000)
+
+
+def test_transition_threshold_boundaries_pass() -> None:
+    self_replay = ErrorSummary(1000, 2e-6, 2e-5, 2e-5, 0.0, 0.0)
+    candidate = ErrorSummary(1000, 1e-5, 1e-4, 1e-4, 0.0, 0.0)
+    result = qualify_transition_distribution(candidate, self_replay,
+        {"median_multiplier": 2, "median_floor": 1e-5, "q99_multiplier": 3, "q99_floor": 1e-4})
+    assert result["passed"]
+
+
+def test_transition_above_threshold_fails() -> None:
+    self_replay = ErrorSummary(1000, 0.0, 0.0, 0.0, 0.0, 0.0)
+    candidate = ErrorSummary(1000, 1.1e-5, 1.1e-4, 1.1e-4, 0.0, 0.0)
+    result = qualify_transition_distribution(candidate, self_replay,
+        {"median_multiplier": 2, "median_floor": 1e-5, "q99_multiplier": 3, "q99_floor": 1e-4})
+    assert not result["passed"]
+
+
+def _split() -> dict[str, object]:
+    return {"splits": {"train": ["train"], "validation": [f"v{i}" for i in range(30)], "test_locked": ["test"]}}
+
+
+def test_validation_test_leakage_is_rejected() -> None:
+    requested = [f"v{i}" for i in range(29)] + ["test"]
+    with pytest.raises(Phase2EvaluationError):
+        assert_validation_only(requested, _split())
+
+
+def test_validation_order_mutation_is_rejected() -> None:
+    requested = list(reversed(_split()["splits"]["validation"]))  # type: ignore[index]
+    with pytest.raises(Phase2EvaluationError):
+        assert_validation_only(requested, _split())
+
+
+def _replay_record(index: int, *, success: bool = True, q99: float = 0.0) -> dict[str, object]:
+    return {"trajectory_id": f"v{index}", "recorded_success": True, "replayed_success": success,
+            "success_repetition_1": success, "success_repetition_2": success, "q99_state_deviation": q99}
+
+
+def test_full_replay_requires_all_30() -> None:
+    with pytest.raises(Phase2EvaluationError, match="30/30"):
+        qualify_full_replay([_replay_record(i) for i in range(29)], 0.0,
+                            {"success_agreement_count": 30, "full_replay_q99_multiplier": 3, "q99_floor": 1e-4})
+
+
+def test_success_nondeterminism_fails() -> None:
+    records = [_replay_record(i) for i in range(30)]
+    records[0]["success_repetition_2"] = False
+    result = qualify_full_replay(records, 0.0,
+        {"success_agreement_count": 30, "full_replay_q99_multiplier": 3, "q99_floor": 1e-4})
+    assert not result["passed"]
+
+
+@pytest.mark.parametrize("value,expected", [(-0.1, -1.0), (0.1, 1.0)])
+def test_gripper_sign_conversion(value: float, expected: float) -> None:
+    assert normalize_gripper_action(value) == expected
+
+
+@pytest.mark.parametrize("value", [0.0, np.nan])
+def test_invalid_gripper_output_is_rejected(value: float) -> None:
+    with pytest.raises(Phase2EvaluationError):
+        normalize_gripper_action(value)
+
+
+def test_hidden_arm_clipping_is_rejected() -> None:
+    with pytest.raises(Phase2EvaluationError, match="clipping"):
+        validate_arm_action(np.array([1.01, 0, 0, 0, 0, 0]))
+
+
+def _reference_repetition(successes: int) -> list[dict[str, object]]:
+    return [{"success": index < successes, "arm_actions": [[0.0] * 6], "gripper_commands": [-1.0],
+             "numerical_failure": False, "evaluator_clipping": False} for index in range(50)]
+
+
+def test_reference_44_of_50_fails() -> None:
+    result = qualify_reference([_reference_repetition(44), _reference_repetition(44)],
+                               {"repeat_count": 2, "rollout_count": 50, "minimum_success_count": 45})
+    assert not result["passed"]
+
+
+def test_reference_45_of_50_passes() -> None:
+    result = qualify_reference([_reference_repetition(45), _reference_repetition(45)],
+                               {"repeat_count": 2, "rollout_count": 50, "minimum_success_count": 45})
+    assert result["passed"]
+
+
+def test_reference_repeat_nondeterminism_fails() -> None:
+    first, second = _reference_repetition(45), _reference_repetition(45)
+    second[0]["success"], second[49]["success"] = False, True
+    assert not qualify_reference([first, second], {"repeat_count": 2, "rollout_count": 50,
+                                                   "minimum_success_count": 45})["passed"]
+
+
+def test_undeclared_reference_override_is_rejected() -> None:
+    with pytest.raises(ReferencePolicyError, match="undeclared"):
+        apply_audited_overrides({"train": {"data": "a"}}, {"train.cuda": False}, ["train.data"])
+
+
+def test_rollout_metric_checkpoint_selection_is_rejected() -> None:
+    with pytest.raises(ReferencePolicyError, match="rollout"):
+        select_checkpoint([{"epoch": 1, "trajectory_validation_loss": 1.0, "checkpoint": "a", "rollout_success": 1.0}])
+
+
+def test_earliest_minimum_checkpoint_is_selected() -> None:
+    records = [{"epoch": 3, "trajectory_validation_loss": 0.5, "checkpoint": "late"},
+               {"epoch": 2, "trajectory_validation_loss": 0.5, "checkpoint": "early"}]
+    assert select_checkpoint(records)["checkpoint"] == "early"
+
+
+def test_checkpoint_mutation_is_rejected(tmp_path: Path) -> None:
+    checkpoint = tmp_path / "model.pth"
+    checkpoint.write_bytes(b"model")
+    with pytest.raises(ReferencePolicyError, match="changed"):
+        validate_checkpoint(checkpoint, 100, "0" * 64)
+
+
+def test_seed_manifest_is_deterministic_and_unique() -> None:
+    first = paired_initial_state_seeds(20260724, 50)
+    assert first == paired_initial_state_seeds(20260724, 50) and len(set(first)) == 50
+
+
+def test_hdf5_evidence_staging_is_rejected(tmp_path: Path) -> None:
+    run = tmp_path / "artifacts" / "phase2" / "runs" / "20260101T000000Z"
+    run.mkdir(parents=True)
+    dataset = run / "data.hdf5"
+    dataset.write_bytes(b"x")
+    with pytest.raises(EvidencePushError, match="HDF5"):
+        validate_evidence_paths(tmp_path, [dataset], 100)
+
+
+def test_oversized_evidence_staging_is_rejected(tmp_path: Path) -> None:
+    run = tmp_path / "artifacts" / "phase2" / "runs" / "20260101T000000Z"
+    run.mkdir(parents=True)
+    artifact = run / "record.json"
+    artifact.write_bytes(b"xx")
+    with pytest.raises(EvidencePushError, match="oversized"):
+        validate_evidence_paths(tmp_path, [artifact], 1)
+
+
+def test_token_leakage_is_rejected(tmp_path: Path) -> None:
+    run = tmp_path / "artifacts" / "phase2" / "runs" / "20260101T000000Z"
+    run.mkdir(parents=True)
+    artifact = run / "record.json"
+    artifact.write_text("github_" + "pat_secret")
+    with pytest.raises(EvidencePushError, match="token"):
+        validate_evidence_paths(tmp_path, [artifact], 100)

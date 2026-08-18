@@ -12,7 +12,11 @@ ROOT = Path(__file__).resolve().parents[3]
 REQUIRED = ("README.md", "AGENTS.md", "pyproject.toml", "SECURITY.md", "CONTRIBUTING.md",
             "configs/governance_state.json", "docs/implementation/V3_IMPLEMENTATION_PLAN.md",
             "docs/migration/MIGRATION_MANIFEST.md", "docs/plans/Adversarial_Amnesia_HiSPA_Amended_Pilot_Plan_v3.0.md",
-            "configs/phase1.yaml", "docs/PHASE_1_KAGGLE_RUNBOOK.md", "tests/phase1/test_phase1.py")
+            "configs/phase1.yaml", "docs/PHASE_1_KAGGLE_RUNBOOK.md", "tests/phase1/test_phase1.py",
+            "configs/phase2.yaml", "docs/PHASE_2_KAGGLE_RUNBOOK.md", "docs/plans/phases.md",
+            "src/hispa/data/route_b.py", "src/hispa/environment/phase2.py", "src/hispa/evaluation/phase2.py",
+            "src/hispa/training/reference.py", "src/hispa/artifacts/phase2.py", "src/hispa/artifacts/git_push.py",
+            "src/hispa/cli/phase2.py", "tests/phase2/test_phase2_contracts.py")
 FORBIDDEN = ("src/phase4", "src/mamba", "artifacts/historical", "evidence/kaggle_runs")
 
 
@@ -35,18 +39,34 @@ def main() -> int:
         Phase1Config.from_file(ROOT / "configs" / "phase1.yaml")
     except Exception as error:
         problems.append(f"invalid Phase 1 configuration: {error}")
+    try:
+        from hispa.governance.phase2 import Phase2Config, validate_phase2_prerequisite
+        phase2_config = Phase2Config.from_file(ROOT / "configs" / "phase2.yaml")
+        validate_phase2_prerequisite(ROOT, phase2_config)
+    except Exception as error:
+        problems.append(f"invalid Phase 2 configuration or prerequisite: {error}")
     for path in (ROOT / "notebooks").glob("*.ipynb"):
         try:
             notebook = json.loads(path.read_text(encoding="utf-8"))
             for cell in notebook.get("cells", []):
                 if cell.get("cell_type") == "code" and (cell.get("execution_count") is not None or cell.get("outputs")):
                     problems.append(f"notebook has embedded execution state: {path.relative_to(ROOT)}")
+                if cell.get("cell_type") == "code":
+                    source = "".join(cell.get("source", []))
+                    try:
+                        compile(source, f"{path.name}:cell", "exec")
+                    except SyntaxError as error:
+                        problems.append(f"notebook code does not compile: {path.relative_to(ROOT)}: {error}")
+                    phase2_notebook = path.name in {"01_environment_transition_and_replay.ipynb", "02_reference_policy_qualification.ipynb"}
+                    if phase2_notebook and (".require('g0')" in source or '.require("g0")' in source or ".require('g1')" in source or '.require("g1")' in source):
+                        problems.append(f"Phase 2 notebook contains a self-blocking authorization check: {path.relative_to(ROOT)}")
         except Exception as error:
             problems.append(f"invalid notebook {path.relative_to(ROOT)}: {error}")
     tracked = subprocess.run(["git", "ls-files"], cwd=ROOT, text=True, capture_output=True)
     if tracked.returncode == 0:
         bad = [line for line in tracked.stdout.splitlines()
-               if line.endswith(".env") or (line.startswith("datasets/") and line != "datasets/.gitkeep")]
+               if line.endswith(".env") or line.lower().endswith((".h5", ".hdf5"))
+               or (line.startswith("datasets/") and line != "datasets/.gitkeep")]
         problems += [f"forbidden tracked sensitive/generated file: {line}" for line in bad]
     for source in (ROOT / "src").rglob("*.py"):
         if source.resolve() == Path(__file__).resolve():
@@ -54,6 +74,11 @@ def main() -> int:
         text = source.read_text(encoding="utf-8")
         if "lift_low_dim.hdf5" in text or "robot0_eef_pos" in text:
             problems.append(f"forbidden hard-coded dataset path or observation order in {source.relative_to(ROOT)}")
+    mutation_text = (ROOT / "tests/mutation/test_pending_mutation_specifications.py").read_text(encoding="utf-8")
+    for activated in ("mock_simulator", "zero_step_rollout", "synthetic_fallback", "observation_permutation",
+                      "observation_width_54_or_56", "controller_scaling_change", "gripper_speed_reversion"):
+        if f'"{activated}"' in mutation_text:
+            problems.append(f"Phase 2 mutation is still marked pending: {activated}")
     if problems:
         print("INVALID")
         print("\n".join(problems))

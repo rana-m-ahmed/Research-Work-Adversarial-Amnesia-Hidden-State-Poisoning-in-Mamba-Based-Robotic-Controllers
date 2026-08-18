@@ -16,6 +16,9 @@ artifacts/**
 !artifacts/metrics/.gitkeep
 !artifacts/logs/.gitkeep
 !artifacts/hashes/.gitkeep
+!artifacts/phase2/
+!artifacts/phase2/runs/
+!artifacts/phase2/runs/.gitkeep
 *.h5
 *.hdf5
 *.pt

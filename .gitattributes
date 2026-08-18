@@ -1,1 +1,1 @@
-artifacts/phase1/runs/** -text
+artifacts/*/runs/** -text

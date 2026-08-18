@@ -127,10 +127,11 @@ def test_notebook_has_clean_clickable_bundle_cell():
             compile("".join(cell["source"]), f"notebook-cell-{index}", "exec")
     all_code = "\n".join("".join(cell["source"]) for cell in notebook["cells"] if cell["cell_type"] == "code")
     assert "FileLink" in "".join(notebook["cells"][-1]["source"])
-    assert "git', 'clone'" in all_code
+    assert "'clone'" in all_code
+    assert "--depth" not in all_code  # provenance ancestry must remain available in Kaggle clones
     assert "/kaggle/input/datasets/sabahatabbas/robomimic-lift-dataset" in all_code
     assert "GITHUB_TOKEN" in all_code
-    assert "GIT_CONFIG_KEY_0" in all_code
-    assert "pull', '--ff-only'" in all_code
+    assert "http.extraHeader" in all_code
+    assert "'pull'" in all_code and "'--ff-only'" in all_code
     assert "HISPA_REPOSITORY_URL" not in all_code
     assert "Research-Work-Adversarial-Amnesia-Hidden-State-Poisoning-in-Mamba-Based-Robotic-Controllers.git" in all_code

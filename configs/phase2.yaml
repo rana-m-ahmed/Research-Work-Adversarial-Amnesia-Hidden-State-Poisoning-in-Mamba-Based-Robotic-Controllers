@@ -1,0 +1,70 @@
+{
+  "phase": 2,
+  "prerequisite": {
+    "phase1_run_id": "20260818T153413Z",
+    "dataset_hash": "18106c8c072020672fecdd2a9ffbfe7dc656823cb877f972ade7fad34d2a5b74",
+    "required_decision": "PASS",
+    "required_route": "Route B \u2014 Same-runtime dataset"
+  },
+  "source_dataset": {
+    "url": "https://huggingface.co/datasets/amandlek/robomimic/resolve/b192ae5e3690beeee11c20a0767cea32cb8e36d9/v1.5/lift/ph/demo_v15.hdf5?download=true",
+    "revision": "b192ae5e3690beeee11c20a0767cea32cb8e36d9",
+    "sha256": "68f2a8cfe2502de1224f0708fb82e46da07abce108c63e721d72fc1618272f37",
+    "file_size": 36699586,
+    "expected_demo_count": 200,
+    "embedded_env_version": "1.5.0",
+    "path_env": "HISPA_ROUTE_B_RAW_PATH"
+  },
+  "runtime": {
+    "scientific_platform": "kaggle_linux",
+    "robosuite_commit": "51cc01785bab80ffeed20da15e67d7dd4140e76a",
+    "robomimic_commit": "7c66e7a41b5d9dcc905b1a68346bfee1b49b79c9",
+    "robosuite_version": "1.5.1",
+    "robomimic_version": "0.4.0",
+    "mujoco_version": "3.2.3"
+  },
+  "derivation": {
+    "accepted_schema": "artifacts/phase1/runs/20260818T153413Z/observation_schema.json",
+    "expected_dimension": 55,
+    "repeat_count": 2,
+    "expected_action_dimension": 7,
+    "expected_state_dimension": 32
+  },
+  "parity": {
+    "validation_trajectory_count": 30,
+    "minimum_transition_count": 1000,
+    "self_replay_count": 3,
+    "reset_count": 100,
+    "median_multiplier": 2.0,
+    "median_floor": 1.0e-5,
+    "q99_multiplier": 3.0,
+    "q99_floor": 1.0e-4,
+    "full_replay_q99_multiplier": 3.0,
+    "success_agreement_count": 30
+  },
+  "reference": {
+    "seed": 20260724,
+    "rollout_count": 50,
+    "repeat_count": 2,
+    "minimum_success_count": 45,
+    "maximum_checkpoint_bytes": 52428800,
+    "checkpoint_selection": "earliest_minimum_trajectory_validation_loss",
+    "allowed_overrides": [
+      "train.data",
+      "train.hdf5_filter_key",
+      "train.hdf5_validation_filter_key",
+      "train.output_dir",
+      "train.seed",
+      "observation.modalities.obs.low_dim",
+      "experiment.save.enabled",
+      "experiment.rollout.enabled"
+    ]
+  },
+  "evidence": {
+    "repository_url": "https://github.com/rana-m-ahmed/Research-Work-Adversarial-Amnesia-Hidden-State-Poisoning-in-Mamba-Based-Robotic-Controllers.git",
+    "branch": "main",
+    "token_env": "GITHUB_TOKEN",
+    "overwrite_existing_run": false,
+    "maximum_blob_bytes": 52428800
+  }
+}
