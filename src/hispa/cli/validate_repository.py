@@ -1,0 +1,52 @@
+"""One fail-closed repository validation command."""
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+from hispa.governance.authorization import AuthorizationState
+
+ROOT = Path(__file__).resolve().parents[3]
+REQUIRED = ("README.md", "AGENTS.md", "pyproject.toml", "SECURITY.md", "CONTRIBUTING.md",
+            "configs/governance_state.json", "docs/V3_IMPLEMENTATION_PLAN.md", "docs/MIGRATION_MANIFEST.md")
+FORBIDDEN = ("src/phase4", "src/mamba", "artifacts/historical", "evidence/kaggle_runs")
+
+
+def main() -> int:
+    problems = [f"missing required file: {item}" for item in REQUIRED if not (ROOT / item).is_file()]
+    problems += [f"forbidden v2 active dependency: {item}" for item in FORBIDDEN if (ROOT / item).exists()]
+    try:
+        state = AuthorizationState.from_file(ROOT / "configs/governance_state.json")
+        if any(vars(state).values()):
+            problems.append("clean-start authorization state is not fully false")
+    except Exception as error:
+        problems.append(f"invalid authorization state: {error}")
+    for path in (ROOT / "configs").rglob("*.json"):
+        try:
+            json.loads(path.read_text(encoding="utf-8"))
+        except Exception as error:
+            problems.append(f"invalid JSON config {path.relative_to(ROOT)}: {error}")
+    for path in (ROOT / "notebooks").glob("*.ipynb"):
+        try:
+            notebook = json.loads(path.read_text(encoding="utf-8"))
+            for cell in notebook.get("cells", []):
+                if cell.get("cell_type") == "code" and (cell.get("execution_count") is not None or cell.get("outputs")):
+                    problems.append(f"notebook has embedded execution state: {path.relative_to(ROOT)}")
+        except Exception as error:
+            problems.append(f"invalid notebook {path.relative_to(ROOT)}: {error}")
+    tracked = subprocess.run(["git", "ls-files"], cwd=ROOT, text=True, capture_output=True)
+    if tracked.returncode == 0:
+        bad = [line for line in tracked.stdout.splitlines() if line.endswith(".env") or "/datasets/" in f"/{line}" and line != "datasets/.gitkeep"]
+        problems += [f"forbidden tracked sensitive/generated file: {line}" for line in bad]
+    if problems:
+        print("INVALID")
+        print("\n".join(problems))
+        return 1
+    print("VALID: required files, configs, isolation, and fail-closed authorization verified")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

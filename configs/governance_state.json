@@ -1,0 +1,8 @@
+{
+  "g0_authorized": false,
+  "g1_authorized": false,
+  "training_authorized": false,
+  "history_authorized": false,
+  "attack_validation_authorized": false,
+  "test_access_authorized": false
+}
