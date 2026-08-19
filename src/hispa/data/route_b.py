@@ -36,9 +36,17 @@ class ObservationExtractor(Protocol):
     def success(self) -> bool: ...
 
 
-def acquire_raw_corpus(config: dict[str, Any], cache_dir: Path) -> Path:
-    """Resolve a supplied raw file or stream the immutable source into a cache."""
-    supplied = os.environ.get(str(config["path_env"]))
+def acquire_raw_corpus(
+    config: dict[str, Any], cache_dir: Path, *, supplied_path: Path | None = None, use_path_env: bool = True,
+) -> Path:
+    """Resolve a supplied raw file or stream the immutable source into a cache.
+
+    ``use_path_env=False`` is used by self-contained Kaggle notebooks so a
+    stale shell variable can never silently replace the locked public corpus.
+    """
+    supplied = str(supplied_path) if supplied_path is not None else (
+        os.environ.get(str(config["path_env"])) if use_path_env else None
+    )
     if supplied:
         path = Path(supplied).expanduser().resolve(strict=True)
     else:

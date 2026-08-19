@@ -18,7 +18,7 @@ import numpy as np
 
 from hispa.artifacts.records import atomic_json_write, sha256_file
 from hispa.collection.collector import validate_collector_training_provenance
-from hispa.data.route_b import RawCorpus, derive_once, inspect_raw_corpus, load_feature_spec
+from hispa.data.route_b import RawCorpus, acquire_raw_corpus, derive_once, inspect_raw_corpus, load_feature_spec
 from hispa.environment.phase2 import RobosuiteAdapter
 from hispa.governance.repilot import load_locked_json, role_seeds, validate_protocol_lock
 from hispa.training.reference import generate_upstream_bc_rnn_config, select_checkpoint, training_command, write_frozen_recipe
@@ -189,7 +189,25 @@ def _trajectory_validation_records(candidates: list[tuple[int, Path]]) -> tuple[
     return records, detail
 
 
-def train_bootstrap_collector(raw_dataset: Path, output_root: Path, work_root: Path, *, root: Path = ROOT) -> dict[str, Any]:
+def _resolve_raw_dataset(raw_dataset: Path | None, download_cache: Path | None, root: Path) -> Path:
+    from hispa.governance.phase2 import Phase2Config
+    source = Phase2Config.from_file(root / "configs" / "phase2.yaml").section("source_dataset")
+    if raw_dataset is not None:
+        return raw_dataset.resolve(strict=True)
+    if download_cache is None:
+        raise BootstrapCollectorTrainingError("provide either a raw dataset or a locked-source download cache")
+    try:
+        return acquire_raw_corpus(source, download_cache.resolve(), use_path_env=False)
+    except Exception as error:
+        raise BootstrapCollectorTrainingError(
+            "unable to acquire the locked Route B raw corpus; enable Internet and retry in a fresh Kaggle session"
+        ) from error
+
+
+def train_bootstrap_collector(
+    raw_dataset: Path | None, output_root: Path, work_root: Path, *, download_cache: Path | None = None,
+    root: Path = ROOT,
+) -> dict[str, Any]:
     """Build a checkpoint and validation-bound bootstrap provenance bundle.
 
     ``output_root`` is intended to be published as a private Kaggle Dataset and
@@ -201,7 +219,8 @@ def train_bootstrap_collector(raw_dataset: Path, output_root: Path, work_root: P
     output_root.mkdir(parents=True, exist_ok=True)
     if any((output_root / name).exists() for name in _REQUIRED_OUTPUTS):
         raise BootstrapCollectorTrainingError("collector output directory contains a protected prior result")
-    derived_path, keys, split, derived_hash = _prepare_training_dataset(raw_dataset, work_root, root)
+    raw_path = _resolve_raw_dataset(raw_dataset, download_cache, root)
+    derived_path, keys, split, derived_hash = _prepare_training_dataset(raw_path, work_root, root)
     seed_manifest = load_locked_json(root, "seed_namespace_manifest.json")
     collector_lock = load_locked_json(root, "collector_lock.json")
     seed = role_seeds(seed_manifest, "collector_training")[0]

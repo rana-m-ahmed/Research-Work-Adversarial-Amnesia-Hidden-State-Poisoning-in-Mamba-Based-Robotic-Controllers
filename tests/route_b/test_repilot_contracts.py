@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import shutil
 from dataclasses import replace
+from hashlib import sha256
 from pathlib import Path
 
 import numpy as np
@@ -27,6 +28,7 @@ from hispa.collection.collector import (
 from hispa.collection.collector_qualification import CollectorQualificationError, qualify_collector
 from hispa.collection.trajectory_writer import Trajectory, TrajectoryContractError, validate_trajectory
 from hispa.data.phase1 import training_normalization
+from hispa.data.route_b import acquire_raw_corpus
 from hispa.evaluation.phase2 import Phase2EvaluationError, assert_validation_only
 from hispa.governance.repilot import (
     RePilotAuthorizationState,
@@ -323,6 +325,21 @@ def test_bootstrap_split_is_stable_complete_and_rejects_wrong_inventory() -> Non
     assert not set(first["train"]).intersection(first["validation"])
     with pytest.raises(BootstrapCollectorTrainingError, match="200-trajectory"):
         _stable_bootstrap_split(identifiers[:-1], 123)
+
+
+def test_locked_source_acquisition_uses_explicit_path_without_environment_substitution(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    locked = tmp_path / "locked.hdf5"
+    locked.write_bytes(b"locked-raw-corpus")
+    wrong = tmp_path / "wrong.hdf5"
+    wrong.write_bytes(b"wrong")
+    monkeypatch.setenv("UNTRUSTED_RAW_PATH", str(wrong))
+    config = {
+        "path_env": "UNTRUSTED_RAW_PATH", "file_size": locked.stat().st_size,
+        "sha256": sha256(locked.read_bytes()).hexdigest(), "url": "https://invalid.example/raw.hdf5",
+    }
+    assert acquire_raw_corpus(config, tmp_path / "cache", supplied_path=locked, use_path_env=False) == locked.resolve()
 
 
 def test_rollout_based_checkpoint_selection_is_rejected() -> None:
