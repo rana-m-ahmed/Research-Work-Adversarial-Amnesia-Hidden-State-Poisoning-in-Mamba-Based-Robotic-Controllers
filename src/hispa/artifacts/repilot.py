@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import csv
+import hashlib
 import json
 import os
 import platform
@@ -238,18 +239,24 @@ def refresh_clean_historical_evidence_checkout(root: Path, run_id: str = "202608
     if not ledger.is_file():
         return False
     try:
-        mismatched = any(
-            not (target / name).is_file() or sha256_file(target / name) != digest
+        mismatches = [
+            (digest, name)
             for digest, name in (line.split("  ", 1) for line in ledger.read_text(encoding="utf-8").splitlines())
-        )
+            if not (target / name).is_file() or sha256_file(target / name) != digest
+        ]
     except ValueError:
         return False
-    if not mismatched:
+    if not mismatches:
         return False
+    line_ending_only = all(
+        (target / name).is_file()
+        and hashlib.sha256((target / name).read_bytes().replace(b"\r\n", b"\n")).hexdigest() == digest
+        for digest, name in mismatches
+    )
     diff = subprocess.run(
         ["git", "diff", "--quiet", "--", *HISTORICAL_EVIDENCE_PATHS], cwd=root, text=True, capture_output=True
     )
-    if diff.returncode == 1:
+    if diff.returncode == 1 and not line_ending_only:
         return False
     if diff.returncode:
         raise RePilotArtifactError("unable to determine whether historical evidence is modified")
