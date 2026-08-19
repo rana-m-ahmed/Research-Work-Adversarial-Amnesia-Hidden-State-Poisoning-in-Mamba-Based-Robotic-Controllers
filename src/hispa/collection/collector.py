@@ -31,6 +31,26 @@ class Policy(Protocol):
 _SELECTION_LOG_PREFIX = "HISPA_COLLECTOR_SELECTION="
 
 
+def validate_collector_frozen_config(payload: Any, expected_seed: int) -> None:
+    """Validate Robomimic's actual BC-RNN representation before it is trained.
+
+    Robomimic v0.4 represents BC-RNN as the ``bc`` algorithm with its RNN
+    subconfiguration enabled; ``algo_name=bc_rnn`` is a paper-config filename,
+    not the serialized upstream configuration identity.
+    """
+    train = payload.get("train") if isinstance(payload, dict) else None
+    observation = payload.get("observation") if isinstance(payload, dict) else None
+    algorithm = payload.get("algo") if isinstance(payload, dict) else None
+    low_dim = observation.get("modalities", {}).get("obs", {}).get("low_dim") if isinstance(observation, dict) else None
+    rnn = algorithm.get("rnn") if isinstance(algorithm, dict) else None
+    if (not isinstance(payload, dict) or payload.get("algo_name") != "bc" or not isinstance(rnn, dict)
+            or rnn.get("enabled") is not True or not isinstance(train, dict)
+            or train.get("seed") != expected_seed or train.get("hdf5_filter_key") != "train"
+            or train.get("hdf5_validation_filter_key") != "valid"
+            or not isinstance(low_dim, list) or not low_dim or len(low_dim) != len(set(low_dim))):
+        raise CollectorError("collector frozen configuration differs from the prospective BC-RNN contract")
+
+
 class RobomimicBCRNNCollector:
     """Thin policy adapter; this identity is never a scientific reference."""
 
@@ -118,14 +138,7 @@ def validate_collector_training_provenance(
         frozen = json.loads(expected_files["frozen_config_sha256"].read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as error:
         raise CollectorError("collector frozen configuration is not valid JSON") from error
-    train = frozen.get("train") if isinstance(frozen, dict) else None
-    observation = frozen.get("observation") if isinstance(frozen, dict) else None
-    low_dim = observation.get("modalities", {}).get("obs", {}).get("low_dim") if isinstance(observation, dict) else None
-    if (frozen.get("algo_name") != "bc_rnn" or not isinstance(train, dict)
-            or train.get("seed") != expected_seed or train.get("hdf5_filter_key") != "train"
-            or train.get("hdf5_validation_filter_key") != "valid"
-            or not isinstance(low_dim, list) or len(low_dim) != len(set(low_dim))):
-        raise CollectorError("collector frozen configuration differs from the prospective BC-RNN contract")
+    validate_collector_frozen_config(frozen, expected_seed)
     selection_lines = [line.removeprefix(_SELECTION_LOG_PREFIX) for line in expected_files["training_log_sha256"].read_text(encoding="utf-8").splitlines()
                        if line.startswith(_SELECTION_LOG_PREFIX)]
     if len(selection_lines) != 1:

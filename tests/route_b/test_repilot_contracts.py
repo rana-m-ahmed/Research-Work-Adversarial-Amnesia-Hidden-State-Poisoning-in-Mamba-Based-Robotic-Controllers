@@ -22,6 +22,7 @@ from hispa.collection.attempt_ledger import (
 )
 from hispa.collection.collector import (
     CollectorError,
+    validate_collector_frozen_config,
     validate_collector_action,
     validate_collector_training_provenance,
 )
@@ -264,7 +265,7 @@ def test_collector_training_provenance_mutation_is_detected(tmp_path: Path) -> N
     checkpoint.write_bytes(b"checkpoint")
     frozen_config = tmp_path / "frozen_bc_rnn_config.json"
     training_log = tmp_path / "collector_training.log"
-    frozen_config.write_text(json.dumps({"algo_name": "bc_rnn", "train": {"seed": role_seeds(json.loads((ROOT / "config/route_b/seed_namespace_manifest.json").read_text()), "collector_training")[0], "hdf5_filter_key": "train", "hdf5_validation_filter_key": "valid"}, "observation": {"modalities": {"obs": {"low_dim": ["a"]}}}}))
+    frozen_config.write_text(json.dumps({"algo_name": "bc", "algo": {"rnn": {"enabled": True}}, "train": {"seed": role_seeds(json.loads((ROOT / "config/route_b/seed_namespace_manifest.json").read_text()), "collector_training")[0], "hdf5_filter_key": "train", "hdf5_validation_filter_key": "valid"}, "observation": {"modalities": {"obs": {"low_dim": ["a"]}}}}))
     training_log.write_text('HISPA_COLLECTOR_SELECTION={"checkpoint_candidates":[{"checkpoint":"x","epoch":10,"trajectory_validation_loss":0.1}],"selection":{"checkpoint":"x","epoch":10,"trajectory_validation_loss":0.1},"selection_policy":"earliest_minimum_complete_trajectory_validation_loss"}\n')
     collector_lock = json.loads((ROOT / "config/route_b/collector_lock.json").read_text())
     seeds = json.loads((ROOT / "config/route_b/seed_namespace_manifest.json").read_text())
@@ -315,6 +316,15 @@ def test_collector_training_provenance_requires_retained_hash_targets(tmp_path: 
     path.write_text(json.dumps(payload))
     with pytest.raises(CollectorError, match="does not validate"):
         validate_collector_training_provenance(path, checkpoint, collector_lock, seeds)
+
+
+def test_collector_frozen_config_requires_upstream_bc_with_rnn_enabled() -> None:
+    with pytest.raises(CollectorError, match="BC-RNN"):
+        validate_collector_frozen_config({
+            "algo_name": "bc", "algo": {"rnn": {"enabled": False}},
+            "train": {"seed": 1, "hdf5_filter_key": "train", "hdf5_validation_filter_key": "valid"},
+            "observation": {"modalities": {"obs": {"low_dim": ["a"]}}},
+        }, 1)
 
 
 def test_bootstrap_split_is_stable_complete_and_rejects_wrong_inventory() -> None:

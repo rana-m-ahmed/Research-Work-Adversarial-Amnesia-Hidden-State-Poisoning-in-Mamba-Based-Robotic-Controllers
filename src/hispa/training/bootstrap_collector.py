@@ -17,7 +17,7 @@ from typing import Any
 import numpy as np
 
 from hispa.artifacts.records import atomic_json_write, sha256_file
-from hispa.collection.collector import validate_collector_training_provenance
+from hispa.collection.collector import validate_collector_frozen_config, validate_collector_training_provenance
 from hispa.data.route_b import RawCorpus, acquire_raw_corpus, derive_once, inspect_raw_corpus, load_feature_spec
 from hispa.environment.phase2 import RobosuiteAdapter
 from hispa.governance.repilot import load_locked_json, role_seeds, validate_protocol_lock
@@ -240,6 +240,7 @@ def train_bootstrap_collector(
     }
     recipe_manifest = write_frozen_recipe(recipe_dir, generated, overrides, list(_ALLOWED_OVERRIDES))
     frozen = recipe_dir / "frozen_bc_rnn_config.json"
+    validate_collector_frozen_config(json.loads(frozen.read_text(encoding="utf-8")), seed)
     result = subprocess.run(training_command(frozen), text=True, capture_output=True)
     log = output_root / "collector_training.log"
     log.write_text(result.stdout + "\n" + result.stderr, encoding="utf-8")
