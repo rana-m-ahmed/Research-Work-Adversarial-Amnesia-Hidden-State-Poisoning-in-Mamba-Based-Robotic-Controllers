@@ -1,0 +1,21 @@
+{
+  "all_labels_identical": true,
+  "passed": true,
+  "provenance": {
+    "artifact_schema_version": "phase2/v1",
+    "configuration_hash": "6e1f07feb171fd32335f533f669b2bd3cb3e176e36c219c70c1da9532cae725b",
+    "derived_dataset_hash": "5fdd77c1e52701e414fee7ba00bbf3b271d5142a422890f84c7b06815338e012",
+    "producer_command": "python -m hispa.cli.phase2 run-parity --config configs/phase2.yaml",
+    "repository_commit": "d3fc9f30914700b7e4ef652bd2ffceea0fb7ff2a",
+    "run_id": "20260819T043023Z",
+    "runtime_information": {
+      "platform": "Linux-6.12.90+-x86_64-with-glibc2.35",
+      "python": "3.12.13 (main, Mar  4 2026, 09:23:07) [GCC 11.4.0]"
+    },
+    "scientific_evidence": true,
+    "source_dataset_hash": "68f2a8cfe2502de1224f0708fb82e46da07abce108c63e721d72fc1618272f37",
+    "synthetic_fixture": false,
+    "timestamp_utc": "2026-08-19T05:48:09.653416+00:00",
+    "working_tree_clean": true
+  }
+}
