@@ -2,11 +2,15 @@
 from __future__ import annotations
 
 from collections import defaultdict
+import re
 from typing import Any, Iterable
 
 
 class CollectorQualificationError(RuntimeError):
     """Raised when qualification evidence is malformed or incomplete."""
+
+
+_SHA256 = re.compile(r"[0-9a-f]{64}")
 
 
 def qualify_collector(rollouts: Iterable[dict[str, Any]], lock: dict[str, Any]) -> dict[str, Any]:
@@ -18,15 +22,28 @@ def qualify_collector(rollouts: Iterable[dict[str, Any]], lock: dict[str, Any]) 
         raise CollectorQualificationError("collector qualification coverage is incomplete")
     by_repeat: dict[int, list[dict[str, Any]]] = defaultdict(list)
     seen: set[tuple[int, int]] = set()
+    state_identities: dict[int, tuple[str, str]] = {}
     for record in records:
         required = {"state_index", "state_hash", "xml_hash", "repetition", "success", "numerical_failure",
                     "invalid_action", "hidden_clipping_events"}
         if set(record) != required:
             raise CollectorQualificationError("collector qualification record schema changed")
-        key = (int(record["repetition"]), int(record["state_index"]))
+        if (type(record["state_index"]) is not int or type(record["repetition"]) is not int
+                or type(record["hidden_clipping_events"]) is not int
+                or record["hidden_clipping_events"] < 0
+                or any(type(record[field]) is not bool for field in
+                       ("success", "numerical_failure", "invalid_action"))
+                or not isinstance(record["state_hash"], str) or _SHA256.fullmatch(record["state_hash"]) is None
+                or not isinstance(record["xml_hash"], str) or _SHA256.fullmatch(record["xml_hash"]) is None):
+            raise CollectorQualificationError("collector qualification record types or hashes are invalid")
+        key = (record["repetition"], record["state_index"])
         if key in seen:
             raise CollectorQualificationError("duplicate collector qualification state/repetition")
         seen.add(key)
+        identity = (record["state_hash"], record["xml_hash"])
+        previous = state_identities.setdefault(record["state_index"], identity)
+        if previous != identity:
+            raise CollectorQualificationError("collector qualification state identity changed between repetitions")
         by_repeat[key[0]].append(record)
     if set(by_repeat) != set(range(repeat_count)):
         raise CollectorQualificationError("collector qualification repetition IDs are incomplete")

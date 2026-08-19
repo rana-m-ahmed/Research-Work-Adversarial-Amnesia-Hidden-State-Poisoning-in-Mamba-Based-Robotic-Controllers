@@ -13,6 +13,13 @@ import pytest
 from hispa.artifacts.repilot import RePilotArtifactError, atomic_text_write, create_run_directory
 from hispa.artifacts.git_push import EvidencePushError, validate_evidence_paths
 from hispa.collection.acceptance import accepted_attempts, collection_decision
+from hispa.collection.audit import (
+    CollectionAuditError,
+    QUALIFICATION_REQUIRED,
+    _qualification_rows,
+    _require_exact_files,
+    _validate_qualification_states,
+)
 from hispa.collection.attempt_ledger import (
     GENESIS_HASH,
     AttemptLedger,
@@ -262,6 +269,56 @@ def test_missing_collector_gate_field_is_not_defaulted() -> None:
     del rows[0]["hidden_clipping_events"]
     with pytest.raises(CollectorQualificationError, match="schema changed"):
         qualify_collector(rows, lock)
+
+
+def test_collector_gate_rejects_nonboolean_and_changed_state_identity() -> None:
+    lock = json.loads((ROOT / "config/route_b/collector_lock.json").read_text())
+    rows = [{"state_index": index, "state_hash": HASH, "xml_hash": HASH, "repetition": repetition,
+             "success": True, "numerical_failure": False, "invalid_action": False,
+             "hidden_clipping_events": 0} for repetition in range(2) for index in range(50)]
+    rows[0]["success"] = "true"
+    with pytest.raises(CollectorQualificationError, match="types or hashes"):
+        qualify_collector(rows, lock)
+    rows[0]["success"] = True
+    rows[50]["state_hash"] = "2" * 64
+    with pytest.raises(CollectorQualificationError, match="identity changed"):
+        qualify_collector(rows, lock)
+
+
+def test_qualification_csv_rejects_ambiguous_boolean(tmp_path: Path) -> None:
+    path = tmp_path / "qualification.csv"
+    path.write_text(
+        "state_index,state_hash,xml_hash,repetition,success,numerical_failure,invalid_action,hidden_clipping_events\n"
+        f"0,{HASH},{HASH},0,yes,false,false,0\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(CollectionAuditError, match="invalid boolean"):
+        _qualification_rows(path)
+
+
+def test_private_qualification_state_and_xml_hashes_are_recomputed() -> None:
+    state = np.asarray([1.0, 2.0], dtype=np.float64)
+    state_hash = sha256(state.tobytes()).hexdigest()
+    xml = "<mujoco/>"
+    xml_hash = sha256(xml.encode()).hexdigest()
+    public = [{"state_index": 0, "seed": 7, "state_hash": state_hash, "xml_hash": xml_hash}]
+    private = [{"index": 0, "seed": 7, "state": state.tolist(), "model_xml": xml,
+                "state_hash": state_hash, "xml_hash": xml_hash}]
+    rows = [{"state_index": 0, "state_hash": state_hash, "xml_hash": xml_hash, "repetition": 0,
+             "success": True, "numerical_failure": False, "invalid_action": False,
+             "hidden_clipping_events": 0}]
+    _validate_qualification_states(public, private, rows, (7,), 2)
+    private[0]["state_hash"] = "3" * 64
+    with pytest.raises(CollectionAuditError, match="does not recompute"):
+        _validate_qualification_states(public, private, rows, (7,), 2)
+
+
+def test_qualification_artifact_contract_retains_runtime_and_rejects_directories(tmp_path: Path) -> None:
+    assert {"runtime_attestation.json", "controller_attestation.json"}.issubset(QUALIFICATION_REQUIRED)
+    (tmp_path / "artifact_hashes.sha256").write_text("", encoding="utf-8")
+    (tmp_path / "unexpected-directory").mkdir()
+    with pytest.raises(CollectionAuditError, match="file set mismatch"):
+        _require_exact_files(tmp_path, {"artifact_hashes.sha256"})
 
 
 def test_collector_training_provenance_mutation_is_detected(tmp_path: Path) -> None:

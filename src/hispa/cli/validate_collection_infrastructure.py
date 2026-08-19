@@ -73,6 +73,12 @@ def validate(root: Path = ROOT) -> dict[str, object]:
                                "os.chdir('/kaggle/working')", "FileLink(ZIP_PATH.name")
             if any(token not in source_text for token in required_export):
                 raise RuntimeError("bootstrap notebook lacks verified direct-ZIP export")
+        if name == "02_qualify_route_b_collector.ipynb":
+            required_qualification = ("actual_collector_names != expected_collector_names",
+                                      "path.is_symlink()", "subprocess.Popen", "stderr=subprocess.STDOUT",
+                                      "assert result['decision'] == 'PASS'")
+            if any(token not in source_text for token in required_qualification):
+                raise RuntimeError("collector-qualification notebook lacks exact-bundle or decision enforcement")
         if name not in NOTEBOOKS[:2] and name != "01a_train_bootstrap_collector.ipynb":
             required_delivery = ("push_", "HTML", "relative_to(ROOT)", "os.environ.pop('GITHUB_TOKEN'")
             if any(token not in source_text for token in required_delivery):

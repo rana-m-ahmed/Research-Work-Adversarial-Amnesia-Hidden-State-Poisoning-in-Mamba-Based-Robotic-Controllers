@@ -179,14 +179,18 @@ def qualify_collector_run(
     locks = _locks(root)
     authorization = RePilotAuthorizationState.from_file(root / "config" / "route_b" / "authorization_state.json")
     authorization.require("collector_qualification")
-    runtime = attest_runtime(locks["runtime_lock.json"])
-    policy = RobomimicBCRNNCollector(checkpoint.resolve(strict=True))
+    resolved_checkpoint = checkpoint.resolve(strict=True)
+    resolved_training_provenance = training_provenance.resolve(strict=True)
     collector_training = validate_collector_training_provenance(
-        training_provenance.resolve(strict=True), checkpoint.resolve(strict=True),
+        resolved_training_provenance, resolved_checkpoint,
         locks["collector_lock.json"], locks["seed_namespace_manifest.json"],
     )
+    policy = RobomimicBCRNNCollector(resolved_checkpoint)
     if policy.observation_dimension != 55:
         raise RuntimeError(f"collector canonical loader dimension is {policy.observation_dimension}, expected 55")
+    print("QUALIFICATION_PROGRESS stage=collector_bundle_validated", flush=True)
+    runtime = attest_runtime(locks["runtime_lock.json"])
+    print("QUALIFICATION_PROGRESS stage=runtime_attested", flush=True)
     environment_metadata = locked_environment_metadata(locks["runtime_lock.json"], locks["controller_lock.json"])
     identifier, run_dir = create_run_directory(root, "collector_qualification", run_id)
     data_dir = external_root / "collector_qualification" / identifier
@@ -209,6 +213,7 @@ def qualify_collector_run(
         raise RuntimeError("collector checkpoint changed during external preservation")
     seeds = role_seeds(locks["seed_namespace_manifest.json"], "collector_qualification")
     private_states, public_states = _initial_states(environment_metadata, policy.observation_keys, seeds)
+    print(f"QUALIFICATION_PROGRESS stage=states_generated count={len(private_states)}", flush=True)
     private_path = data_dir / "qualification_states.json"
     private_payload = [{**item, "state": item["state"].tolist()} for item in private_states]
     private_path.write_text(json.dumps(private_payload, sort_keys=True, separators=(",", ":")), encoding="utf-8")
@@ -217,7 +222,7 @@ def qualify_collector_run(
         controller = attest_controller(adapter, locks["controller_lock.json"])
         rows: list[dict[str, Any]] = []
         for repetition in range(locks["collector_lock.json"]["qualification"]["repeat_count"]):
-            for initial in private_states:
+            for state_position, initial in enumerate(private_states, start=1):
                 outcome = evaluate_from_state(adapter, policy, initial["state"], initial["model_xml"],
                                               horizon=locks["collection_protocol_lock.json"]["maximum_horizon"])
                 rows.append({
@@ -226,6 +231,9 @@ def qualify_collector_run(
                     "numerical_failure": outcome.numerical_failure, "invalid_action": outcome.invalid_action,
                     "hidden_clipping_events": outcome.hidden_clipping_events,
                 })
+                if state_position % 10 == 0 or state_position == len(private_states):
+                    print(f"QUALIFICATION_PROGRESS stage=rollouts repetition={repetition + 1} "
+                          f"completed={state_position}/{len(private_states)}", flush=True)
     finally:
         adapter.close()
     metrics = qualify_collector(rows, locks["collector_lock.json"])
@@ -233,10 +241,13 @@ def qualify_collector_run(
     canary = write_canary_bundle(canary_path, _capture_canary(environment_metadata, policy.observation_keys,
                                                                private_states, locks["determinism_canary_manifest.json"]),
                                  locks["determinism_canary_manifest.json"])
+    print("QUALIFICATION_PROGRESS stage=canary_captured", flush=True)
     record = provenance(root, run_id=identifier,
                         producer_command="python -m hispa.cli.repilot qualify-collector",
                         protocol_hash=_protocol_hash(root), configuration_hashes=configuration_hashes(root),
                         scientific_evidence=True, runtime_hash=runtime["runtime_hash"])
+    write_json_artifact(run_dir / "runtime_attestation.json", runtime, record)
+    write_json_artifact(run_dir / "controller_attestation.json", controller, record)
     checkpoint_relative = copied_checkpoint.relative_to(external_root).as_posix()
     canary_relative = canary_path.relative_to(external_root).as_posix()
     write_json_artifact(run_dir / "collector_manifest.json", {
@@ -281,6 +292,7 @@ def qualify_collector_run(
     }, record)
     write_hash_ledger(run_dir)
     audit_collector_qualification(root, run_dir, external_root)
+    print("QUALIFICATION_PROGRESS stage=evidence_audited", flush=True)
     return {"decision": metrics["decision"], "run_id": identifier, "run_directory": str(run_dir),
             "external_data_directory": str(data_dir)}
 

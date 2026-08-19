@@ -2,18 +2,22 @@
 from __future__ import annotations
 
 import csv
+import hashlib
 import json
 from pathlib import Path
 from typing import Any
+
+import numpy as np
 
 from hispa.artifacts.phase1 import repository_commit_is_ancestor
 from hispa.artifacts.records import sha256_file
 from hispa.artifacts.repilot import RePilotArtifactError, audit_hash_ledger, configuration_hashes
 from hispa.collection.acceptance import collection_decision
 from hispa.collection.attempt_ledger import AttemptLedger
-from hispa.collection.collector_qualification import qualify_collector
-from hispa.collection.collector import validate_collector_training_provenance
-from hispa.governance.repilot import validate_protocol_lock
+from hispa.collection.collector_qualification import CollectorQualificationError, qualify_collector
+from hispa.collection.collector import RobomimicBCRNNCollector, validate_collector_training_provenance
+from hispa.collection.determinism_canary import canary_manifest, read_canary_bundle
+from hispa.governance.repilot import role_seeds, validate_protocol_lock
 
 
 class CollectionAuditError(RuntimeError):
@@ -22,7 +26,8 @@ class CollectionAuditError(RuntimeError):
 
 QUALIFICATION_REQUIRED = {
     "collector_manifest.json", "qualification_state_manifest.json", "qualification_rollouts.csv",
-    "qualification_metrics.json", "collector_qualification_decision.json", "artifact_hashes.sha256",
+    "qualification_metrics.json", "collector_qualification_decision.json", "runtime_attestation.json",
+    "controller_attestation.json", "artifact_hashes.sha256",
 }
 COLLECTION_REQUIRED = {
     "collection_manifest.json", "collection_attempt_ledger.csv", "successful_attempts.json",
@@ -32,8 +37,9 @@ COLLECTION_REQUIRED = {
 
 
 def _require_exact_files(directory: Path, expected: set[str]) -> None:
-    actual = {path.name for path in directory.iterdir() if path.is_file()}
-    if actual != expected:
+    entries = tuple(directory.iterdir()) if directory.is_dir() else ()
+    actual = {path.name for path in entries}
+    if actual != expected or any(not path.is_file() or path.is_symlink() for path in entries):
         missing = sorted(expected - actual)
         extra = sorted(actual - expected)
         raise CollectionAuditError(f"artifact file set mismatch; missing={missing}, extra={extra}")
@@ -69,11 +75,107 @@ def _external_file(root: Path, relative: object) -> Path:
     return target
 
 
+def _qualification_rows(path: Path) -> list[dict[str, Any]]:
+    fields = ["state_index", "state_hash", "xml_hash", "repetition", "success", "numerical_failure",
+              "invalid_action", "hidden_clipping_events"]
+    with path.open("r", encoding="utf-8", newline="") as handle:
+        reader = csv.DictReader(handle)
+        if reader.fieldnames != fields:
+            raise CollectionAuditError("collector qualification CSV columns changed")
+        raw_rows = list(reader)
+    rows: list[dict[str, Any]] = []
+    for row in raw_rows:
+        if set(row) != set(fields) or any(value is None for value in row.values()):
+            raise CollectionAuditError("collector qualification CSV row is malformed")
+        for field in ("success", "numerical_failure", "invalid_action"):
+            if row[field] not in {"true", "false"}:
+                raise CollectionAuditError(f"collector qualification CSV has invalid boolean: {field}")
+        try:
+            rows.append({
+                "state_index": int(row["state_index"]), "state_hash": row["state_hash"],
+                "xml_hash": row["xml_hash"], "repetition": int(row["repetition"]),
+                "success": row["success"] == "true", "numerical_failure": row["numerical_failure"] == "true",
+                "invalid_action": row["invalid_action"] == "true",
+                "hidden_clipping_events": int(row["hidden_clipping_events"]),
+            })
+        except ValueError as error:
+            raise CollectionAuditError("collector qualification CSV has an invalid integer") from error
+    return rows
+
+
+def _validate_qualification_states(
+    public_states: list[dict[str, Any]],
+    private_states: Any,
+    rows: list[dict[str, Any]],
+    expected_seeds: tuple[int, ...],
+    expected_state_dimension: int,
+) -> None:
+    if (not isinstance(public_states, list) or not isinstance(private_states, list)
+            or len(public_states) != len(expected_seeds) or len(private_states) != len(expected_seeds)):
+        raise CollectionAuditError("collector qualification state coverage is incomplete")
+    public_by_index: dict[int, dict[str, Any]] = {}
+    for item in public_states:
+        if (not isinstance(item, dict)
+                or set(item) != {"state_index", "seed", "state_hash", "xml_hash"}
+                or type(item["state_index"]) is not int or type(item["seed"]) is not int):
+            raise CollectionAuditError("public collector qualification state schema changed")
+        if item["state_index"] in public_by_index:
+            raise CollectionAuditError("public collector qualification state index is duplicated")
+        public_by_index[item["state_index"]] = item
+    if set(public_by_index) != set(range(len(expected_seeds))):
+        raise CollectionAuditError("public collector qualification state indices are incomplete")
+    private_indices: set[int] = set()
+    for item in private_states:
+        if (not isinstance(item, dict)
+                or set(item) != {"index", "seed", "state", "model_xml", "state_hash", "xml_hash"}
+                or type(item["index"]) is not int or type(item["seed"]) is not int
+                or not isinstance(item["model_xml"], str) or not item["model_xml"]):
+            raise CollectionAuditError("private collector qualification state schema changed")
+        index = item["index"]
+        if index in private_indices:
+            raise CollectionAuditError("private collector qualification state index is duplicated")
+        private_indices.add(index)
+        if index not in public_by_index or item["seed"] != expected_seeds[index]:
+            raise CollectionAuditError("collector qualification state seed or index changed")
+        try:
+            state = np.asarray(item["state"], dtype=np.float64)
+        except (TypeError, ValueError) as error:
+            raise CollectionAuditError("private collector qualification state is not numeric") from error
+        if state.shape != (expected_state_dimension,) or not np.isfinite(state).all():
+            raise CollectionAuditError("private collector qualification state is invalid")
+        state_hash = hashlib.sha256(state.tobytes()).hexdigest()
+        xml_hash = hashlib.sha256(item["model_xml"].encode()).hexdigest()
+        public = public_by_index[index]
+        if (item["state_hash"] != state_hash or item["xml_hash"] != xml_hash
+                or public != {"state_index": index, "seed": item["seed"],
+                              "state_hash": state_hash, "xml_hash": xml_hash}):
+            raise CollectionAuditError("collector qualification state or XML hash does not recompute")
+    if private_indices != set(public_by_index):
+        raise CollectionAuditError("private collector qualification state indices are incomplete")
+    for row in rows:
+        public = public_by_index.get(row["state_index"])
+        if public is None or row["state_hash"] != public["state_hash"] or row["xml_hash"] != public["xml_hash"]:
+            raise CollectionAuditError("collector rollout is not bound to its declared qualification state")
+
+
+def _without_provenance(payload: dict[str, Any]) -> dict[str, Any]:
+    return {key: value for key, value in payload.items() if key != "provenance"}
+
+
 def audit_collector_qualification(root: Path, run_dir: Path, external_data_root: Path | None = None) -> dict[str, Any]:
     protocol = validate_protocol_lock(root)
     _require_exact_files(run_dir, QUALIFICATION_REQUIRED)
     manifest = json.loads((run_dir / "collector_manifest.json").read_text(encoding="utf-8"))
     _validate_provenance(root, manifest, protocol)
+    runtime = json.loads((run_dir / "runtime_attestation.json").read_text(encoding="utf-8"))
+    controller = json.loads((run_dir / "controller_attestation.json").read_text(encoding="utf-8"))
+    _validate_provenance(root, runtime, protocol)
+    _validate_provenance(root, controller, protocol)
+    if (runtime.get("runtime_hash") != manifest.get("runtime_hash")
+            or controller.get("controller_hash") != manifest.get("controller_hash")
+            or runtime.get("provenance") != manifest.get("provenance")
+            or controller.get("provenance") != manifest.get("provenance")):
+        raise CollectionAuditError("collector runtime or controller attestation is inconsistent")
     if external_data_root is None:
         raise CollectionAuditError("collector audit requires the external data root")
     checkpoint_path = _external_file(external_data_root, manifest["checkpoint_relative_path"])
@@ -94,26 +196,54 @@ def audit_collector_qualification(root: Path, run_dir: Path, external_data_root:
         training_provenance, checkpoint_path, collector_lock, seed_manifest,
         training_evidence_root=training_provenance.parent,
     )
+    policy = RobomimicBCRNNCollector(checkpoint_path)
+    if (policy.checkpoint_hash != manifest.get("checkpoint_sha256") or policy.observation_dimension != 55
+            or list(policy.observation_keys) != manifest.get("observation_keys")):
+        raise CollectionAuditError("collector checkpoint loader identity differs from its manifest")
+    training_payload = json.loads(training_provenance.read_text(encoding="utf-8"))
+    expected_manifest_identity = {
+        "collector_identity": collector_lock["identity"], "collector_role": collector_lock["role"],
+        "collector_family": collector_lock["family"], "training_dataset_sha256": training_payload["training_dataset_sha256"],
+        "training_seed": training_payload["training_seed"], "checkpoint_selection": training_payload["checkpoint_selection"],
+        "scientific_reference_identity": False,
+    }
+    if any(manifest.get(key) != value for key, value in expected_manifest_identity.items()):
+        raise CollectionAuditError("collector manifest identity or training provenance changed")
     canary_path = _external_file(external_data_root, manifest.get("canary_relative_path"))
     if not canary_path.is_file() or sha256_file(canary_path) != manifest.get("canary_sha256"):
         raise CollectionAuditError("collector determinism canary is missing or changed")
+    canary_spec = json.loads((root / "config/route_b/determinism_canary_manifest.json").read_text(encoding="utf-8"))
+    canary = canary_manifest(read_canary_bundle(canary_path, canary_spec), canary_spec)
+    if canary["bundle_hash"] != manifest.get("canary_bundle_hash"):
+        raise CollectionAuditError("collector determinism canary content differs from its manifest")
     states = json.loads((run_dir / "qualification_state_manifest.json").read_text(encoding="utf-8"))
-    if len(states.get("states", [])) != 50 or len({item["state_hash"] for item in states["states"]}) != 50:
-        raise CollectionAuditError("collector qualification state manifest is incomplete or duplicated")
+    _validate_provenance(root, states, protocol)
+    expected_state_fields = {"states", "state_count", "private_state_artifact_relative_path",
+                             "private_state_artifact_sha256", "seed_role"}
+    if (set(_without_provenance(states)) != expected_state_fields or states.get("seed_role") != "collector_qualification"
+            or states.get("state_count") != 50):
+        raise CollectionAuditError("collector qualification state manifest schema changed")
     private_states = _external_file(external_data_root, states.get("private_state_artifact_relative_path"))
     if not private_states.is_file() or sha256_file(private_states) != states.get("private_state_artifact_sha256"):
         raise CollectionAuditError("private collector qualification states are missing or changed")
-    with (run_dir / "qualification_rollouts.csv").open("r", encoding="utf-8", newline="") as handle:
-        rows = list(csv.DictReader(handle))
-    parsed = [{
-        "state_index": int(row["state_index"]), "state_hash": row["state_hash"], "xml_hash": row["xml_hash"],
-        "repetition": int(row["repetition"]), "success": row["success"] == "true",
-        "numerical_failure": row["numerical_failure"] == "true", "invalid_action": row["invalid_action"] == "true",
-        "hidden_clipping_events": int(row["hidden_clipping_events"]),
-    } for row in rows]
-    calculated = qualify_collector(parsed, collector_lock)
+    parsed = _qualification_rows(run_dir / "qualification_rollouts.csv")
+    expected_seeds = role_seeds(seed_manifest, "collector_qualification")
+    controller_lock = json.loads((root / "config/route_b/controller_lock.json").read_text(encoding="utf-8"))
+    _validate_qualification_states(states["states"], json.loads(private_states.read_text(encoding="utf-8")), parsed,
+                                   expected_seeds, int(controller_lock["state"]["dimension"]))
+    try:
+        calculated = qualify_collector(parsed, collector_lock)
+    except CollectorQualificationError as error:
+        raise CollectionAuditError(str(error)) from error
+    metrics = json.loads((run_dir / "qualification_metrics.json").read_text(encoding="utf-8"))
     stored = json.loads((run_dir / "collector_qualification_decision.json").read_text(encoding="utf-8"))
-    if stored.get("decision") != calculated["decision"] or stored.get("passed") != calculated["passed"]:
+    _validate_provenance(root, metrics, protocol)
+    _validate_provenance(root, stored, protocol)
+    expected_decision = calculated | {
+        "collection_authorized": calculated["decision"] == "PASS",
+        "g0_authorized": False, "g1_authorized": False, "training_authorized": False,
+    }
+    if _without_provenance(metrics) != calculated or _without_provenance(stored) != expected_decision:
         raise CollectionAuditError("collector qualification decision differs from recomputation")
     return stored
 
