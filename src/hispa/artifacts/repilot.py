@@ -6,6 +6,7 @@ import json
 import os
 import platform
 import re
+import subprocess
 import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
@@ -24,6 +25,10 @@ SCIENTIFIC_NAMESPACES = {
     "collector_qualification", "route_b_collection", "runtime_canary",
     "route_b_parity", "route_b_reference", "route_b_g0", "route_b_runtime",
 }
+HISTORICAL_EVIDENCE_PATHS = (
+    "artifacts/pilot_closure/20260819T043023Z",
+    "artifacts/phase2/runs/20260819T043023Z",
+)
 
 
 def utc_now() -> str:
@@ -221,6 +226,39 @@ def audit_pilot_closure(root: Path, run_id: str = "20260819T043023Z") -> dict[st
     if any(authorization.values()) or authorization != json.loads((root / "configs/governance_state.json").read_text(encoding="utf-8")):
         raise RePilotArtifactError("historical closure authorization is not the all-false state")
     return manifest
+
+
+def refresh_clean_historical_evidence_checkout(root: Path, run_id: str = "20260819T043023Z") -> bool:
+    """Restore only Git-clean historical evidence when checkout line endings changed its bytes.
+
+    A dirty path is never restored: it remains an integrity failure for the caller to report.
+    """
+    target = root / "artifacts" / "pilot_closure" / run_id
+    ledger = target / "evidence_hashes.sha256"
+    if not ledger.is_file():
+        return False
+    try:
+        mismatched = any(
+            not (target / name).is_file() or sha256_file(target / name) != digest
+            for digest, name in (line.split("  ", 1) for line in ledger.read_text(encoding="utf-8").splitlines())
+        )
+    except ValueError:
+        return False
+    if not mismatched:
+        return False
+    diff = subprocess.run(
+        ["git", "diff", "--quiet", "--", *HISTORICAL_EVIDENCE_PATHS], cwd=root, text=True, capture_output=True
+    )
+    if diff.returncode == 1:
+        return False
+    if diff.returncode:
+        raise RePilotArtifactError("unable to determine whether historical evidence is modified")
+    restore = subprocess.run(
+        ["git", "checkout", "--force", "--", *HISTORICAL_EVIDENCE_PATHS], cwd=root, text=True, capture_output=True
+    )
+    if restore.returncode:
+        raise RePilotArtifactError("unable to restore Git-clean historical evidence bytes")
+    return True
 
 
 def configuration_hashes(root: Path) -> dict[str, str]:
