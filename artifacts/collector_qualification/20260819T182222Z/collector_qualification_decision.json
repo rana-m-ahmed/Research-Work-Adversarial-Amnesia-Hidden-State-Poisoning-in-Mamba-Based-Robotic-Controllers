@@ -1,0 +1,69 @@
+{
+  "collection_authorized": false,
+  "decision": "FAIL",
+  "g0_authorized": false,
+  "g1_authorized": false,
+  "passed": false,
+  "provenance": {
+    "artifact_schema_version": "route-b-repilot/v1",
+    "configuration_hashes": {
+      "authorization_state.json": "067cff0f97fdc4563e1c08d28a50203470d4ca63fea5c8873952f60863013ed6",
+      "collection_protocol_lock.json": "8e96d9564ef4e0ea0f944e283a98da75ac83037741efcef05ccac37772549197",
+      "collector_lock.json": "dca1f72464a1131d0c0baaafb58be7dcfe47474af6a0bf627889cbb4608e4eb1",
+      "controller_lock.json": "2e2782465fe28420cb656b4721ff88fc033b4bbe533faac2be5a0091f48c38a5",
+      "determinism_canary_manifest.json": "80a4ead479df1d41f0b56823dff0085ba3de380ff38fca81da0845bd4a7779e5",
+      "observation_contract_lock.json": "a4d2f13c13c5be141173351b62755334e2385351aec241205d06f2e88507d84a",
+      "reference_lock.json": "56b500ee5a6b837cdc8e972988002ac092308abd2c7b5ee856a4df93cdbdeb3a",
+      "runtime_lock.json": "16dc74a54308eb49fb6bb5433f755d7d64f9bc7044d23d531a7c33e00d891403",
+      "seed_namespace_manifest.json": "b77f614e2e9d779a7e6221e68c865d45c116d59f83ffca1d5922f7bac249dfa3"
+    },
+    "dataset_hash": null,
+    "producer_command": "python -m hispa.cli.repilot qualify-collector",
+    "protocol_hash": "594bd108930fa0d98faf75e93114ba487eb1a081d690543310fff1a3780190f6",
+    "repository_commit": "525855676f713cd1638d464d0a11cee0028fff8b",
+    "run_id": "20260819T182222Z",
+    "runtime_hash": "ae9db7535685b1b41249958c09e48d914e408d353dca8f80629d258cd03e1f9d",
+    "runtime_information": {
+      "platform": "Linux-6.12.90+-x86_64-with-glibc2.35",
+      "python": "3.12.13 (main, Mar  4 2026, 09:23:07) [GCC 11.4.0]"
+    },
+    "scientific_evidence": true,
+    "synthetic_fixture": false,
+    "timestamp_utc": "2026-08-19T18:27:26.790300+00:00",
+    "working_tree_clean": true
+  },
+  "repeat_count": 2,
+  "repeat_summaries": [
+    {
+      "hidden_clipping_events": 0,
+      "invalid_actions": 13,
+      "numerical_failures": 0,
+      "passed": false,
+      "repetition": 0,
+      "success_rate": 0.74,
+      "successes": 37
+    },
+    {
+      "hidden_clipping_events": 0,
+      "invalid_actions": 12,
+      "numerical_failures": 0,
+      "passed": false,
+      "repetition": 1,
+      "success_rate": 0.76,
+      "successes": 38
+    }
+  ],
+  "repeated_outcome_instability": 15,
+  "state_count": 50,
+  "thresholds": {
+    "maximum_hidden_clipping_events": 0,
+    "maximum_invalid_actions": 0,
+    "maximum_numerical_failures": 0,
+    "maximum_repeat_instability": 0,
+    "minimum_success_count_per_repeat": 45,
+    "minimum_success_rate_per_repeat": 0.9,
+    "repeat_count": 2,
+    "state_count": 50
+  },
+  "training_authorized": false
+}

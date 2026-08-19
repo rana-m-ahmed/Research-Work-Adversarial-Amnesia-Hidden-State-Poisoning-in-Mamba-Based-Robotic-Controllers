@@ -1,0 +1,63 @@
+{
+  "canary_bundle_hash": "58f449bafde4722648deee142b4d34d99b1735b52da56d71355162333ec2c7a6",
+  "canary_relative_path": "collector_qualification/20260819T182222Z/determinism_canary.hdf5",
+  "canary_sha256": "7fb96b9011524909a3b56266d87028c8ba3564efef61715155031fc992ac188f",
+  "checkpoint_relative_path": "collector_qualification/20260819T182222Z/collector_policy.pth",
+  "checkpoint_selection": "earliest_minimum_complete_trajectory_validation_loss",
+  "checkpoint_sha256": "484146dd0b8b1fc78e680ee8f9c08ec0226db464e8e799b71b945510b9128c1c",
+  "collector_family": "robomimic_bc_rnn",
+  "collector_identity": "route_b_bootstrap_collector",
+  "collector_role": "dataset_generation_only",
+  "controller_hash": "9b4dc7406a11fc45acc31e6d32b73795a1531f76e469284251e5a335624cd9fa",
+  "frozen_config_relative_path": "collector_qualification/20260819T182222Z/frozen_bc_rnn_config.json",
+  "frozen_config_sha256": "0467774dab3ef6d4e62b20262eef6168f4b6d741786c4ffcc3a49254a6376cc1",
+  "observation_keys": [
+    "object",
+    "robot0_eef_pos",
+    "robot0_eef_quat",
+    "robot0_eef_vel_ang",
+    "robot0_eef_vel_lin",
+    "robot0_gripper_qpos",
+    "robot0_gripper_qvel",
+    "robot0_joint_pos",
+    "robot0_joint_pos_cos",
+    "robot0_joint_pos_sin",
+    "robot0_joint_vel"
+  ],
+  "provenance": {
+    "artifact_schema_version": "route-b-repilot/v1",
+    "configuration_hashes": {
+      "authorization_state.json": "067cff0f97fdc4563e1c08d28a50203470d4ca63fea5c8873952f60863013ed6",
+      "collection_protocol_lock.json": "8e96d9564ef4e0ea0f944e283a98da75ac83037741efcef05ccac37772549197",
+      "collector_lock.json": "dca1f72464a1131d0c0baaafb58be7dcfe47474af6a0bf627889cbb4608e4eb1",
+      "controller_lock.json": "2e2782465fe28420cb656b4721ff88fc033b4bbe533faac2be5a0091f48c38a5",
+      "determinism_canary_manifest.json": "80a4ead479df1d41f0b56823dff0085ba3de380ff38fca81da0845bd4a7779e5",
+      "observation_contract_lock.json": "a4d2f13c13c5be141173351b62755334e2385351aec241205d06f2e88507d84a",
+      "reference_lock.json": "56b500ee5a6b837cdc8e972988002ac092308abd2c7b5ee856a4df93cdbdeb3a",
+      "runtime_lock.json": "16dc74a54308eb49fb6bb5433f755d7d64f9bc7044d23d531a7c33e00d891403",
+      "seed_namespace_manifest.json": "b77f614e2e9d779a7e6221e68c865d45c116d59f83ffca1d5922f7bac249dfa3"
+    },
+    "dataset_hash": null,
+    "producer_command": "python -m hispa.cli.repilot qualify-collector",
+    "protocol_hash": "594bd108930fa0d98faf75e93114ba487eb1a081d690543310fff1a3780190f6",
+    "repository_commit": "525855676f713cd1638d464d0a11cee0028fff8b",
+    "run_id": "20260819T182222Z",
+    "runtime_hash": "ae9db7535685b1b41249958c09e48d914e408d353dca8f80629d258cd03e1f9d",
+    "runtime_information": {
+      "platform": "Linux-6.12.90+-x86_64-with-glibc2.35",
+      "python": "3.12.13 (main, Mar  4 2026, 09:23:07) [GCC 11.4.0]"
+    },
+    "scientific_evidence": true,
+    "synthetic_fixture": false,
+    "timestamp_utc": "2026-08-19T18:27:26.790300+00:00",
+    "working_tree_clean": true
+  },
+  "runtime_hash": "ae9db7535685b1b41249958c09e48d914e408d353dca8f80629d258cd03e1f9d",
+  "scientific_reference_identity": false,
+  "training_dataset_sha256": "68f2a8cfe2502de1224f0708fb82e46da07abce108c63e721d72fc1618272f37",
+  "training_log_relative_path": "collector_qualification/20260819T182222Z/collector_training.log",
+  "training_log_sha256": "d360821b15eaefb11c4a0d01f15b0fe3ac08b073b06a93c60ba88b9631d2967a",
+  "training_provenance_relative_path": "collector_qualification/20260819T182222Z/collector_training_provenance.json",
+  "training_provenance_sha256": "0e18ded1d902f37e9348e0ad0dec9a51651b4493349a50a5815b955198f10953",
+  "training_seed": 2090052853
+}
