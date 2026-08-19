@@ -66,6 +66,7 @@ def run_real(config: Phase1Config) -> dict[str, Any]:
     (run_dir / "phase_1_report.md").write_text(f"# Phase 1\n\nDecision: **{decision}**\n\nPhase 2 route: **{route}**\n\n{explanation}\n", encoding="utf-8")
     write_hash_manifest(run_dir)
     bundle = package_evidence_bundle(run_dir)
+    write_hash_manifest(run_dir)
     return {"mode": "evidence_generation", "decision": decision, "run_directory": str(run_dir), "route": route,
             "evidence_bundle": str(bundle)}
 

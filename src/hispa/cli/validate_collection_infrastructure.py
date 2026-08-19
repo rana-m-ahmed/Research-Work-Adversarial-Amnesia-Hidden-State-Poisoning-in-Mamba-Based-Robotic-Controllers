@@ -46,11 +46,25 @@ def validate(root: Path = ROOT) -> dict[str, object]:
     for name in NOTEBOOKS:
         path = notebook_root / name
         notebook = json.loads(path.read_text(encoding="utf-8"))
+        source_text = ""
         for cell in notebook.get("cells", []):
             if cell.get("cell_type") == "code":
                 if cell.get("outputs") or cell.get("execution_count") is not None:
                     raise RuntimeError(f"notebook contains tracked outputs: {name}")
-                compile("".join(cell.get("source", [])), f"{name}:cell", "exec")
+                source = "".join(cell.get("source", []))
+                source_text += source
+                compile(source, f"{name}:cell", "exec")
+        required_bootstrap = ("REPOSITORY_URL", "GITHUB_TOKEN", "'fetch'", "'merge'", "'--ff-only'")
+        if any(token not in source_text for token in required_bootstrap):
+            raise RuntimeError(f"notebook lacks the self-contained authenticated fast-forward bootstrap: {name}")
+        if "HISPA_" in source_text:
+            raise RuntimeError(f"notebook relies on a mutable HISPA environment variable: {name}")
+        if "GITHUB_TOKEN=" in source_text:
+            raise RuntimeError(f"notebook persists a GitHub token: {name}")
+        if name not in NOTEBOOKS[:2]:
+            required_delivery = ("push_", "HTML", "relative_to(ROOT)", "os.environ.pop('GITHUB_TOKEN'")
+            if any(token not in source_text for token in required_delivery):
+                raise RuntimeError(f"scientific notebook lacks credential-safe evidence delivery: {name}")
     return {"decision": "PASS", "modules": len(MODULES), "notebooks": len(NOTEBOOKS),
             "seed_namespaces": {name: len(values) for name, values in seeds.items()}}
 

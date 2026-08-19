@@ -10,6 +10,7 @@ import numpy as np
 import pytest
 
 from hispa.artifacts.repilot import RePilotArtifactError, atomic_text_write, create_run_directory
+from hispa.artifacts.git_push import EvidencePushError, validate_evidence_paths
 from hispa.collection.acceptance import accepted_attempts, collection_decision
 from hispa.collection.attempt_ledger import (
     GENESIS_HASH,
@@ -333,3 +334,17 @@ def test_evidence_overwrite_is_rejected(tmp_path: Path) -> None:
     atomic_text_write(path, "one")
     with pytest.raises(RePilotArtifactError, match="overwrite"):
         atomic_text_write(path, "two")
+
+
+def test_repilot_evidence_path_is_allowlisted_but_hdf5_is_not(tmp_path: Path) -> None:
+    run = tmp_path / "artifacts" / "route_b_parity" / "20260101T000000Z"
+    run.mkdir(parents=True)
+    record = run / "parity_decision.json"
+    record.write_text("{}", encoding="utf-8")
+    assert validate_evidence_paths(tmp_path, [record], 100) == [
+        "artifacts/route_b_parity/20260101T000000Z/parity_decision.json"
+    ]
+    dataset = run / "derived_dataset.hdf5"
+    dataset.write_bytes(b"not-a-dataset")
+    with pytest.raises(EvidencePushError, match="HDF5"):
+        validate_evidence_paths(tmp_path, [dataset], 100)
