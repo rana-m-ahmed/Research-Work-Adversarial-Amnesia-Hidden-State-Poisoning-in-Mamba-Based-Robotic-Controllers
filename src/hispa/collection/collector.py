@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Mapping, Protocol
@@ -29,6 +30,61 @@ class Policy(Protocol):
 
 
 _SELECTION_LOG_PREFIX = "HISPA_COLLECTOR_SELECTION="
+COLLECTOR_BUNDLE_FILENAMES = (
+    "collector_policy.pth",
+    "collector_training_provenance.json",
+    "frozen_bc_rnn_config.json",
+    "collector_training.log",
+)
+
+
+def _is_exact_collector_bundle(directory: Path) -> bool:
+    if not directory.is_dir() or directory.is_symlink():
+        return False
+    try:
+        entries = tuple(directory.iterdir())
+    except OSError:
+        return False
+    return ({path.name for path in entries} == set(COLLECTOR_BUNDLE_FILENAMES)
+            and all(path.is_file() and not path.is_symlink() for path in entries))
+
+
+def resolve_collector_bundle(
+    input_root: Path,
+    *,
+    preferred: Path | None = None,
+    working_fallback: Path | None = None,
+) -> Path:
+    """Resolve exactly one immutable four-file bundle across Kaggle mount layouts."""
+    candidates: dict[Path, Path] = {}
+
+    def add_candidate(path: Path) -> None:
+        if _is_exact_collector_bundle(path):
+            candidates[path.resolve(strict=True)] = path
+
+    if preferred is not None:
+        add_candidate(preferred)
+    if input_root.is_dir():
+        for current, directory_names, _ in os.walk(input_root, followlinks=False):
+            directory = Path(current)
+            directory_names[:] = [
+                name for name in directory_names if not (directory / name).is_symlink()
+            ]
+            if _is_exact_collector_bundle(directory):
+                add_candidate(directory)
+                directory_names.clear()
+    if working_fallback is not None:
+        add_candidate(working_fallback)
+    resolved = sorted(candidates, key=lambda path: path.as_posix())
+    if len(resolved) != 1:
+        locations = [path.as_posix() for path in resolved]
+        if not locations:
+            raise CollectorError(
+                "no exact collector bundle is mounted; attach the private Kaggle Dataset or retain the "
+                "Notebook 01a working directory, with the four extracted files at one directory root"
+            )
+        raise CollectorError(f"multiple exact collector bundles are mounted: {locations}")
+    return resolved[0]
 
 
 def validate_collector_frozen_config(payload: Any, expected_seed: int) -> None:

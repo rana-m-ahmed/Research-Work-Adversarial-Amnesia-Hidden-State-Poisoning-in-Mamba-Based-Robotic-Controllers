@@ -28,7 +28,9 @@ from hispa.collection.attempt_ledger import (
     validate_chain,
 )
 from hispa.collection.collector import (
+    COLLECTOR_BUNDLE_FILENAMES,
     CollectorError,
+    resolve_collector_bundle,
     validate_collector_frozen_config,
     validate_collector_action,
     validate_collector_training_provenance,
@@ -283,6 +285,37 @@ def test_collector_gate_rejects_nonboolean_and_changed_state_identity() -> None:
     rows[50]["state_hash"] = "2" * 64
     with pytest.raises(CollectorQualificationError, match="identity changed"):
         qualify_collector(rows, lock)
+
+
+def _write_collector_bundle(directory: Path) -> Path:
+    directory.mkdir(parents=True)
+    for name in COLLECTOR_BUNDLE_FILENAMES:
+        (directory / name).write_bytes(name.encode())
+    return directory
+
+
+def test_collector_bundle_resolver_supports_nested_kaggle_dataset_layout(tmp_path: Path) -> None:
+    input_root = tmp_path / "input"
+    expected = _write_collector_bundle(input_root / "datasets" / "owner" / "hispa-route-b-bootstrap-collector")
+    resolved = resolve_collector_bundle(input_root, preferred=input_root / "legacy-short-path")
+    assert resolved == expected.resolve()
+
+
+def test_collector_bundle_resolver_supports_working_session_fallback(tmp_path: Path) -> None:
+    working = _write_collector_bundle(tmp_path / "working" / "hispa-route-b-bootstrap-collector")
+    assert resolve_collector_bundle(tmp_path / "missing-input", working_fallback=working) == working.resolve()
+
+
+def test_collector_bundle_resolver_rejects_extra_and_ambiguous_bundles(tmp_path: Path) -> None:
+    input_root = tmp_path / "input"
+    first = _write_collector_bundle(input_root / "datasets" / "owner-a" / "bundle")
+    (first / "unexpected.zip").write_bytes(b"extra")
+    with pytest.raises(CollectorError, match="no exact collector bundle"):
+        resolve_collector_bundle(input_root)
+    _write_collector_bundle(input_root / "datasets" / "owner-b" / "bundle")
+    _write_collector_bundle(input_root / "models" / "owner-c" / "bundle")
+    with pytest.raises(CollectorError, match="multiple exact collector bundles"):
+        resolve_collector_bundle(input_root)
 
 
 def test_qualification_csv_rejects_ambiguous_boolean(tmp_path: Path) -> None:
