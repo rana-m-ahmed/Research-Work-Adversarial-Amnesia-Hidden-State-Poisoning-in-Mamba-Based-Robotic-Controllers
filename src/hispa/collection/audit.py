@@ -82,9 +82,18 @@ def audit_collector_qualification(root: Path, run_dir: Path, external_data_root:
     training_provenance = _external_file(external_data_root, manifest.get("training_provenance_relative_path"))
     if not training_provenance.is_file() or sha256_file(training_provenance) != manifest.get("training_provenance_sha256"):
         raise CollectionAuditError("collector training provenance is missing or changed")
+    frozen_config = _external_file(external_data_root, manifest.get("frozen_config_relative_path"))
+    training_log = _external_file(external_data_root, manifest.get("training_log_relative_path"))
+    if not frozen_config.is_file() or sha256_file(frozen_config) != manifest.get("frozen_config_sha256"):
+        raise CollectionAuditError("collector frozen configuration is missing or changed")
+    if not training_log.is_file() or sha256_file(training_log) != manifest.get("training_log_sha256"):
+        raise CollectionAuditError("collector training log is missing or changed")
     collector_lock = json.loads((root / "config/route_b/collector_lock.json").read_text(encoding="utf-8"))
     seed_manifest = json.loads((root / "config/route_b/seed_namespace_manifest.json").read_text(encoding="utf-8"))
-    validate_collector_training_provenance(training_provenance, checkpoint_path, collector_lock, seed_manifest)
+    validate_collector_training_provenance(
+        training_provenance, checkpoint_path, collector_lock, seed_manifest,
+        training_evidence_root=training_provenance.parent,
+    )
     canary_path = _external_file(external_data_root, manifest.get("canary_relative_path"))
     if not canary_path.is_file() or sha256_file(canary_path) != manifest.get("canary_sha256"):
         raise CollectionAuditError("collector determinism canary is missing or changed")

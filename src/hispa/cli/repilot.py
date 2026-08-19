@@ -195,6 +195,14 @@ def qualify_collector_run(
     _copy_once(checkpoint, copied_checkpoint)
     copied_training_provenance = data_dir / "collector_training_provenance.json"
     _copy_once(training_provenance, copied_training_provenance)
+    copied_frozen_config = data_dir / "frozen_bc_rnn_config.json"
+    copied_training_log = data_dir / "collector_training.log"
+    _copy_once(training_provenance.parent / copied_frozen_config.name, copied_frozen_config)
+    _copy_once(training_provenance.parent / copied_training_log.name, copied_training_log)
+    validate_collector_training_provenance(
+        copied_training_provenance, copied_checkpoint, locks["collector_lock.json"],
+        locks["seed_namespace_manifest.json"], training_evidence_root=data_dir,
+    )
     if sha256_file(copied_checkpoint) != policy.checkpoint_hash:
         raise RuntimeError("collector checkpoint changed during external preservation")
     seeds = role_seeds(locks["seed_namespace_manifest.json"], "collector_qualification")
@@ -237,6 +245,10 @@ def qualify_collector_run(
         "checkpoint_sha256": policy.checkpoint_hash,
         "training_provenance_relative_path": copied_training_provenance.relative_to(external_root).as_posix(),
         "training_provenance_sha256": sha256_file(copied_training_provenance),
+        "frozen_config_relative_path": copied_frozen_config.relative_to(external_root).as_posix(),
+        "frozen_config_sha256": sha256_file(copied_frozen_config),
+        "training_log_relative_path": copied_training_log.relative_to(external_root).as_posix(),
+        "training_log_sha256": sha256_file(copied_training_log),
         "training_dataset_sha256": collector_training["training_dataset_sha256"],
         "training_seed": collector_training["training_seed"],
         "checkpoint_selection": collector_training["checkpoint_selection"],

@@ -15,11 +15,13 @@ MODULES = (
     "hispa.collection.attempt_ledger", "hispa.collection.trajectory_writer",
     "hispa.collection.runtime_guard", "hispa.collection.determinism_canary",
     "hispa.collection.acceptance", "hispa.collection.dataset_finalizer", "hispa.collection.audit",
-    "hispa.evaluation.repilot", "hispa.training.repilot_reference", "hispa.cli.repilot",
+    "hispa.evaluation.repilot", "hispa.training.repilot_reference", "hispa.training.bootstrap_collector",
+    "hispa.cli.repilot", "hispa.cli.bootstrap_collector",
     "hispa.cli.audit_reference", "hispa.cli.audit_g0",
 )
 NOTEBOOKS = (
     "00_close_failed_pilot.ipynb", "01_lock_route_b_protocol_and_runtime.ipynb",
+    "01a_train_bootstrap_collector.ipynb",
     "02_qualify_route_b_collector.ipynb", "03_collect_same_runtime_dataset.ipynb",
     "04_route_b_dataset_lineage_and_schema.ipynb", "05_route_b_transition_parity.ipynb",
     "06_train_and_qualify_reference.ipynb", "07_final_g0_audit.ipynb",
@@ -61,7 +63,7 @@ def validate(root: Path = ROOT) -> dict[str, object]:
             raise RuntimeError(f"notebook relies on a mutable HISPA environment variable: {name}")
         if "GITHUB_TOKEN=" in source_text:
             raise RuntimeError(f"notebook persists a GitHub token: {name}")
-        if name not in NOTEBOOKS[:2]:
+        if name not in NOTEBOOKS[:2] and name != "01a_train_bootstrap_collector.ipynb":
             required_delivery = ("push_", "HTML", "relative_to(ROOT)", "os.environ.pop('GITHUB_TOKEN'")
             if any(token not in source_text for token in required_delivery):
                 raise RuntimeError(f"scientific notebook lacks credential-safe evidence delivery: {name}")

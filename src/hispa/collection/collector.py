@@ -28,6 +28,9 @@ class Policy(Protocol):
     def action(self, observation: Mapping[str, Any]) -> np.ndarray: ...
 
 
+_SELECTION_LOG_PREFIX = "HISPA_COLLECTOR_SELECTION="
+
+
 class RobomimicBCRNNCollector:
     """Thin policy adapter; this identity is never a scientific reference."""
 
@@ -70,6 +73,8 @@ def validate_collector_training_provenance(
     checkpoint: Path,
     collector_lock: dict[str, Any],
     seed_manifest: dict[str, Any],
+    *,
+    training_evidence_root: Path | None = None,
 ) -> dict[str, Any]:
     if not path.is_file():
         raise CollectorError("collector training provenance is missing")
@@ -101,6 +106,50 @@ def validate_collector_training_provenance(
     for field in ("producer_command", "created_utc"):
         if not isinstance(payload[field], str) or not payload[field]:
             raise CollectorError(f"collector provenance {field} is missing")
+    evidence_root = (training_evidence_root or path.parent).resolve()
+    expected_files = {
+        "frozen_config_sha256": evidence_root / "frozen_bc_rnn_config.json",
+        "training_log_sha256": evidence_root / "collector_training.log",
+    }
+    for field, artifact in expected_files.items():
+        if not artifact.is_file() or sha256_file(artifact) != payload[field]:
+            raise CollectorError(f"collector provenance {field} does not validate its retained artifact")
+    try:
+        frozen = json.loads(expected_files["frozen_config_sha256"].read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        raise CollectorError("collector frozen configuration is not valid JSON") from error
+    train = frozen.get("train") if isinstance(frozen, dict) else None
+    observation = frozen.get("observation") if isinstance(frozen, dict) else None
+    low_dim = observation.get("modalities", {}).get("obs", {}).get("low_dim") if isinstance(observation, dict) else None
+    if (frozen.get("algo_name") != "bc_rnn" or not isinstance(train, dict)
+            or train.get("seed") != expected_seed or train.get("hdf5_filter_key") != "train"
+            or train.get("hdf5_validation_filter_key") != "valid"
+            or not isinstance(low_dim, list) or len(low_dim) != len(set(low_dim))):
+        raise CollectorError("collector frozen configuration differs from the prospective BC-RNN contract")
+    selection_lines = [line.removeprefix(_SELECTION_LOG_PREFIX) for line in expected_files["training_log_sha256"].read_text(encoding="utf-8").splitlines()
+                       if line.startswith(_SELECTION_LOG_PREFIX)]
+    if len(selection_lines) != 1:
+        raise CollectorError("collector training log has no unique complete-trajectory selection record")
+    try:
+        selection = json.loads(selection_lines[0])
+        candidates = selection["checkpoint_candidates"]
+        selected = selection["selection"]
+        selection_policy = selection["selection_policy"]
+    except (TypeError, KeyError, json.JSONDecodeError) as error:
+        raise CollectorError("collector training log selection record is malformed") from error
+    if (not isinstance(candidates, list) or not candidates
+            or selection_policy != collector_lock["checkpoint_selection"]
+            or set(selected) != {"epoch", "trajectory_validation_loss", "checkpoint"}):
+        raise CollectorError("collector training log selection record is incomplete")
+    try:
+        minimum = min(float(item["trajectory_validation_loss"]) for item in candidates)
+        expected_selected = min((item for item in candidates if float(item["trajectory_validation_loss"]) == minimum),
+                                key=lambda item: int(item["epoch"]))
+    except (KeyError, TypeError, ValueError) as error:
+        raise CollectorError("collector training log has invalid checkpoint candidates") from error
+    if (selected != expected_selected or int(selected["epoch"]) != payload["selected_epoch"]
+            or float(selected["trajectory_validation_loss"]) != float(payload["selected_trajectory_validation_loss"])):
+        raise CollectorError("collector provenance does not use the earliest minimum validation-loss checkpoint")
     return payload
 
 

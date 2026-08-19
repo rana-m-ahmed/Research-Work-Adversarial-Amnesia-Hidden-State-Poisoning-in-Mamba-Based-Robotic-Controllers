@@ -37,6 +37,7 @@ from hispa.governance.repilot import (
 )
 from hispa.training.reference import ReferencePolicyError, apply_audited_overrides, select_checkpoint
 from hispa.training.repilot_reference import RePilotReferenceError, create_training_view
+from hispa.training.bootstrap_collector import BootstrapCollectorTrainingError, _stable_bootstrap_split
 from hispa.cli.phase1 import _route
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -259,6 +260,10 @@ def test_collector_training_provenance_mutation_is_detected(tmp_path: Path) -> N
     import hashlib
     checkpoint = tmp_path / "collector.pth"
     checkpoint.write_bytes(b"checkpoint")
+    frozen_config = tmp_path / "frozen_bc_rnn_config.json"
+    training_log = tmp_path / "collector_training.log"
+    frozen_config.write_text(json.dumps({"algo_name": "bc_rnn", "train": {"seed": role_seeds(json.loads((ROOT / "config/route_b/seed_namespace_manifest.json").read_text()), "collector_training")[0], "hdf5_filter_key": "train", "hdf5_validation_filter_key": "valid"}, "observation": {"modalities": {"obs": {"low_dim": ["a"]}}}}))
+    training_log.write_text('HISPA_COLLECTOR_SELECTION={"checkpoint_candidates":[{"checkpoint":"x","epoch":10,"trajectory_validation_loss":0.1}],"selection":{"checkpoint":"x","epoch":10,"trajectory_validation_loss":0.1},"selection_policy":"earliest_minimum_complete_trajectory_validation_loss"}\n')
     collector_lock = json.loads((ROOT / "config/route_b/collector_lock.json").read_text())
     seeds = json.loads((ROOT / "config/route_b/seed_namespace_manifest.json").read_text())
     payload = {
@@ -271,8 +276,8 @@ def test_collector_training_provenance_mutation_is_detected(tmp_path: Path) -> N
         "selected_epoch": 10,
         "selected_trajectory_validation_loss": 0.1,
         "checkpoint_sha256": hashlib.sha256(b"checkpoint").hexdigest(),
-        "frozen_config_sha256": HASH,
-        "training_log_sha256": HASH,
+        "frozen_config_sha256": hashlib.sha256(frozen_config.read_bytes()).hexdigest(),
+        "training_log_sha256": hashlib.sha256(training_log.read_bytes()).hexdigest(),
         "producer_command": "python train.py",
         "created_utc": "2026-01-01T00:00:00Z",
         "synthetic_fixture": False,
@@ -285,6 +290,39 @@ def test_collector_training_provenance_mutation_is_detected(tmp_path: Path) -> N
     path.write_text(json.dumps(payload))
     with pytest.raises(CollectorError, match="prospective lock"):
         validate_collector_training_provenance(path, checkpoint, collector_lock, seeds)
+
+
+def test_collector_training_provenance_requires_retained_hash_targets(tmp_path: Path) -> None:
+    checkpoint = tmp_path / "collector.pth"
+    checkpoint.write_bytes(b"checkpoint")
+    collector_lock = json.loads((ROOT / "config/route_b/collector_lock.json").read_text())
+    seeds = json.loads((ROOT / "config/route_b/seed_namespace_manifest.json").read_text())
+    payload = {
+        "schema_version": collector_lock["training_provenance_schema"], "algorithm": collector_lock["family"],
+        "training_dataset_sha256": collector_lock["legacy_training_dataset_sha256"],
+        "training_seed": role_seeds(seeds, "collector_training")[0],
+        "robomimic_commit": "7c66e7a41b5d9dcc905b1a68346bfee1b49b79c9",
+        "checkpoint_selection": collector_lock["checkpoint_selection"], "selected_epoch": 1,
+        "selected_trajectory_validation_loss": 0.1,
+        "checkpoint_sha256": __import__("hashlib").sha256(b"checkpoint").hexdigest(),
+        "frozen_config_sha256": HASH, "training_log_sha256": HASH,
+        "producer_command": "python train.py", "created_utc": "2026-01-01T00:00:00Z",
+        "synthetic_fixture": False, "scientific_evidence": False,
+    }
+    path = tmp_path / "provenance.json"
+    path.write_text(json.dumps(payload))
+    with pytest.raises(CollectorError, match="does not validate"):
+        validate_collector_training_provenance(path, checkpoint, collector_lock, seeds)
+
+
+def test_bootstrap_split_is_stable_complete_and_rejects_wrong_inventory() -> None:
+    identifiers = tuple(f"demo_{index}" for index in range(200))
+    first = _stable_bootstrap_split(identifiers, 123)
+    assert first == _stable_bootstrap_split(tuple(reversed(identifiers)), 123)
+    assert len(first["train"]) == 170 and len(first["validation"]) == 30
+    assert not set(first["train"]).intersection(first["validation"])
+    with pytest.raises(BootstrapCollectorTrainingError, match="200-trajectory"):
+        _stable_bootstrap_split(identifiers[:-1], 123)
 
 
 def test_rollout_based_checkpoint_selection_is_rejected() -> None:
