@@ -1,0 +1,58 @@
+{
+  "schema_version": "route-b-runtime-lock/v1",
+  "scientific_platform": "kaggle_linux",
+  "candidate_source": {
+    "historical_run_id": "20260819T043023Z",
+    "runtime_manifest_sha256": "c079a7f41ef20f2e03b6e1b914e6548b22f2fb64b1c8e91da1c31590102e728d",
+    "self_replay_median_linf": 0.0,
+    "self_replay_q99_linf": 0.0
+  },
+  "operating_system": {
+    "distribution": "Ubuntu",
+    "version": "22.04.5 LTS",
+    "kernel": "6.12.90+",
+    "libc": "glibc-2.35"
+  },
+  "python": "3.12.13",
+  "packages": {
+    "h5py": {"version": "3.16.0", "record_sha256": "8174662e95b98828bdba183450be57baefb69b24c06e68639ed049c233e96c21"},
+    "mujoco": {"version": "3.2.3", "record_sha256": "89bf3cecaecd218dc7a6f82b5ca5310e48a6b1b74afcb2e40147c5e96467ecf2"},
+    "numpy": {"version": "2.0.2", "record_sha256": "eca9d1e7dc8a6e632024d816ea0dd0302b9662363ae971aed2866ef9e9edc202"},
+    "robomimic": {"version": "0.4.0", "record_sha256": "b029473c3d46bf807c05b24fb30ba050ed70ec5e162945ad66623193cf6cc037"},
+    "robosuite": {"version": "1.5.1", "record_sha256": "0be8a24054a3226015b3e337517ea1ae0e50cadae1bf30d7cffbcfc0cf5d4b82"},
+    "scipy": {"version": "1.16.3", "record_sha256": "dac1de1cdae09434cf30e2de9a3ef8679cc5ad5d64100036c0cd6b17b9a6df6d"},
+    "torch": {"version": "2.10.0+cu128", "record_sha256": "2d6c7e25126f295125773402b6ba8e15bae36454a4ee56b412ee97ebdd5baf9f"}
+  },
+  "source_commits": {
+    "robomimic": "7c66e7a41b5d9dcc905b1a68346bfee1b49b79c9",
+    "robosuite": "51cc01785bab80ffeed20da15e67d7dd4140e76a"
+  },
+  "accelerator": {
+    "cuda_runtime": "12.8",
+    "cudnn": 91002,
+    "gpu_model": "Tesla T4",
+    "gpu_count": 2,
+    "driver": "580.159.04"
+  },
+  "environment": {
+    "name": "Lift",
+    "version": "1.5.1",
+    "robot": "Panda",
+    "control_frequency_hz": 20,
+    "simulation_timestep_seconds": 0.002,
+    "control_timestep_seconds": 0.05,
+    "hard_reset": true,
+    "camera_observations": false,
+    "object_observations": true,
+    "reward_shaping": false,
+    "ignore_done": true
+  },
+  "runtime_attestation": {
+    "require_complete_package_manifest": true,
+    "require_environment_or_container_digest": true,
+    "require_controller_lock_hash": true,
+    "require_source_asset_hashes": true,
+    "require_constructed_model_xml_hash_per_state": true,
+    "missing_dynamic_hash_decision": "INVALID"
+  }
+}

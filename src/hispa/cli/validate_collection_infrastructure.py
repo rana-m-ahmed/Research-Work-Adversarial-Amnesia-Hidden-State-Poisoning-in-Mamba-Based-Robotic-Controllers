@@ -1,0 +1,69 @@
+"""Static, non-scientific validation of Route B collection infrastructure."""
+from __future__ import annotations
+
+import importlib
+import json
+from pathlib import Path
+
+from hispa.governance.repilot import load_locked_json, validate_protocol_lock, validate_seed_namespaces
+
+ROOT = Path(__file__).resolve().parents[3]
+
+
+MODULES = (
+    "hispa.collection.collector", "hispa.collection.collector_qualification",
+    "hispa.collection.attempt_ledger", "hispa.collection.trajectory_writer",
+    "hispa.collection.runtime_guard", "hispa.collection.determinism_canary",
+    "hispa.collection.acceptance", "hispa.collection.dataset_finalizer", "hispa.collection.audit",
+    "hispa.evaluation.repilot", "hispa.training.repilot_reference", "hispa.cli.repilot",
+    "hispa.cli.audit_reference", "hispa.cli.audit_g0",
+)
+NOTEBOOKS = (
+    "00_close_failed_pilot.ipynb", "01_lock_route_b_protocol_and_runtime.ipynb",
+    "02_qualify_route_b_collector.ipynb", "03_collect_same_runtime_dataset.ipynb",
+    "04_route_b_dataset_lineage_and_schema.ipynb", "05_route_b_transition_parity.ipynb",
+    "06_train_and_qualify_reference.ipynb", "07_final_g0_audit.ipynb",
+)
+
+
+def validate(root: Path = ROOT) -> dict[str, object]:
+    validate_protocol_lock(root)
+    for module in MODULES:
+        importlib.import_module(module)
+    seeds = validate_seed_namespaces(load_locked_json(root, "seed_namespace_manifest.json"))
+    collection = load_locked_json(root, "collection_protocol_lock.json")
+    reference = load_locked_json(root, "reference_lock.json")
+    if collection["maximum_attempts"] != 250 or collection["target_accepted_trajectories"] != 200:
+        raise RuntimeError("collection cap or target changed")
+    if collection["acceptance_rule"] != "first_200_successful_and_structurally_valid_attempts":
+        raise RuntimeError("collection acceptance rule changed")
+    if collection["split"] != {"seed": 20260724, "unit": "trajectory_id", "train": 140,
+                               "validation": 30, "test_locked": 30}:
+        raise RuntimeError("new Phase 1 split contract changed")
+    if reference["paired_state_count"] != 50 or reference["minimum_success_count_per_repeat"] != 45:
+        raise RuntimeError("scientific reference qualification contract changed")
+    notebook_root = root / "notebooks" / "route_b_repilot"
+    for name in NOTEBOOKS:
+        path = notebook_root / name
+        notebook = json.loads(path.read_text(encoding="utf-8"))
+        for cell in notebook.get("cells", []):
+            if cell.get("cell_type") == "code":
+                if cell.get("outputs") or cell.get("execution_count") is not None:
+                    raise RuntimeError(f"notebook contains tracked outputs: {name}")
+                compile("".join(cell.get("source", [])), f"{name}:cell", "exec")
+    return {"decision": "PASS", "modules": len(MODULES), "notebooks": len(NOTEBOOKS),
+            "seed_namespaces": {name: len(values) for name, values in seeds.items()}}
+
+
+def main() -> int:
+    try:
+        result = validate()
+    except Exception as error:
+        print(f"INVALID: {error}")
+        return 1
+    print(json.dumps(result, sort_keys=True))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

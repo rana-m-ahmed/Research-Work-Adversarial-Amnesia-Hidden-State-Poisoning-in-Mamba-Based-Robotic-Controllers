@@ -1,0 +1,27 @@
+{
+  "schema_version": "route-b-determinism-canary-spec/v1",
+  "status": "SPECIFICATION_LOCKED_BUNDLE_NOT_CAPTURED",
+  "scientific_evidence": false,
+  "transition_count": 64,
+  "selection_source": "collector_qualification_initial_states_with_locked_probe_actions",
+  "selection_rule": "fixed_category_counts_in_manifest_order_with_deterministic_probe_action_function",
+  "categories": {
+    "arm_translation": 12,
+    "orientation_control": 12,
+    "gripper_opening": 8,
+    "gripper_closing": 8,
+    "low_magnitude_action": 8,
+    "high_magnitude_valid_action": 8,
+    "representative_restored_state": 8
+  },
+  "state_bytes_required": true,
+  "action_bytes_required": true,
+  "next_state_bytes_required": true,
+  "model_xml_hash_required": true,
+  "bundle_hash_required_before_collection": true,
+  "median_multiplier": 2.0,
+  "median_floor": 1e-05,
+  "q99_multiplier": 3.0,
+  "q99_floor": 0.0001,
+  "failure_decision": "INVALID"
+}

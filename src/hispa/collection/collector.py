@@ -1,0 +1,256 @@
+"""Bootstrap BC-RNN collector and real same-runtime rollout execution."""
+from __future__ import annotations
+
+import hashlib
+import json
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Mapping, Protocol
+
+import numpy as np
+
+from hispa.artifacts.records import sha256_file
+from hispa.collection.trajectory_writer import Trajectory
+from hispa.environment.phase2 import RobosuiteAdapter, require_real_environment
+from hispa.governance.repilot import role_seeds
+
+
+class CollectorError(RuntimeError):
+    """Raised when collector identity or actions violate the lock."""
+
+
+class Policy(Protocol):
+    checkpoint_hash: str
+    observation_keys: tuple[str, ...]
+    observation_dimension: int
+
+    def start_episode(self) -> None: ...
+    def action(self, observation: Mapping[str, Any]) -> np.ndarray: ...
+
+
+class RobomimicBCRNNCollector:
+    """Thin policy adapter; this identity is never a scientific reference."""
+
+    def __init__(self, checkpoint: Path):
+        if not checkpoint.is_file():
+            raise CollectorError("collector checkpoint is missing")
+        from robomimic.utils.file_utils import policy_from_checkpoint  # type: ignore
+        self._policy, checkpoint_dict = policy_from_checkpoint(ckpt_path=str(checkpoint), verbose=False)
+        self.checkpoint_hash = sha256_file(checkpoint)
+        keys = checkpoint_dict.get("shape_metadata", {}).get("all_obs_keys")
+        if not isinstance(keys, list) or not keys or len(keys) != len(set(keys)):
+            raise CollectorError("collector checkpoint observation keys are missing or duplicated")
+        self.observation_keys = tuple(str(key) for key in keys)
+        metadata = checkpoint_dict.get("shape_metadata", {})
+        shapes = metadata.get("all_shapes", metadata.get("all_obs_shapes"))
+        if not isinstance(shapes, dict) or any(key not in shapes for key in self.observation_keys):
+            raise CollectorError("collector checkpoint observation shapes are missing")
+        widths: list[int] = []
+        for key in self.observation_keys:
+            shape = shapes[key]
+            if not isinstance(shape, (list, tuple)) or not shape or any(int(value) <= 0 for value in shape):
+                raise CollectorError(f"collector checkpoint has an invalid shape for {key}")
+            widths.append(int(np.prod(np.asarray(shape, dtype=np.int64))))
+        self.observation_dimension = sum(widths)
+        if self.observation_dimension != 55:
+            raise CollectorError(
+                f"collector checkpoint canonical observation dimension is {self.observation_dimension}, expected 55"
+            )
+
+    def start_episode(self) -> None:
+        self._policy.start_episode()
+
+    def action(self, observation: Mapping[str, Any]) -> np.ndarray:
+        raw = np.asarray(self._policy(ob=dict(observation)), dtype=np.float64).reshape(-1)
+        return validate_collector_action(raw)
+
+
+def validate_collector_training_provenance(
+    path: Path,
+    checkpoint: Path,
+    collector_lock: dict[str, Any],
+    seed_manifest: dict[str, Any],
+) -> dict[str, Any]:
+    if not path.is_file():
+        raise CollectorError("collector training provenance is missing")
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    required = set(collector_lock["required_training_provenance_fields"])
+    if set(payload) != required:
+        raise CollectorError("collector training provenance has missing or unknown fields")
+    expected_seed = role_seeds(seed_manifest, collector_lock["training_seed_role"])[0]
+    comparisons = {
+        "schema_version": payload["schema_version"] == collector_lock["training_provenance_schema"],
+        "algorithm": payload["algorithm"] == collector_lock["family"],
+        "training_dataset": payload["training_dataset_sha256"] == collector_lock["legacy_training_dataset_sha256"],
+        "training_seed": payload["training_seed"] == expected_seed,
+        "robomimic_commit": payload["robomimic_commit"] == "7c66e7a41b5d9dcc905b1a68346bfee1b49b79c9",
+        "selection": payload["checkpoint_selection"] == collector_lock["checkpoint_selection"],
+        "checkpoint": payload["checkpoint_sha256"] == sha256_file(checkpoint),
+        "evidence_class": payload["synthetic_fixture"] is False and payload["scientific_evidence"] is False,
+    }
+    if not all(comparisons.values()):
+        raise CollectorError("collector training provenance differs from its prospective lock")
+    if not isinstance(payload["selected_epoch"], int) or payload["selected_epoch"] < 0:
+        raise CollectorError("collector selected epoch is invalid")
+    if not np.isfinite(float(payload["selected_trajectory_validation_loss"])):
+        raise CollectorError("collector selection loss is non-finite")
+    for field in ("frozen_config_sha256", "training_log_sha256"):
+        value = payload[field]
+        if not isinstance(value, str) or len(value) != 64 or any(char not in "0123456789abcdef" for char in value):
+            raise CollectorError(f"collector provenance {field} is not SHA-256")
+    for field in ("producer_command", "created_utc"):
+        if not isinstance(payload[field], str) or not payload[field]:
+            raise CollectorError(f"collector provenance {field} is missing")
+    return payload
+
+
+def validate_collector_action(raw: np.ndarray) -> np.ndarray:
+    value = np.asarray(raw, dtype=np.float64).reshape(-1)
+    if value.shape != (7,) or not np.isfinite(value).all():
+        raise CollectorError("collector action must be a finite seven-vector")
+    if np.any(value[:6] < -1.0) or np.any(value[:6] > 1.0):
+        raise CollectorError("collector arm output is outside its declared range; clipping is prohibited")
+    if value[6] == 0.0:
+        raise CollectorError("zero gripper output has no locked sign command")
+    return np.concatenate((value[:6], [-1.0 if value[6] < 0 else 1.0]))
+
+
+def concatenate_observation(observation: Mapping[str, Any], keys: tuple[str, ...], expected_dimension: int = 55) -> np.ndarray:
+    missing = [key for key in keys if key not in observation]
+    if missing:
+        raise CollectorError(f"runtime observation is missing collector-loader keys: {', '.join(missing)}")
+    components = [np.asarray(observation[key], dtype=np.float64).reshape(-1) for key in keys]
+    vector = np.concatenate(components)
+    if vector.size != expected_dimension or not np.isfinite(vector).all():
+        raise CollectorError("canonical runtime observation is not a finite 55-vector")
+    return vector
+
+
+def _raw_components(observation: Mapping[str, Any], keys: tuple[str, ...]) -> dict[str, np.ndarray]:
+    return {key: np.asarray(observation[key], dtype=np.float64).reshape(-1) for key in keys}
+
+
+@dataclass(frozen=True)
+class AttemptOutcome:
+    trajectory: Trajectory
+    termination_reason: str
+    numerical_failure: bool
+    invalid_action: bool
+    hidden_clipping_events: int
+
+
+@dataclass(frozen=True)
+class EvaluationOutcome:
+    success: bool
+    numerical_failure: bool
+    invalid_action: bool
+    hidden_clipping_events: int
+    actions: tuple[np.ndarray, ...]
+    states: tuple[np.ndarray, ...]
+
+
+def evaluate_from_state(
+    adapter: RobosuiteAdapter,
+    policy: Policy,
+    state: np.ndarray,
+    model_xml: str,
+    *,
+    horizon: int,
+) -> EvaluationOutcome:
+    require_real_environment(adapter.environment)
+    observation = adapter.restore(np.asarray(state, dtype=np.float64), model_xml)
+    policy.start_episode()
+    actions: list[np.ndarray] = []
+    states = [adapter.sim_state()]
+    numerical_failure = False
+    invalid_action = False
+    for _ in range(horizon):
+        try:
+            action = policy.action(observation)
+        except CollectorError:
+            invalid_action = True
+            break
+        if not np.isfinite(action).all():
+            numerical_failure = True
+            break
+        observation, _, _, _ = adapter.step(action)
+        actions.append(action.copy())
+        states.append(adapter.sim_state())
+        if adapter.success():
+            break
+    return EvaluationOutcome(adapter.success(), numerical_failure, invalid_action, 0,
+                             tuple(actions), tuple(states))
+
+
+def execute_attempt(
+    adapter: RobosuiteAdapter,
+    policy: Policy,
+    *,
+    attempt_id: str,
+    trajectory_id: str,
+    runtime_hash: str,
+    controller_hash: str,
+    horizon: int,
+) -> AttemptOutcome:
+    require_real_environment(adapter.environment)
+    if horizon <= 0:
+        raise CollectorError("collection horizon must be positive")
+    observation = adapter.environment.reset()
+    if not isinstance(observation, Mapping):
+        raise CollectorError("runtime reset did not return an observation mapping")
+    base = getattr(adapter.environment, "env", adapter.environment)
+    xml = base.sim.model.get_xml()
+    xml_hash = hashlib.sha256(xml.encode()).hexdigest()
+    policy.start_episode()
+    states = [adapter.sim_state()]
+    raw_rows = {key: [_raw_components(observation, policy.observation_keys)[key]] for key in policy.observation_keys}
+    derived = [concatenate_observation(observation, policy.observation_keys)]
+    actions: list[np.ndarray] = []
+    numerical_failure = False
+    invalid_action = False
+    termination = "horizon"
+    for _ in range(horizon):
+        try:
+            action = policy.action(observation)
+        except CollectorError:
+            invalid_action = True
+            termination = "invalid_action"
+            break
+        if not np.isfinite(action).all():
+            numerical_failure = True
+            termination = "numerical_failure"
+            break
+        observation, _, _, _ = adapter.step(action)
+        if not isinstance(observation, Mapping):
+            raise CollectorError("runtime step did not return an observation mapping")
+        actions.append(action.copy())
+        states.append(adapter.sim_state())
+        components = _raw_components(observation, policy.observation_keys)
+        for key, value in components.items():
+            raw_rows[key].append(value)
+        derived.append(concatenate_observation(observation, policy.observation_keys))
+        if adapter.success():
+            termination = "success"
+            break
+    state_array = np.asarray(states, dtype=np.float64)
+    action_array = np.asarray(actions, dtype=np.float64).reshape((-1, 7))
+    trajectory = Trajectory(
+        trajectory_id=trajectory_id,
+        attempt_id=attempt_id,
+        initial_state=state_array[0],
+        states=state_array,
+        actions=action_array,
+        next_states=state_array[1:].copy(),
+        raw_observations={key: np.asarray(values, dtype=np.float64) for key, values in raw_rows.items()},
+        derived_observations=np.asarray(derived, dtype=np.float64),
+        observation_keys=policy.observation_keys,
+        success=adapter.success(),
+        success_label_derivation="runtime_success_detector_at_termination",
+        runtime_hash=runtime_hash,
+        controller_hash=controller_hash,
+        model_xml=xml,
+        model_xml_hash=xml_hash,
+        control_frequency_hz=20,
+        metadata={"collector_checkpoint_hash": policy.checkpoint_hash, "evaluator_clipping": False},
+    )
+    return AttemptOutcome(trajectory, termination, numerical_failure, invalid_action, 0)

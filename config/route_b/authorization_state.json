@@ -1,0 +1,14 @@
+{
+  "protocol_locked": true,
+  "collector_qualification_authorized": true,
+  "collection_authorized": false,
+  "phase1_authorized": false,
+  "parity_authorized": false,
+  "reference_authorized": false,
+  "g0_authorized": false,
+  "g1_authorized": false,
+  "training_authorized": false,
+  "history_authorized": false,
+  "attack_validation_authorized": false,
+  "test_access_authorized": false
+}

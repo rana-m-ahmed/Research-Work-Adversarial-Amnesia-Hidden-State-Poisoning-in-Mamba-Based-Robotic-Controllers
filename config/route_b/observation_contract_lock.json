@@ -1,0 +1,17 @@
+{
+  "schema_version": "route-b-observation-contract-lock/v1",
+  "expected_dimension": 55,
+  "expected_feature_family_count": 11,
+  "order_source": "actual_robomimic_loader_configuration",
+  "source_arrays": "runtime_observation_components",
+  "independent_reconstruction_required": true,
+  "normalization_source": "new_training_trajectories_only",
+  "normalization_epsilon": 1e-06,
+  "handwritten_order_prohibited": true,
+  "legacy_schema_reuse_prohibited": true,
+  "padding_prohibited": true,
+  "truncation_prohibited": true,
+  "silent_substitution_prohibited": true,
+  "test_value_access_prohibited": true,
+  "runtime_validation_source_sha256": "23b8dd3bc440dcc07ab654bcc716ce66e9a3a4d45fde2048fb6bb9609b908579"
+}

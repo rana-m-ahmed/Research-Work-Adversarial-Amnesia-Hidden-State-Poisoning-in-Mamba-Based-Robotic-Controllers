@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import json
 import subprocess
-import sys
 from pathlib import Path
 
 from hispa.governance.authorization import AuthorizationState
@@ -17,6 +16,19 @@ REQUIRED = ("README.md", "AGENTS.md", "pyproject.toml", "SECURITY.md", "CONTRIBU
             "src/hispa/data/route_b.py", "src/hispa/environment/phase2.py", "src/hispa/evaluation/phase2.py",
             "src/hispa/training/reference.py", "src/hispa/artifacts/phase2.py", "src/hispa/artifacts/git_push.py",
             "src/hispa/cli/phase2.py", "tests/phase2/test_phase2_contracts.py")
+REQUIRED += (
+    "protocol/v4.0/HiSPA_Robotics_Route_B_RePilot_Protocol_v4.0.md",
+    "protocol/v4.0/protocol_lock.json", "protocol/v4.0/protocol_traceability_matrix.csv",
+    "protocol/v4.0/open_decisions_resolved.md", "config/route_b/runtime_lock.json",
+    "config/route_b/controller_lock.json", "config/route_b/observation_contract_lock.json",
+    "config/route_b/collector_lock.json", "config/route_b/collection_protocol_lock.json",
+    "config/route_b/seed_namespace_manifest.json", "config/route_b/authorization_state.json",
+    "config/route_b/determinism_canary_manifest.json", "config/route_b/reference_lock.json",
+    "docs/ROUTE_B_REPILOT_KAGGLE_RUNBOOK.md", "src/hispa/cli/repilot.py",
+    "src/hispa/collection/attempt_ledger.py", "src/hispa/collection/trajectory_writer.py",
+    "src/hispa/collection/audit.py", "src/hispa/evaluation/repilot.py",
+    "src/hispa/training/repilot_reference.py",
+)
 FORBIDDEN = ("src/phase4", "src/mamba", "artifacts/historical", "evidence/kaggle_runs")
 
 
@@ -45,7 +57,14 @@ def main() -> int:
         validate_phase2_prerequisite(ROOT, phase2_config)
     except Exception as error:
         problems.append(f"invalid Phase 2 configuration or prerequisite: {error}")
-    for path in (ROOT / "notebooks").glob("*.ipynb"):
+    try:
+        from hispa.cli.validate_protocol_v4 import validate as validate_v4
+        from hispa.cli.validate_collection_infrastructure import validate as validate_collection_infrastructure
+        validate_v4(ROOT)
+        validate_collection_infrastructure(ROOT)
+    except Exception as error:
+        problems.append(f"invalid Route B re-pilot protocol or infrastructure: {error}")
+    for path in (ROOT / "notebooks").rglob("*.ipynb"):
         try:
             notebook = json.loads(path.read_text(encoding="utf-8"))
             for cell in notebook.get("cells", []):

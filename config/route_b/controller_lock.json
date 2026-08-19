@@ -1,0 +1,54 @@
+{
+  "schema_version": "route-b-controller-lock/v1",
+  "historical_contract_sha256": "af4c2403b31da93b4b33bea76f895205bc3087456815715f29886ac380f35a69",
+  "composite_type": "BASIC",
+  "arm_controller": {
+    "type": "OSC_POSE",
+    "control_delta": true,
+    "input_type": "delta",
+    "input_ref_frame": "world",
+    "orientation_representation": "axis_angle_delta",
+    "input_min": [-1.0, -1.0, -1.0, -1.0, -1.0, -1.0],
+    "input_max": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0],
+    "output_min": [-0.05, -0.05, -0.05, -0.5, -0.5, -0.5],
+    "output_max": [0.05, 0.05, 0.05, 0.5, 0.5, 0.5],
+    "interpolation": null,
+    "ramp_ratio": 0.2,
+    "kp": 150,
+    "damping": 1,
+    "uncouple_pos_ori": true
+  },
+  "gripper": {
+    "policy_dimension": 6,
+    "negative_command": "open",
+    "positive_command": "close",
+    "runtime_speed": 0.2,
+    "assert_after_construction": true,
+    "assert_after_reset": true,
+    "assert_before_action": true
+  },
+  "action": {
+    "dimension": 7,
+    "policy_low": [-1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0],
+    "policy_high": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0],
+    "evaluator_clipping": false
+  },
+  "state": {"dimension": 32, "nq": 16, "nv": 15},
+  "source_hashes": {
+    "composite_controller": "335147a75b4a7fca6b79456037723bfab953536a9fef60086532af20f6ce695e",
+    "lift_environment": "8f7c422af47d4cabf3043ed5060b1a3c47ff87b0e3474ef722d1f685c39530eb",
+    "panda_gripper": "df0449a9b003e9a019fad4ef59b435ae2b9accd2705026da041165dd99faab8d",
+    "box_object": "b824899f0afa8ff6fa10a31264536bd4fb85a276c67b53c4bde3188fb6b9c0a6",
+    "panda_robot": "326cf4f4fb8b06dcc8345139d0f21eb62128bd8ca18fb5fc80bdc852636c6e1e",
+    "fixed_base_robot": "82b974f85bbbe01b69d3cf0dfa4e0e7243aab3e952fd3ab78296458a7257c27e"
+  },
+  "asset_xml_sha256": {
+    "robots/panda/robot.xml": "67f62e98681d2ae0d5c50352105492b0041bcc9b9502e83fed02823195338c90",
+    "grippers/panda_gripper.xml": "066fd7ae45afb11e1844869360e587646e9768210ba5389aa3cd35292cde29c1",
+    "arenas/table_arena.xml": "855c2fbc0758c6b7cf3ff8b55a12032a9075ed0807e13ef463ccfbf1fb9d327e"
+  },
+  "primitive_object_identity": "BoxObject source hash plus constructed model XML hash",
+  "success_detector": "robosuite.environments.manipulation.lift.Lift._check_success",
+  "require_success_detector_source_hash": true,
+  "require_robot_gripper_object_arena_xml_hashes": true
+}

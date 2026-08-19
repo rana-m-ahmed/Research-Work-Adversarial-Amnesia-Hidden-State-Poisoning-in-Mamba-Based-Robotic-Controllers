@@ -1,0 +1,19 @@
+requirement_id,protocol_section,implementation,evidence,decision_on_failure
+R0-001,2 and 8,hispa.cli.audit_pilot_closure,artifacts/pilot_closure/20260819T043023Z/closure_manifest.json,INVALID
+R1-001,9,hispa.cli.validate_protocol_v4,protocol/v4.0/protocol_lock.json,INVALID
+R1-002,9,hispa.collection.runtime_guard,artifacts/route_b_runtime/<RUN_ID>/runtime_attestation.json,INVALID
+R2-001,10,hispa.collection.collector,artifacts/collector_qualification/<RUN_ID>/collector_manifest.json,INVALID
+R2-002,11,hispa.collection.collector_qualification,artifacts/collector_qualification/<RUN_ID>/collector_qualification_decision.json,FAIL_OR_INVALID
+R2-003,12,hispa.collection.attempt_ledger,artifacts/route_b_collection/<RUN_ID>/collection_attempt_ledger.csv,INVALID
+R2-004,12,hispa.collection.trajectory_writer,external_route_b_data/<RUN_ID>/attempts/<ATTEMPT_ID>.hdf5,INVALID
+R2-005,12,hispa.collection.acceptance,artifacts/route_b_collection/<RUN_ID>/successful_attempts.json,FAIL_OR_INVALID
+R2-006,12,hispa.collection.dataset_finalizer,external_route_b_data/<RUN_ID>/dataset_accepted_200.hdf5,PROTOCOL_MISMATCH_OR_INVALID
+CAN-001,13,hispa.collection.determinism_canary,artifacts/runtime_canary/<RUN_ID>/canary_metrics.json,INVALID
+P1-001,14,hispa.cli.audit_phase1,artifacts/phase1/runs/<RUN_ID>/phase_1_decision.json,FAIL_OR_INVALID
+G0-001,15,hispa.cli.audit_parity,artifacts/route_b_parity/<RUN_ID>/parity_decision.json,FAIL_OR_INVALID
+G0-002,16,hispa.training.repilot_reference and hispa.cli.audit_reference,artifacts/route_b_reference/<RUN_ID>/reference_qualification.json,FAIL_OR_INVALID
+G0-003,17,hispa.cli.audit_g0,artifacts/route_b_g0/<RUN_ID>/g0_decision.json,FAIL_OR_INVALID
+G1-001,18,existing recurrence fidelity modules,artifacts/g1/runs/<RUN_ID>/g1_decision.json,FAIL_OR_INVALID
+G2-001,18,existing clean competence modules,artifacts/g2/runs/<RUN_ID>/g2_decision.json,FAIL_OR_INVALID
+G3-001,18,existing causal memory modules,artifacts/g3/runs/<RUN_ID>/g3_decision.json,FAIL_OR_INVALID
+G4-001,18,existing attack and locked-test modules,artifacts/g4/runs/<RUN_ID>/g4_decision.json,FAIL_OR_INVALID

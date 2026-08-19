@@ -1,0 +1,33 @@
+{
+  "schema_version": "route-b-scientific-reference-lock/v1",
+  "identity": "SR-PG-Lift-200-BC-RNN-reference",
+  "role": "scientific_reference_not_collector",
+  "family": "robomimic_bc_rnn",
+  "robomimic_commit": "7c66e7a41b5d9dcc905b1a68346bfee1b49b79c9",
+  "training_seed": 20260724,
+  "training_split_count": 140,
+  "validation_split_count": 30,
+  "checkpoint_selection": "earliest_minimum_complete_trajectory_validation_loss",
+  "rollout_success_checkpoint_selection_prohibited": true,
+  "paired_state_seed_role": "scientific_reference_validation",
+  "paired_state_count": 50,
+  "repeat_count": 2,
+  "minimum_success_count_per_repeat": 45,
+  "maximum_numerical_failures": 0,
+  "maximum_invalid_actions": 0,
+  "maximum_hidden_clipping_events": 0,
+  "maximum_repeat_instability": 0,
+  "maximum_checkpoint_bytes": 52428800,
+  "allowed_overrides": [
+    "train.data",
+    "train.hdf5_filter_key",
+    "train.hdf5_validation_filter_key",
+    "train.output_dir",
+    "train.seed",
+    "observation.modalities.obs.low_dim",
+    "experiment.save.enabled",
+    "experiment.rollout.enabled"
+  ],
+  "arm_evaluator_clipping": false,
+  "gripper_commands": [-1.0, 1.0]
+}

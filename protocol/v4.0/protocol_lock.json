@@ -1,0 +1,21 @@
+{
+  "schema_version": "route-b-protocol-lock/v1",
+  "protocol_id": "hispa-route-b-repilot-v4.0",
+  "status": "IMPLEMENTATION_LOCKED",
+  "historical_run_id": "20260819T043023Z",
+  "hash_algorithm": "sha256",
+  "files": {
+    "protocol/v4.0/HiSPA_Robotics_Route_B_RePilot_Protocol_v4.0.md": "7a84cde2f4590335c335eda951adfd1b292777ea7147d789097ab34e2cd685c1",
+    "protocol/v4.0/open_decisions_resolved.md": "039d84624afcb67d391928d9a449fabb3abc510bd1ff430c3688a07eec643b9b",
+    "protocol/v4.0/protocol_traceability_matrix.csv": "f429fe1e1d0273cbe8b2a4c0bbb394751c13051bb685326d1f378b1ee23632aa",
+    "config/route_b/runtime_lock.json": "16dc74a54308eb49fb6bb5433f755d7d64f9bc7044d23d531a7c33e00d891403",
+    "config/route_b/controller_lock.json": "2e2782465fe28420cb656b4721ff88fc033b4bbe533faac2be5a0091f48c38a5",
+    "config/route_b/observation_contract_lock.json": "a4d2f13c13c5be141173351b62755334e2385351aec241205d06f2e88507d84a",
+    "config/route_b/collector_lock.json": "dca1f72464a1131d0c0baaafb58be7dcfe47474af6a0bf627889cbb4608e4eb1",
+    "config/route_b/collection_protocol_lock.json": "8e96d9564ef4e0ea0f944e283a98da75ac83037741efcef05ccac37772549197",
+    "config/route_b/seed_namespace_manifest.json": "b77f614e2e9d779a7e6221e68c865d45c116d59f83ffca1d5922f7bac249dfa3",
+    "config/route_b/authorization_state.json": "067cff0f97fdc4563e1c08d28a50203470d4ca63fea5c8873952f60863013ed6",
+    "config/route_b/determinism_canary_manifest.json": "80a4ead479df1d41f0b56823dff0085ba3de380ff38fca81da0845bd4a7779e5",
+    "config/route_b/reference_lock.json": "56b500ee5a6b837cdc8e972988002ac092308abd2c7b5ee856a4df93cdbdeb3a"
+  }
+}

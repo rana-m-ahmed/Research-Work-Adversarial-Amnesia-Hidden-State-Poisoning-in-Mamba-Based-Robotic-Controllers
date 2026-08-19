@@ -19,6 +19,12 @@ artifacts/**
 !artifacts/phase2/
 !artifacts/phase2/runs/
 !artifacts/phase2/runs/.gitkeep
+!artifacts/pilot_closure/
+!artifacts/pilot_closure/20260819T043023Z/
+!artifacts/pilot_closure/20260819T043023Z/closure_manifest.json
+!artifacts/pilot_closure/20260819T043023Z/final_authorization_state.json
+!artifacts/pilot_closure/20260819T043023Z/evidence_hashes.sha256
+!artifacts/pilot_closure/20260819T043023Z/closure_report.md
 *.h5
 *.hdf5
 *.pt

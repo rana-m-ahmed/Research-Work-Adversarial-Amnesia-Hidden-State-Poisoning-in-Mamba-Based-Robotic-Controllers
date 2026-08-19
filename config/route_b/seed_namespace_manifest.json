@@ -1,0 +1,26 @@
+{
+  "schema_version": "route-b-seed-namespace/v1",
+  "algorithm": "numpy.random.SeedSequence",
+  "master_entropy": 20260724,
+  "output_dtype": "uint32",
+  "roles": {
+    "collector_training": {"namespace": 1, "count": 1},
+    "collector_qualification": {"namespace": 2, "count": 50},
+    "collection_attempts": {"namespace": 3, "count": 250},
+    "dataset_split": {"namespace": 4, "count": 1, "locked_value": 20260724},
+    "scientific_reference_validation": {"namespace": 5, "count": 50},
+    "locked_test_rollouts": {"namespace": 6, "count": 50},
+    "scientific_model_training": {"namespace": 7, "count": 3, "locked_values": [17, 29, 43]}
+  },
+  "cross_role_reuse_prohibited": true,
+  "generated_seed_list_hashes_required": true,
+  "generated_seed_list_sha256": {
+    "collector_training": "8e06787710e6078c44aa0fda13edfdd3fcaf62a85df38b673f8412c9ae3f234c",
+    "collector_qualification": "b581c6ccc7a946ea7aaa6403216ce5f9662e2506c5e4b485c06514ba13386023",
+    "collection_attempts": "4121e4abe9fb10cd002dd98dfce7cc41f3bb93f6a01db655778371fef7b94f09",
+    "dataset_split": "779fdef0200637f528ccddda28db2697f5872f3cdcedd2a024ae7343b3c8b913",
+    "scientific_reference_validation": "9bfc2a45fc9bb94f62af15c592fad06f0b363ae648b3f9628ea3a525273a6ffc",
+    "locked_test_rollouts": "992a54004b1002fb0246bfe76039cfb951cf523202e114e09e233af11b1059bd",
+    "scientific_model_training": "8c2dfd877496b048d931a694849f597b782e6858c40b4d99fe552f470a91e5a1"
+  }
+}
