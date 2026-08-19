@@ -1,1 +1,10 @@
-artifacts/*/runs/** -text
+# Evidence ledgers hash file bytes; keep every tracked text artifact byte-stable across Git clients.
+*.json text eol=lf
+*.md text eol=lf
+*.csv text eol=lf
+*.sha256 text eol=lf
+*.txt text eol=lf
+*.yaml text eol=lf
+*.yml text eol=lf
+*.py text eol=lf
+*.ipynb text eol=lf
