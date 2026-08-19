@@ -16,7 +16,7 @@ MODULES = (
     "hispa.collection.runtime_guard", "hispa.collection.determinism_canary",
     "hispa.collection.acceptance", "hispa.collection.dataset_finalizer", "hispa.collection.audit",
     "hispa.evaluation.repilot", "hispa.training.repilot_reference", "hispa.training.bootstrap_collector",
-    "hispa.cli.repilot", "hispa.cli.bootstrap_collector",
+    "hispa.cli.repilot", "hispa.cli.bootstrap_collector", "hispa.cli.result",
     "hispa.cli.audit_reference", "hispa.cli.audit_g0",
 )
 NOTEBOOKS = (
@@ -63,6 +63,11 @@ def validate(root: Path = ROOT) -> dict[str, object]:
             raise RuntimeError(f"notebook relies on a mutable HISPA environment variable: {name}")
         if "GITHUB_TOKEN=" in source_text:
             raise RuntimeError(f"notebook persists a GitHub token: {name}")
+        if name in NOTEBOOKS[2:]:
+            if "parse_cli_result" not in source_text:
+                raise RuntimeError(f"notebook lacks framed CLI-result parsing: {name}")
+            if "json.loads(completed.stdout)" in source_text:
+                raise RuntimeError(f"notebook directly parses noisy subprocess output: {name}")
         if name not in NOTEBOOKS[:2] and name != "01a_train_bootstrap_collector.ipynb":
             required_delivery = ("push_", "HTML", "relative_to(ROOT)", "os.environ.pop('GITHUB_TOKEN'")
             if any(token not in source_text for token in required_delivery):

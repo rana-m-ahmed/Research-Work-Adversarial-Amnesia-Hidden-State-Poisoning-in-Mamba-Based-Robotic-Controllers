@@ -305,3 +305,35 @@ def train_bootstrap_collector(
         "selected_trajectory_validation_loss": provenance["selected_trajectory_validation_loss"],
         "scientific_evidence": False,
     }
+
+
+def audit_bootstrap_collector(output_root: Path, *, root: Path = ROOT) -> dict[str, Any]:
+    """Revalidate an already-completed private bundle without retraining it."""
+    validate_protocol_lock(root)
+    expected = set(_REQUIRED_OUTPUTS)
+    entries = tuple(output_root.iterdir()) if output_root.is_dir() else ()
+    actual = {path.name for path in entries}
+    if actual != expected or any(not path.is_file() for path in entries):
+        raise BootstrapCollectorTrainingError(
+            f"collector bundle file set differs; missing={sorted(expected - actual)}, extra={sorted(actual - expected)}"
+        )
+    collector_lock = load_locked_json(root, "collector_lock.json")
+    seed_manifest = load_locked_json(root, "seed_namespace_manifest.json")
+    checkpoint = output_root / "collector_policy.pth"
+    provenance = validate_collector_training_provenance(
+        output_root / "collector_training_provenance.json", checkpoint,
+        collector_lock, seed_manifest, training_evidence_root=output_root,
+    )
+    from hispa.collection.collector import RobomimicBCRNNCollector
+    policy = RobomimicBCRNNCollector(checkpoint)
+    if policy.checkpoint_hash != provenance["checkpoint_sha256"] or policy.observation_dimension != 55:
+        raise BootstrapCollectorTrainingError("collector checkpoint identity or observation dimension changed")
+    return {
+        "decision": "PASS",
+        "output_root": str(output_root.resolve()),
+        "checkpoint_sha256": provenance["checkpoint_sha256"],
+        "selected_epoch": provenance["selected_epoch"],
+        "selected_trajectory_validation_loss": provenance["selected_trajectory_validation_loss"],
+        "scientific_evidence": False,
+        "recovered_existing_bundle": True,
+    }

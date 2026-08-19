@@ -12,6 +12,8 @@ from typing import Any
 
 import numpy as np
 
+from hispa.cli.result import emit_cli_result
+
 from hispa.artifacts.records import sha256_file
 from hispa.artifacts.repilot import (
     atomic_text_write,
@@ -851,7 +853,7 @@ def main(argv: list[str] | None = None) -> int:
     except Exception as error:
         print(f"INVALID: {error}")
         return 1
-    print(json.dumps(result, sort_keys=True))
+    emit_cli_result(result)
     return 0 if result.get("decision") == "PASS" else 2
 
 

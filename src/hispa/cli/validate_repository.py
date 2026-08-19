@@ -24,7 +24,7 @@ REQUIRED += (
     "config/route_b/collector_lock.json", "config/route_b/collection_protocol_lock.json",
     "config/route_b/seed_namespace_manifest.json", "config/route_b/authorization_state.json",
     "config/route_b/determinism_canary_manifest.json", "config/route_b/reference_lock.json",
-    "docs/ROUTE_B_REPILOT_KAGGLE_RUNBOOK.md", "src/hispa/cli/repilot.py",
+    "docs/ROUTE_B_REPILOT_KAGGLE_RUNBOOK.md", "src/hispa/cli/repilot.py", "src/hispa/cli/result.py",
     "src/hispa/cli/bootstrap_collector.py", "src/hispa/training/bootstrap_collector.py",
     "src/hispa/collection/attempt_ledger.py", "src/hispa/collection/trajectory_writer.py",
     "src/hispa/collection/audit.py", "src/hispa/evaluation/repilot.py",

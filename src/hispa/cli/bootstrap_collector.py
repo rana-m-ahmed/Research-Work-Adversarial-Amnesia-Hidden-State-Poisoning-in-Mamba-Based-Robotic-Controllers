@@ -2,10 +2,14 @@
 from __future__ import annotations
 
 import argparse
-import json
 from pathlib import Path
 
-from hispa.training.bootstrap_collector import BootstrapCollectorTrainingError, train_bootstrap_collector
+from hispa.cli.result import emit_cli_result
+from hispa.training.bootstrap_collector import (
+    BootstrapCollectorTrainingError,
+    audit_bootstrap_collector,
+    train_bootstrap_collector,
+)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -17,15 +21,20 @@ def main(argv: list[str] | None = None) -> int:
     source.add_argument("--download-cache", type=Path)
     train.add_argument("--output-root", type=Path, required=True)
     train.add_argument("--work-root", type=Path, required=True)
+    audit = subcommands.add_parser("audit")
+    audit.add_argument("--output-root", type=Path, required=True)
     args = parser.parse_args(argv)
     try:
-        result = train_bootstrap_collector(
-            args.raw_dataset, args.output_root, args.work_root, download_cache=args.download_cache,
-        )
+        if args.command == "train":
+            result = train_bootstrap_collector(
+                args.raw_dataset, args.output_root, args.work_root, download_cache=args.download_cache,
+            )
+        else:
+            result = audit_bootstrap_collector(args.output_root)
     except (BootstrapCollectorTrainingError, RuntimeError) as error:
         print(f"INVALID: {error}")
         return 1
-    print(json.dumps(result, sort_keys=True))
+    emit_cli_result(result)
     return 0
 
 

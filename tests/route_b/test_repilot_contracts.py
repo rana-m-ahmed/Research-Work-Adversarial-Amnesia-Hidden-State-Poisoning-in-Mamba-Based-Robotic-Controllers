@@ -40,8 +40,13 @@ from hispa.governance.repilot import (
 )
 from hispa.training.reference import ReferencePolicyError, apply_audited_overrides, select_checkpoint
 from hispa.training.repilot_reference import RePilotReferenceError, create_training_view
-from hispa.training.bootstrap_collector import BootstrapCollectorTrainingError, _stable_bootstrap_split
+from hispa.training.bootstrap_collector import (
+    BootstrapCollectorTrainingError,
+    _stable_bootstrap_split,
+    audit_bootstrap_collector,
+)
 from hispa.cli.phase1 import _route
+from hispa.cli.result import CLIResultError, RESULT_PREFIX, emit_cli_result, parse_cli_result
 
 ROOT = Path(__file__).resolve().parents[2]
 HASH = "1" * 64
@@ -265,7 +270,7 @@ def test_collector_training_provenance_mutation_is_detected(tmp_path: Path) -> N
     checkpoint.write_bytes(b"checkpoint")
     frozen_config = tmp_path / "frozen_bc_rnn_config.json"
     training_log = tmp_path / "collector_training.log"
-    frozen_config.write_text(json.dumps({"algo_name": "bc", "algo": {"rnn": {"enabled": True}}, "train": {"seed": role_seeds(json.loads((ROOT / "config/route_b/seed_namespace_manifest.json").read_text()), "collector_training")[0], "hdf5_filter_key": "train", "hdf5_validation_filter_key": "valid"}, "observation": {"modalities": {"obs": {"low_dim": ["a"]}}}}))
+    frozen_config.write_text(json.dumps({"algo_name": "bc", "algo": {"rnn": {"enabled": True, "horizon": 10}, "gmm": {"enabled": True}}, "train": {"seed": role_seeds(json.loads((ROOT / "config/route_b/seed_namespace_manifest.json").read_text()), "collector_training")[0], "seq_length": 10, "hdf5_filter_key": "train", "hdf5_validation_filter_key": "valid"}, "observation": {"modalities": {"obs": {"low_dim": ["a"]}}}}))
     training_log.write_text('HISPA_COLLECTOR_SELECTION={"checkpoint_candidates":[{"checkpoint":"x","epoch":10,"trajectory_validation_loss":0.1}],"selection":{"checkpoint":"x","epoch":10,"trajectory_validation_loss":0.1},"selection_policy":"earliest_minimum_complete_trajectory_validation_loss"}\n')
     collector_lock = json.loads((ROOT / "config/route_b/collector_lock.json").read_text())
     seeds = json.loads((ROOT / "config/route_b/seed_namespace_manifest.json").read_text())
@@ -327,6 +332,48 @@ def test_collector_frozen_config_requires_upstream_bc_with_rnn_enabled() -> None
         }, 1)
 
 
+def test_collector_frozen_config_requires_upstream_rnn_gmm_sequence_contract() -> None:
+    valid = {
+        "algo_name": "bc",
+        "algo": {"rnn": {"enabled": True, "horizon": 10}, "gmm": {"enabled": True}},
+        "train": {"seed": 1, "seq_length": 10, "hdf5_filter_key": "train",
+                  "hdf5_validation_filter_key": "valid"},
+        "observation": {"modalities": {"obs": {"low_dim": ["a"]}}},
+    }
+    validate_collector_frozen_config(valid, 1)
+    for mutation in (
+        {"algo": {"rnn": {"enabled": True, "horizon": 9}, "gmm": {"enabled": True}}},
+        {"algo": {"rnn": {"enabled": True, "horizon": 10}, "gmm": {"enabled": False}}},
+        {"train": {**valid["train"], "seq_length": 9}},
+    ):
+        changed = json.loads(json.dumps(valid))
+        changed.update(mutation)
+        with pytest.raises(CollectorError, match="BC-RNN"):
+            validate_collector_frozen_config(changed, 1)
+
+
+def test_cli_result_parser_handles_noisy_legacy_output() -> None:
+    noisy = "progress 1/1\nrobomimic info\n{\"decision\": \"PASS\", \"scientific_evidence\": false}\n"
+    assert parse_cli_result(noisy) == {"decision": "PASS", "scientific_evidence": False}
+
+
+def test_cli_result_framing_round_trip(capsys: pytest.CaptureFixture[str]) -> None:
+    emit_cli_result({"decision": "PASS", "value": 7})
+    output = capsys.readouterr().out
+    assert output.startswith(RESULT_PREFIX)
+    assert parse_cli_result("unrelated output\n" + output) == {"decision": "PASS", "value": 7}
+
+
+@pytest.mark.parametrize("output", [
+    "progress only\n",
+    RESULT_PREFIX + '{"decision":"PASS"}\n' + RESULT_PREFIX + '{"decision":"FAIL"}\n',
+    RESULT_PREFIX + "not-json\n",
+])
+def test_cli_result_parser_fails_closed(output: str) -> None:
+    with pytest.raises(CLIResultError):
+        parse_cli_result(output)
+
+
 def test_bootstrap_split_is_stable_complete_and_rejects_wrong_inventory() -> None:
     identifiers = tuple(f"demo_{index}" for index in range(200))
     first = _stable_bootstrap_split(identifiers, 123)
@@ -335,6 +382,21 @@ def test_bootstrap_split_is_stable_complete_and_rejects_wrong_inventory() -> Non
     assert not set(first["train"]).intersection(first["validation"])
     with pytest.raises(BootstrapCollectorTrainingError, match="200-trajectory"):
         _stable_bootstrap_split(identifiers[:-1], 123)
+
+
+def test_bootstrap_bundle_recovery_rejects_incomplete_output(tmp_path: Path) -> None:
+    (tmp_path / "collector_policy.pth").write_bytes(b"incomplete")
+    with pytest.raises(BootstrapCollectorTrainingError, match="bundle file set differs"):
+        audit_bootstrap_collector(tmp_path)
+
+
+def test_bootstrap_bundle_recovery_rejects_extra_directory(tmp_path: Path) -> None:
+    for name in ("collector_policy.pth", "collector_training_provenance.json",
+                 "frozen_bc_rnn_config.json", "collector_training.log"):
+        (tmp_path / name).write_bytes(b"placeholder")
+    (tmp_path / "hidden-extra").mkdir()
+    with pytest.raises(BootstrapCollectorTrainingError, match="bundle file set differs"):
+        audit_bootstrap_collector(tmp_path)
 
 
 def test_locked_source_acquisition_uses_explicit_path_without_environment_substitution(

@@ -43,8 +43,11 @@ def validate_collector_frozen_config(payload: Any, expected_seed: int) -> None:
     algorithm = payload.get("algo") if isinstance(payload, dict) else None
     low_dim = observation.get("modalities", {}).get("obs", {}).get("low_dim") if isinstance(observation, dict) else None
     rnn = algorithm.get("rnn") if isinstance(algorithm, dict) else None
+    gmm = algorithm.get("gmm") if isinstance(algorithm, dict) else None
     if (not isinstance(payload, dict) or payload.get("algo_name") != "bc" or not isinstance(rnn, dict)
-            or rnn.get("enabled") is not True or not isinstance(train, dict)
+            or rnn.get("enabled") is not True or rnn.get("horizon") != 10
+            or not isinstance(gmm, dict) or gmm.get("enabled") is not True
+            or not isinstance(train, dict) or train.get("seq_length") != 10
             or train.get("seed") != expected_seed or train.get("hdf5_filter_key") != "train"
             or train.get("hdf5_validation_filter_key") != "valid"
             or not isinstance(low_dim, list) or not low_dim or len(low_dim) != len(set(low_dim))):
