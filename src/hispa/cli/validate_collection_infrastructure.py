@@ -68,6 +68,10 @@ def validate(root: Path = ROOT) -> dict[str, object]:
                 raise RuntimeError(f"notebook lacks framed CLI-result parsing: {name}")
             if "json.loads(completed.stdout)" in source_text:
                 raise RuntimeError(f"notebook directly parses noisy subprocess output: {name}")
+        if name == "01a_train_bootstrap_collector.ipynb":
+            required_export = ("zipfile.ZipFile", "archive.testzip()", "ZIP payload differs", 'href=\"/files/')
+            if any(token not in source_text for token in required_export):
+                raise RuntimeError("bootstrap notebook lacks verified direct-ZIP export")
         if name not in NOTEBOOKS[:2] and name != "01a_train_bootstrap_collector.ipynb":
             required_delivery = ("push_", "HTML", "relative_to(ROOT)", "os.environ.pop('GITHUB_TOKEN'")
             if any(token not in source_text for token in required_delivery):
