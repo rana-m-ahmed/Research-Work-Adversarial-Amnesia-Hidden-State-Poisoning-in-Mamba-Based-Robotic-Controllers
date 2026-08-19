@@ -8,3 +8,4 @@
 *.yml text eol=lf
 *.py text eol=lf
 *.ipynb text eol=lf
+artifacts/** -text
