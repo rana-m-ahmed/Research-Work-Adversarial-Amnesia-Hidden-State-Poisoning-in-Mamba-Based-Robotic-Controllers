@@ -109,7 +109,7 @@ def _initial_states(
     for index, seed in enumerate(seeds):
         adapter = _new_adapter(environment_metadata, keys, seed)
         try:
-            adapter.environment.reset()
+            adapter.reset()
             state = adapter.sim_state()
             base = getattr(adapter.environment, "env", adapter.environment)
             xml = base.sim.model.get_xml()

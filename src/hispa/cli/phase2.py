@@ -420,7 +420,7 @@ def _initial_state_manifest(
         adapter = RobosuiteAdapter.build(env_metadata, observation_keys=observation_keys, seed=seed)
         try:
             base = getattr(adapter.environment, "env", adapter.environment)
-            adapter.environment.reset()
+            adapter.reset()
             state = adapter.sim_state()
             xml = base.sim.model.get_xml()
             item = {"index": index, "seed": seed, "state": state.tolist(), "model_xml": xml}

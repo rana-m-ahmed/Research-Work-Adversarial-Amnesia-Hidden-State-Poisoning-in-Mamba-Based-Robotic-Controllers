@@ -316,9 +316,7 @@ def execute_attempt(
     require_real_environment(adapter.environment)
     if horizon <= 0:
         raise CollectorError("collection horizon must be positive")
-    observation = adapter.environment.reset()
-    if not isinstance(observation, Mapping):
-        raise CollectorError("runtime reset did not return an observation mapping")
+    observation = adapter.reset()
     base = getattr(adapter.environment, "env", adapter.environment)
     xml = base.sim.model.get_xml()
     xml_hash = hashlib.sha256(xml.encode()).hexdigest()

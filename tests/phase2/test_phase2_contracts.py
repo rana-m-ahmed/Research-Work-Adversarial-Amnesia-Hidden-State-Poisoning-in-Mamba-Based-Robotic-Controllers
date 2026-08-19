@@ -156,6 +156,68 @@ def test_observation_registry_rejects_duplicate_generated_keys() -> None:
         initialize_robomimic_observation_registry(("robot0_joint_pos", "robot0_joint_pos"))
 
 
+def test_adapter_does_not_forward_reset_seed_to_lift_constructor(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured: dict[str, object] = {}
+
+    class PinnedWrapper:
+        __module__ = "robomimic.envs.env_robosuite"
+
+        def __init__(self, **kwargs: object) -> None:
+            captured.update(kwargs)
+            self.env = SimpleNamespace(
+                robots=[SimpleNamespace(gripper=SimpleNamespace(speed=0.2))]
+            )
+
+        def step(self, _: object) -> None: pass
+        def reset_to(self, _: object) -> None: pass
+
+    monkeypatch.setattr(
+        "hispa.environment.phase2.initialize_robomimic_observation_registry",
+        lambda _: {},
+    )
+    monkeypatch.setattr(
+        "hispa.environment.phase2.importlib.import_module",
+        lambda _: SimpleNamespace(EnvRobosuite=PinnedWrapper),
+    )
+    adapter = RobosuiteAdapter.build(
+        {"env_name": "Lift", "env_kwargs": {"control_freq": 20}},
+        observation_keys=("robot0_joint_pos",),
+        seed=123,
+    )
+    assert "seed" not in captured
+    assert captured["control_freq"] == 20
+    assert adapter.pending_reset_seed == 123
+
+
+def test_adapter_applies_one_shot_reset_seed_without_leaking_global_rng() -> None:
+    class PinnedWrapper:
+        def __init__(self) -> None:
+            self.env = SimpleNamespace(seed=None, rng=None)
+
+        def reset(self) -> dict[str, np.ndarray]:
+            return {
+                "legacy": np.asarray([np.random.uniform()]),
+                "generator": np.asarray([self.env.rng.uniform()]),
+            }
+
+    first = RobosuiteAdapter(PinnedWrapper(), pending_reset_seed=123)
+    second = RobosuiteAdapter(PinnedWrapper(), pending_reset_seed=123)
+    np.random.seed(999)
+    expected_next_global_value = np.random.uniform()
+    np.random.seed(999)
+    first_observation = first.reset()
+    actual_next_global_value = np.random.uniform()
+    second_observation = second.reset()
+
+    assert np.array_equal(first_observation["legacy"], second_observation["legacy"])
+    assert np.array_equal(first_observation["generator"], second_observation["generator"])
+    assert actual_next_global_value == expected_next_global_value
+    assert first.environment.env.seed == second.environment.env.seed == 123
+    assert first.pending_reset_seed is None and second.pending_reset_seed is None
+
+
 def _eef_velocity_robot() -> SimpleNamespace:
     qvel = np.array([0.0, 2.0, 0.0, -1.0])
     jacobian_linear = np.array([

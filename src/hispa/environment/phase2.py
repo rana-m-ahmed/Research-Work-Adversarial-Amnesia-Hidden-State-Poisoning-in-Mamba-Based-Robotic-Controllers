@@ -292,6 +292,7 @@ class RobosuiteAdapter:
     environment: Any
     expected_gripper_speed: float | None = None
     observation_keys: tuple[str, ...] = ()
+    pending_reset_seed: int | None = None
 
     @classmethod
     def build(
@@ -307,9 +308,11 @@ class RobosuiteAdapter:
         env_kwargs = env_metadata.get("env_kwargs")
         if not isinstance(env_name, str) or not isinstance(env_kwargs, dict):
             raise Phase2RuntimeError("raw corpus lacks env_name or env_kwargs")
-        construction_kwargs = dict(env_kwargs)
         if seed is not None:
-            construction_kwargs["seed"] = seed
+            if (isinstance(seed, bool) or not isinstance(seed, (int, np.integer))
+                    or not 0 <= int(seed) <= np.iinfo(np.uint32).max):
+                raise Phase2RuntimeError("reset seed must be an unsigned 32-bit integer")
+        construction_kwargs = dict(env_kwargs)
         environment = module.EnvRobosuite(
             env_name=env_name,
             render=False,
@@ -322,8 +325,40 @@ class RobosuiteAdapter:
         base = getattr(environment, "env", environment)
         grippers = base.robots[0].gripper
         gripper = grippers.get("right") if isinstance(grippers, dict) else grippers
-        return cls(environment=environment, expected_gripper_speed=float(gripper.speed),
-                   observation_keys=observation_keys)
+        return cls(
+            environment=environment,
+            expected_gripper_speed=float(gripper.speed),
+            observation_keys=observation_keys,
+            pending_reset_seed=None if seed is None else int(seed),
+        )
+
+    def reset(self) -> dict[str, np.ndarray]:
+        """Hard-reset the pinned runtime, applying a one-shot deterministic seed.
+
+        Robosuite's pinned Lift constructor does not accept ``seed`` even though
+        its MujocoEnv base owns ``seed`` and ``rng``. Its object-placement
+        sampler also consumes NumPy's legacy process-global RNG. Apply both
+        sources immediately around reset, then restore the caller's global RNG
+        state so one environment cannot perturb later seed namespaces.
+        """
+        seed = self.pending_reset_seed
+        if seed is None:
+            observation = self.environment.reset()
+        else:
+            base = getattr(self.environment, "env", self.environment)
+            legacy_state = np.random.get_state()
+            try:
+                base.seed = seed
+                base.rng = np.random.default_rng(seed)
+                np.random.seed(seed)
+                observation = self.environment.reset()
+            finally:
+                np.random.set_state(legacy_state)
+            self.pending_reset_seed = None
+        if not isinstance(observation, Mapping):
+            raise Phase2RuntimeError("runtime reset did not return an observation mapping")
+        self._assert_gripper_speed("after reset")
+        return self._complete_observation(observation)
 
     def observation_derivation_contract(self) -> dict[str, dict[str, Any]]:
         contract: dict[str, dict[str, Any]] = {}
@@ -476,7 +511,7 @@ def validate_gripper_reset_stability(adapter: RobosuiteAdapter, expected_speed: 
         raise Phase2RuntimeError("100-reset gripper qualification requires real hard resets")
     observed: list[float] = []
     for _ in range(reset_count):
-        adapter.environment.reset()
+        adapter.reset()
         grippers = base.robots[0].gripper
         gripper = grippers.get("right") if isinstance(grippers, dict) else grippers
         speed = float(gripper.speed)
@@ -510,7 +545,7 @@ def validate_action_semantics(adapter: RobosuiteAdapter, controller_contract: di
         raise Phase2RuntimeError("Panda gripper sign mapping differs from the locked open/close interpretation")
     state_change_linf: list[float] = []
     for dimension in range(7):
-        adapter.environment.reset()
+        adapter.reset()
         before = adapter.sim_state()
         probe = np.zeros(7, dtype=np.float64)
         probe[dimension] = 0.25
