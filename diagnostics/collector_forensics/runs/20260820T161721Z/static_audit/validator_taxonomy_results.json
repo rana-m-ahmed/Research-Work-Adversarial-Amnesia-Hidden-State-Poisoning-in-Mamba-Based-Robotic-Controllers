@@ -1,0 +1,28 @@
+{
+  "boundary_contract": "arm dimensions inclusive [-1,1]; finite nonzero gripper converted by sign",
+  "evidence_source": "validator implementation and separately retained unit-test results; no fixture vectors embedded",
+  "scientific_evidence": false,
+  "synthetic_fixture": false,
+  "taxonomy": [
+    "VALID",
+    "INVALID_SHAPE",
+    "INVALID_DTYPE",
+    "INVALID_NONFINITE",
+    "INVALID_ARM_LOW_D0",
+    "INVALID_ARM_LOW_D1",
+    "INVALID_ARM_LOW_D2",
+    "INVALID_ARM_LOW_D3",
+    "INVALID_ARM_LOW_D4",
+    "INVALID_ARM_LOW_D5",
+    "INVALID_ARM_HIGH_D0",
+    "INVALID_ARM_HIGH_D1",
+    "INVALID_ARM_HIGH_D2",
+    "INVALID_ARM_HIGH_D3",
+    "INVALID_ARM_HIGH_D4",
+    "INVALID_ARM_HIGH_D5",
+    "INVALID_MULTI_ARM_RANGE",
+    "INVALID_GRIPPER_ZERO",
+    "INVALID_GRIPPER_NONFINITE",
+    "INVALID_POSTPROCESS"
+  ]
+}

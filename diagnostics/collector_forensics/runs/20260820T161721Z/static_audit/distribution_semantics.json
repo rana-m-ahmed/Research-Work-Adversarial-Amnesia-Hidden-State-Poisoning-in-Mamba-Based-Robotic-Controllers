@@ -1,0 +1,11 @@
+{
+  "complete_samples_bounded": false,
+  "component_means_bounded": true,
+  "enabled": true,
+  "low_noise_eval": true,
+  "minimum_standard_deviation": 0.0001,
+  "modes": 5,
+  "production_inference": "MixtureSameFamily.sample",
+  "scientific_evidence": false,
+  "use_tanh": false
+}
