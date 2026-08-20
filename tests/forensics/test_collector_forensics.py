@@ -13,7 +13,7 @@ import pytest
 
 from hispa.collection.collector import CollectorError, validate_collector_action
 from hispa.forensics.adjudication import REQUIRED_HYPOTHESES, adjudicate, validate_fresh_state_namespace
-from hispa.forensics.delivery import push_forensic_run
+from hispa.forensics.delivery import _assert_index_matches_ledger, push_forensic_run
 from hispa.forensics.firewall import (
     FORENSIC_FLAGS, ForensicError, assert_manifest_non_scientific, audit_hash_ledger,
 )
@@ -26,7 +26,9 @@ from hispa.forensics.mitigation import (
 from hispa.forensics.policy import attest_episode_reset
 from hispa.forensics.rng import RNGSnapshot
 from hispa.forensics.simulator import closed_loop_first_divergence, closed_loop_replay, restoration_inventory
-from hispa.forensics.telemetry import ContentAddressedArrays, TimestepRecord, TimestepRecorder, array_hash, trace_hash
+from hispa.forensics.telemetry import (
+    ContentAddressedArrays, TimestepRecord, TimestepRecorder, array_hash, trace_hash, write_flat_csv,
+)
 from hispa.forensics.validator import ActionReason, assess_action, assert_prevalidation_identity
 from hispa.cli.collector_forensics import (
     _forensic_runtime_comparison, recover_v4_diagnostic_inputs, serialize_private_qualification_states,
@@ -156,6 +158,12 @@ def test_timestep_record_is_append_only_and_json_strict(tmp_path: Path) -> None:
     assert payload["observation_finite"] is True
     with pytest.raises(RuntimeError, match="existing forensic telemetry"):
         TimestepRecorder(tmp_path / "telemetry")
+
+
+def test_csv_evidence_is_written_with_lf_only(tmp_path: Path) -> None:
+    path = tmp_path / "evidence.csv"
+    write_flat_csv(path, [{"value": 1}, {"value": 2}])
+    assert b"\r\n" not in path.read_bytes()
 
 
 def test_hash_ledger_mutation_is_detected(tmp_path: Path) -> None:
@@ -315,6 +323,19 @@ def test_forensic_push_rejects_hdf5_before_git_or_network(tmp_path: Path, monkey
     monkeypatch.setenv("ALLOW_FORENSIC_PUSH", "1"); monkeypatch.setenv("GITHUB_TOKEN", "test-token")
     with pytest.raises(ForensicError, match="cannot be committed"):
         push_forensic_run(root, run, repository_url="https://example.invalid/repo.git", base_commit="0" * 40)
+
+
+def test_delivery_rejects_git_line_ending_transformation_before_commit(tmp_path: Path) -> None:
+    root = tmp_path / "repo"; root.mkdir()
+    subprocess.run(["git", "init"], cwd=root, check=True, capture_output=True)
+    (root / ".gitattributes").write_text("*.csv text eol=lf\n", encoding="utf-8", newline="\n")
+    run = root / "diagnostics/collector_forensics/runs/20260820T000000Z"; run.mkdir(parents=True)
+    evidence = run / "rows.csv"; evidence.write_bytes(b"column\r\nvalue\r\n")
+    digest = hashlib.sha256(evidence.read_bytes()).hexdigest()
+    (run / "artifact_hashes.sha256").write_text(f"{digest}  rows.csv\n", encoding="utf-8", newline="\n")
+    subprocess.run(["git", "add", ".gitattributes", str(run.relative_to(root))], cwd=root, check=True, capture_output=True)
+    with pytest.raises(ForensicError, match="staging changed evidence bytes"):
+        _assert_index_matches_ledger(root, run)
 
 
 def test_mutations_for_repair_reset_and_old_state_reuse_are_detected() -> None:

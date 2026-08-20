@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import os
 import re
 import subprocess
@@ -18,6 +19,36 @@ def _git(root: Path, args: list[str], header: str | None = None) -> str:
     if result.returncode:
         raise ForensicError((result.stderr or result.stdout).replace(header or "", "[REDACTED]")[-1500:])
     return result.stdout.strip()
+
+
+def _git_bytes(root: Path, args: list[str]) -> bytes:
+    result = subprocess.run(["git", *args], cwd=root, capture_output=True)
+    if result.returncode:
+        raise ForensicError((result.stderr or result.stdout).decode("utf-8", errors="replace").strip())
+    return result.stdout
+
+
+def _ledger_hashes(run_directory: Path) -> dict[str, str]:
+    ledger = run_directory / "artifact_hashes.sha256"
+    values: dict[str, str] = {}
+    for line in ledger.read_text(encoding="utf-8").splitlines():
+        digest, separator, relative = line.partition("  ")
+        if separator != "  " or not re.fullmatch(r"[0-9a-f]{64}", digest) or not relative:
+            raise ForensicError("forensic hash ledger is malformed")
+        values[relative] = digest
+    return values
+
+
+def _assert_index_matches_ledger(root: Path, run_directory: Path) -> None:
+    """Reject Git line-ending/filter transforms before a forensic commit exists."""
+    relative_root = run_directory.relative_to(root).as_posix()
+    for relative, expected in _ledger_hashes(run_directory).items():
+        staged = _git_bytes(root, ["show", f":{relative_root}/{relative}"])
+        actual = hashlib.sha256(staged).hexdigest()
+        if actual != expected:
+            raise ForensicError(
+                "Git staging changed evidence bytes relative to the forensic ledger: " + relative
+            )
 
 
 def push_forensic_run(root: Path, run_directory: Path, *, repository_url: str, base_commit: str,
@@ -59,8 +90,10 @@ def push_forensic_run(root: Path, run_directory: Path, *, repository_url: str, b
     staged = _git(root, ["diff", "--cached", "--name-only"]).splitlines()
     if not staged or not set(staged).issubset(set(relative)):
         raise ForensicError("staged paths differ from the forensic allowlist")
+    _assert_index_matches_ledger(root, run_directory)
     _git(root, ["commit", "-m", f"forensics(route-b): record collector diagnostics {run_directory.name}"])
     commit = _git(root, ["rev-parse", "HEAD"])
+    _assert_index_matches_ledger(root, run_directory)
     _git(root, ["push", "origin", f"HEAD:{branch}"], header)
     _git(root, ["fetch", "origin", branch], header)
     if _git(root, ["rev-parse", f"origin/{branch}"]) != commit:
