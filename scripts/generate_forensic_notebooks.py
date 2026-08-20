@@ -181,6 +181,7 @@ else:
         code("import torch\nif not torch.cuda.is_available(): raise RuntimeError('F01 requires a Kaggle GPU accelerator for the CPU/GPU determinism ladder')"),
         code("PRIVATE_STATES = exact_file('qualification_states.json', '3e5d7813f537200cc753e8f346cae91fd5a7e2f53b8cfcb5654817b51b25181f')"),
         code(command_cell("'inference-forensics', '--collector-bundle', str(COLLECTOR_BUNDLE), '--private-states', str(PRIVATE_STATES)")),
+        code("os.environ['ALLOW_FORENSIC_PUSH'] = '1'\nprint('F01 forensic delivery is enabled; it will use GITHUB_TOKEN only for the verified allowlisted push.')"),
         code(DELIVERY),
     ],
     "KAGGLE_F02_SIMULATOR_FIRST_DIVERGENCE.ipynb": [
