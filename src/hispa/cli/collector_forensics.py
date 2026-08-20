@@ -46,8 +46,47 @@ EXPECTED_V4_QUALIFICATION_STATES_SHA256 = "3e5d7813f537200cc753e8f346cae91fd5a7e
 EXPECTED_V4_CANARY_SHA256 = "7fb96b9011524909a3b56266d87028c8ba3564efef61715155031fc992ac188f"
 
 
+def _forensic_runtime_comparison(historical: dict[str, Any], current: dict[str, Any]) -> dict[str, Any]:
+    """Describe, rather than hide, whole-environment drift after lock attestation.
+
+    ``attest_runtime`` has already rejected drift in every locked runtime field.
+    The historical runtime hash additionally contains Kaggle's complete ambient
+    package inventory, which Kaggle is free to change without altering the
+    simulator stack.  That broader difference is disqualifying for scientific
+    parity, but may be recorded for non-scientific diagnosis when exact output
+    byte hashes independently succeed.
+    """
+    historical_capture = historical.get("complete_runtime_capture")
+    current_capture = current.get("complete_runtime_capture")
+    if not isinstance(historical_capture, dict) or not isinstance(current_capture, dict):
+        raise ForensicError("immutable or current runtime capture is malformed")
+    historical_packages = {
+        canonical_json_hash(item): item for item in historical_capture.get("packages", []) if isinstance(item, dict)
+    }
+    current_packages = {
+        canonical_json_hash(item): item for item in current_capture.get("packages", []) if isinstance(item, dict)
+    }
+    exact = current.get("runtime_hash") == historical.get("runtime_hash")
+    return {
+        "scientific_evidence": False,
+        "historical_runtime_hash": historical.get("runtime_hash"),
+        "current_runtime_hash": current.get("runtime_hash"),
+        "historical_complete_capture_hash": canonical_json_hash(historical_capture),
+        "current_complete_capture_hash": canonical_json_hash(current_capture),
+        "classification": (
+            "EXACT_FULL_RUNTIME_MATCH" if exact
+            else "LOCKED_RUNTIME_ATTESTED_WITH_AMBIENT_CAPTURE_DRIFT"
+        ),
+        "scientific_parity_claim_permitted": False,
+        "ambient_package_records_added": len(set(current_packages) - set(historical_packages)),
+        "ambient_package_records_removed": len(set(historical_packages) - set(current_packages)),
+        "ambient_package_records_shared": len(set(historical_packages) & set(current_packages)),
+        "locked_runtime_checks": "passed by attest_runtime before this comparison",
+    }
+
+
 def _attest_locked_runtime(root: Path, run: ForensicRun, adapter: Any | None = None) -> tuple[dict[str, Any], dict[str, Any] | None]:
-    """Attest the exact executed v4 runtime without changing its scientific status."""
+    """Attest locked simulator identity and preserve any ambient Kaggle drift."""
     from hispa.collection.runtime_guard import attest_controller, attest_runtime
     from hispa.governance.repilot import load_locked_json
 
@@ -55,8 +94,10 @@ def _attest_locked_runtime(root: Path, run: ForensicRun, adapter: Any | None = N
         (root / "artifacts/collector_qualification/20260819T182222Z/collector_manifest.json").read_text(encoding="utf-8")
     )
     runtime = attest_runtime(load_locked_json(root, "runtime_lock.json"))
-    if runtime.get("runtime_hash") != locked_manifest.get("runtime_hash"):
-        raise ForensicError("forensic runtime differs from the immutable v4 executed runtime")
+    historical_runtime = json.loads(
+        (root / "artifacts/collector_qualification/20260819T182222Z/runtime_attestation.json").read_text(encoding="utf-8")
+    )
+    comparison = _forensic_runtime_comparison(historical_runtime, runtime)
     controller = None
     if adapter is not None:
         controller = attest_controller(adapter, load_locked_json(root, "controller_lock.json"))
@@ -64,7 +105,7 @@ def _attest_locked_runtime(root: Path, run: ForensicRun, adapter: Any | None = N
             raise ForensicError("forensic controller differs from the immutable v4 executed controller")
     directory = run.subdirectory("runtime")
     write_forensic_json(directory / "runtime_attestation.json",
-                        {"scientific_evidence": False, **runtime}, run.directory)
+                        {"scientific_evidence": False, **runtime, "historical_v4_comparison": comparison}, run.directory)
     if controller is not None:
         write_forensic_json(directory / "controller_attestation.json",
                             {"scientific_evidence": False, **controller}, run.directory)

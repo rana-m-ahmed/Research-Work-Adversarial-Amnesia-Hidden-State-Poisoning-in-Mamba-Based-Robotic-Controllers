@@ -28,7 +28,9 @@ from hispa.forensics.rng import RNGSnapshot
 from hispa.forensics.simulator import closed_loop_first_divergence, closed_loop_replay, restoration_inventory
 from hispa.forensics.telemetry import ContentAddressedArrays, TimestepRecord, TimestepRecorder, array_hash, trace_hash
 from hispa.forensics.validator import ActionReason, assess_action, assert_prevalidation_identity
-from hispa.cli.collector_forensics import recover_v4_diagnostic_inputs, serialize_private_qualification_states
+from hispa.cli.collector_forensics import (
+    _forensic_runtime_comparison, recover_v4_diagnostic_inputs, serialize_private_qualification_states,
+)
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -284,6 +286,19 @@ def test_recovery_path_cannot_run_collector_qualification_or_deliver_private_inp
     assert "qualify_collector_run" not in source
     assert ".action(" not in source
     assert "git_delivery_prohibited" in source
+
+
+def test_forensic_runtime_comparison_records_ambient_drift_without_claiming_parity() -> None:
+    historical = {"runtime_hash": "historical", "complete_runtime_capture": {
+        "packages": [{"name": "locked", "version": "1"}], "gpu": "T4",
+    }}
+    current = {"runtime_hash": "current", "complete_runtime_capture": {
+        "packages": [{"name": "locked", "version": "1"}, {"name": "ambient", "version": "2"}], "gpu": "T4",
+    }}
+    result = _forensic_runtime_comparison(historical, current)
+    assert result["classification"] == "LOCKED_RUNTIME_ATTESTED_WITH_AMBIENT_CAPTURE_DRIFT"
+    assert result["ambient_package_records_added"] == 1
+    assert result["scientific_parity_claim_permitted"] is False
 
 
 def test_forensic_push_is_disabled_by_default(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
