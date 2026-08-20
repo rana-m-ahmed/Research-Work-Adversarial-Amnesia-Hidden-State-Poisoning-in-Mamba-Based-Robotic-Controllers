@@ -1,0 +1,124 @@
+{
+  "action_dimension": 7,
+  "action_normalisation": false,
+  "algorithm_name": "bc",
+  "class_from_pinned_factory": "BC_RNN_GMM",
+  "configuration_hash": "f8382077dc76b670e32a13839f96c7fc61aac464835a7adbac383462a653b557",
+  "findings": {
+    "action_unnormalisation_active": {
+      "evidence": [
+        "v0.4 RolloutPolicy has observation normalization only",
+        "local adapter returns wrapped policy output directly"
+      ],
+      "status": "CONFIRMED",
+      "value": false
+    },
+    "actual_collector_is_bc_rnn_gmm": {
+      "evidence": [
+        "frozen config",
+        "pinned algo_config_to_class"
+      ],
+      "remaining": "load the exact checkpoint and attest policy.__class__ on Kaggle",
+      "status": "PARTIALLY_SUPPORTED",
+      "value": true
+    },
+    "gmm_enabled": {
+      "evidence": [
+        "frozen config hash"
+      ],
+      "status": "CONFIRMED",
+      "value": true
+    },
+    "gripper_output": {
+      "evidence": [
+        "local validate_collector_action"
+      ],
+      "status": "CONFIRMED",
+      "value": "continuous sampled scalar converted by sign to -1/+1; zero rejected"
+    },
+    "low_noise_eval_still_samples": {
+      "evidence": [
+        "pinned RNNGMMActorNetwork.forward always calls distribution.sample"
+      ],
+      "status": "CONFIRMED",
+      "value": true
+    },
+    "means_bounded_samples_unbounded": {
+      "evidence": [
+        "pinned source tanh-bounds means, constructs Normal components, and does not tanh-wrap"
+      ],
+      "status": "CONFIRMED",
+      "value": true
+    },
+    "mixture_component_selection_stochastic": {
+      "evidence": [
+        "Categorical mixture plus MixtureSameFamily.sample"
+      ],
+      "status": "CONFIRMED",
+      "value": true
+    },
+    "model_eval_active": {
+      "evidence": [
+        "pinned RolloutPolicy.start_episode calls policy.set_eval"
+      ],
+      "remaining": "dynamic hook must attest nets.training is false",
+      "status": "PARTIALLY_SUPPORTED",
+      "value": true
+    },
+    "post_network_arm_transform_can_break_bound": {
+      "evidence": [
+        "local adapter does not transform arm dimensions"
+      ],
+      "status": "CONFIRMED",
+      "value": false
+    },
+    "recurrent_state_reset_per_state_and_repetition": {
+      "evidence": [
+        "evaluate_from_state call structure",
+        "RolloutPolicy.start_episode -> set_eval + reset"
+      ],
+      "remaining": "timestep telemetry must attest initial hidden/cell hashes in the executed runtime",
+      "status": "PARTIALLY_SUPPORTED",
+      "value": true
+    },
+    "start_episode_once_per_rollout": {
+      "evidence": [
+        "local evaluate_from_state calls start_episode once after restore"
+      ],
+      "status": "CONFIRMED",
+      "value": true
+    },
+    "use_tanh": {
+      "evidence": [
+        "pinned BC_RNN_GMM does not pass use_tanh; pinned RNNGMMActorNetwork default is false"
+      ],
+      "status": "CONFIRMED",
+      "value": false
+    }
+  },
+  "gmm": {
+    "enabled": true,
+    "low_noise_eval": true,
+    "minimum_standard_deviation": 0.0001,
+    "modes": 5,
+    "use_tanh": false
+  },
+  "loaded_checkpoint_class": "UNRESOLVED_UNTIL_KAGGLE_DYNAMIC_LOAD",
+  "modifies_v4_decision": false,
+  "observation_normalisation": false,
+  "rnn": {
+    "hidden_size": 400,
+    "horizon": 10,
+    "layers": 2,
+    "open_loop": false,
+    "type": "LSTM"
+  },
+  "schema_version": "collector-static-audit/v1",
+  "scientific_evidence": false,
+  "upstream_sources": {
+    "class_selection": "https://raw.githubusercontent.com/ARISE-Initiative/robomimic/7c66e7a41b5d9dcc905b1a68346bfee1b49b79c9/robomimic/algo/bc.py#L20-L68",
+    "rnn_gmm_distribution": "https://raw.githubusercontent.com/ARISE-Initiative/robomimic/7c66e7a41b5d9dcc905b1a68346bfee1b49b79c9/robomimic/models/policy_nets.py#L658-L876",
+    "rnn_lifecycle_and_loss": "https://raw.githubusercontent.com/ARISE-Initiative/robomimic/7c66e7a41b5d9dcc905b1a68346bfee1b49b79c9/robomimic/algo/bc.py#L497-L598",
+    "rollout_wrapper": "https://raw.githubusercontent.com/ARISE-Initiative/robomimic/7c66e7a41b5d9dcc905b1a68346bfee1b49b79c9/robomimic/algo/algo.py#L428-L484"
+  }
+}

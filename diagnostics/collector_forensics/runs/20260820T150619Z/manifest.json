@@ -1,0 +1,40 @@
+{
+  "authorization_hashes_after": {
+    "config/route_b/authorization_state.json": "067cff0f97fdc4563e1c08d28a50203470d4ca63fea5c8873952f60863013ed6",
+    "configs/governance_state.json": "4beb8109900c5b4023d82d49638ed61d3facf25473d9d5086ba51a296be1cda4"
+  },
+  "authorization_hashes_before": {
+    "config/route_b/authorization_state.json": "067cff0f97fdc4563e1c08d28a50203470d4ca63fea5c8873952f60863013ed6",
+    "configs/governance_state.json": "4beb8109900c5b4023d82d49638ed61d3facf25473d9d5086ba51a296be1cda4"
+  },
+  "authorizes_collection": false,
+  "authorizes_g0": false,
+  "authorizes_training": false,
+  "blockers": [
+    "dynamic loaded checkpoint attestation requires Kaggle"
+  ],
+  "created_utc": "2026-08-20T15:06:19.719289+00:00",
+  "forensic_run_id": "20260820T150619Z",
+  "modifies_v4_decision": false,
+  "original_artifact_hashes": {
+    "artifact_hashes.sha256": "20242406621b81f0528d5d98b72795434d1411610f5613a556dfe29b255ff2c3",
+    "collector_manifest.json": "4aad49b61f2ca77d35067487852cb6e69b18e450dd91fad9e06b783d59b03eff",
+    "collector_qualification_decision.json": "03d831fd261a993bd2dae41a92d24f6fc0598d01385a71453bcc909a8e500c20",
+    "controller_attestation.json": "572c915bcb5e6e21182449bb7baa8a4bc773ce594500d9f241d94f05bc7e8c2a",
+    "qualification_metrics.json": "98fe8f40d17f52e4a3a4ea19f08408f90f7a857015ca3c79f3f2a23da0b656d0",
+    "qualification_rollouts.csv": "2fe4047e1d5f22df065c44ff33479e143bc32a30055ff95db5a48240161b32bb",
+    "qualification_state_manifest.json": "d2cd03f26a8b4e25c1b2ed958056064b9266b3b1409ea206a6a330c107441942",
+    "runtime_attestation.json": "0bdae6f0f998e9c76ab1ef7dfd48bca916f5e90e3d65949b5240041edcad0e66"
+  },
+  "original_artifacts_verified_unchanged": true,
+  "original_run_id": "20260819T182222Z",
+  "original_run_immutable": true,
+  "producer_command": "python -m hispa.cli.collector_forensics static-audit",
+  "repository_commit": "391b5eebdde53c42b90ad832d7a73350a9df93ba",
+  "schema_version": "hispa-collector-forensics/v1",
+  "scientific_evidence": false,
+  "status": "COMPLETE",
+  "synthetic_fixture": false,
+  "uses_locked_test": false,
+  "working_tree_clean": true
+}

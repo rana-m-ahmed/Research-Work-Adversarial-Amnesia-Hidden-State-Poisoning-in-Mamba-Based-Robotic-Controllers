@@ -1,0 +1,97 @@
+{
+  "critical_boundary": "the sampled seven-vector is recorded before gripper conversion and before validation",
+  "edges": [
+    {
+      "source": "raw_observation",
+      "target": "ordered_key_mapping"
+    },
+    {
+      "source": "ordered_key_mapping",
+      "target": "rollout_observation_preparation"
+    },
+    {
+      "source": "rollout_observation_preparation",
+      "target": "BC_RNN_GMM_LSTM"
+    },
+    {
+      "source": "BC_RNN_GMM_LSTM",
+      "target": "GMM_parameters"
+    },
+    {
+      "source": "GMM_parameters",
+      "target": "MixtureSameFamily_sample"
+    },
+    {
+      "source": "MixtureSameFamily_sample",
+      "target": "network_action"
+    },
+    {
+      "source": "network_action",
+      "target": "arm_identity_and_gripper_sign"
+    },
+    {
+      "source": "arm_identity_and_gripper_sign",
+      "target": "final_pre_validator_vector"
+    },
+    {
+      "source": "final_pre_validator_vector",
+      "target": "lossless_validator"
+    },
+    {
+      "source": "lossless_validator",
+      "target": "environment_action"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "raw_observation",
+      "ordinal": 0
+    },
+    {
+      "id": "ordered_key_mapping",
+      "ordinal": 1
+    },
+    {
+      "id": "rollout_observation_preparation",
+      "ordinal": 2
+    },
+    {
+      "id": "BC_RNN_GMM_LSTM",
+      "ordinal": 3
+    },
+    {
+      "id": "GMM_parameters",
+      "ordinal": 4
+    },
+    {
+      "id": "MixtureSameFamily_sample",
+      "ordinal": 5
+    },
+    {
+      "id": "network_action",
+      "ordinal": 6
+    },
+    {
+      "id": "arm_identity_and_gripper_sign",
+      "ordinal": 7
+    },
+    {
+      "id": "final_pre_validator_vector",
+      "ordinal": 8
+    },
+    {
+      "id": "lossless_validator",
+      "ordinal": 9
+    },
+    {
+      "id": "environment_action",
+      "ordinal": 10
+    }
+  ],
+  "normalisation": {
+    "action": "none in pinned v0.4 rollout wrapper",
+    "observation": "disabled in frozen config"
+  },
+  "schema_version": "collector-action-path/v1",
+  "scientific_evidence": false
+}
