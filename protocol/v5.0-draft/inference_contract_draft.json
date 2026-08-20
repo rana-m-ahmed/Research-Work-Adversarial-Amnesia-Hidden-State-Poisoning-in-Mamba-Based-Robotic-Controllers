@@ -1,0 +1,13 @@
+{
+  "schema_version": "route-b-v5-inference-contract-draft/v1",
+  "status": "DRAFT_UNAUTHORIZED",
+  "deterministic_inference": true,
+  "action_sampling": false,
+  "episode_reset": "exactly_once_before_each_rollout",
+  "initial_hidden_and_cell_hash_required": true,
+  "arm_range": [-1.0, 1.0],
+  "gripper_values": [-1.0, 1.0],
+  "evaluator_clipping": false,
+  "silent_repair": false,
+  "approved": false
+}

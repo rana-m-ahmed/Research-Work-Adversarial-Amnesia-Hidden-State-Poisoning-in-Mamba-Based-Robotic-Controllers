@@ -1,0 +1,29 @@
+{
+  "conflicts": [
+    {
+      "higher_source": "canonical tracked repository paths",
+      "lower_source": "request attachment aliases with (1)/(2)",
+      "resolution": "canonical byte-bearing repository documents used; absent aliases recorded, not invented",
+      "topic": "document filenames"
+    },
+    {
+      "higher_source": "v4 protocol and Notebook 01a implementation",
+      "lower_source": "informal description as a new dataset",
+      "resolution": "hybrid legacy states/actions with regenerated runtime observations; non-scientific bootstrap only",
+      "topic": "bootstrap dataset role"
+    },
+    {
+      "higher_source": "v4 per-repetition conjunctive qualification",
+      "lower_source": "Notebook completion or pooled 75/100",
+      "resolution": "immutable FAIL: 37/50 and 38/50 with invalid actions and 15 disagreements",
+      "topic": "collector result"
+    },
+    {
+      "higher_source": "executed v4 code path and retained artifact inventory",
+      "lower_source": "aggregate v4 qualification CSV",
+      "resolution": "aggregate outcomes are immutable, but the initial Torch/CUDA RNG state was not retained; future forensic traces can isolate mechanisms but cannot claim bit-exact replay of v4 actions",
+      "topic": "original stochastic trace reproducibility"
+    }
+  ],
+  "schema_version": "collector-forensic-conflicts/v1"
+}

@@ -1,0 +1,12 @@
+{
+  "schema_version": "route-b-v5-seed-namespace-draft/v1",
+  "status": "DRAFT_UNAUTHORIZED",
+  "training_seed_role": "PENDING_INDEPENDENT_REVIEW",
+  "validation_seed_role": "PENDING_INDEPENDENT_REVIEW",
+  "qualification_seed_role": "FRESH_NAMESPACE_REQUIRED",
+  "excluded_v4_run": "20260819T182222Z",
+  "excluded_v4_state_count": 50,
+  "state_identity_overlap_allowed": false,
+  "locked_test_access": false,
+  "approved": false
+}

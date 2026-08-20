@@ -1,0 +1,13 @@
+{
+  "schema_version": "route-b-v5-training-contract-draft/v1",
+  "status": "DRAFT_UNAUTHORIZED",
+  "training_substrate": "PENDING_FORENSIC_ADJUDICATION",
+  "training_seeds": "PENDING_INDEPENDENT_REVIEW",
+  "finite_attempt_cap": "PENDING_INDEPENDENT_REVIEW",
+  "arm_loss": "Huber",
+  "gripper_loss": "CrossEntropy",
+  "checkpoint_selection": "earliest minimum complete-trajectory validation loss",
+  "rollout_based_checkpoint_selection": false,
+  "failed_attempt_retention": true,
+  "approved": false
+}

@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hispa.invalid/schemas/collector-forensics/adjudication-v1",
+  "type": "object",
+  "required": [
+    "schema_version", "scientific_evidence", "modifies_v4_decision", "authorizes_collection",
+    "authorizes_new_protocol", "hypotheses", "root_cause_resolved", "collector_selection",
+    "required_human_review", "causal_statement"
+  ],
+  "properties": {
+    "scientific_evidence": {"const": false},
+    "modifies_v4_decision": {"const": false},
+    "authorizes_collection": {"const": false},
+    "authorizes_new_protocol": {"const": false},
+    "required_human_review": {"const": true}
+  },
+  "additionalProperties": true
+}

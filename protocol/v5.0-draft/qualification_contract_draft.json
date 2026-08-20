@@ -1,0 +1,19 @@
+{
+  "schema_version": "route-b-v5-qualification-contract-draft/v1",
+  "status": "DRAFT_UNAUTHORIZED",
+  "state_count": 50,
+  "repeat_count": 2,
+  "minimum_success_count_per_repeat": 45,
+  "minimum_success_rate_per_repeat": 0.9,
+  "maximum_numerical_failures": 0,
+  "maximum_invalid_action_rollouts": 0,
+  "maximum_invalid_timesteps": 0,
+  "maximum_arm_exceedance": 0.0,
+  "maximum_evaluator_clipping": 0,
+  "maximum_success_label_disagreements": 0,
+  "finite_recurrent_state_required": true,
+  "exact_gripper_commands_required": true,
+  "identical_canary_raw_action_trace_hashes_required": true,
+  "telemetry_completeness": 1.0,
+  "approved": false
+}

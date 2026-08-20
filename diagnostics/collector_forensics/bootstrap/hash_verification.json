@@ -1,0 +1,183 @@
+{
+  "collector_bundle": [
+    {
+      "actual_sha256": "484146dd0b8b1fc78e680ee8f9c08ec0226db464e8e799b71b945510b9128c1c",
+      "exists": true,
+      "expected_sha256": "484146dd0b8b1fc78e680ee8f9c08ec0226db464e8e799b71b945510b9128c1c",
+      "hash_match": true,
+      "name": "collector_policy.pth",
+      "required_work_packages": [
+        "F1",
+        "F2",
+        "F4",
+        "F7"
+      ],
+      "resolved_path": "EXTERNAL/hispa-route-b-bootstrap-collector.zip!/collector_policy.pth",
+      "scientific_role": "failed bootstrap collector forensic input",
+      "source_authority": "v4 locked identity"
+    },
+    {
+      "actual_sha256": "0467774dab3ef6d4e62b20262eef6168f4b6d741786c4ffcc3a49254a6376cc1",
+      "exists": true,
+      "expected_sha256": "0467774dab3ef6d4e62b20262eef6168f4b6d741786c4ffcc3a49254a6376cc1",
+      "hash_match": true,
+      "name": "frozen_bc_rnn_config.json",
+      "required_work_packages": [
+        "F1",
+        "F2",
+        "F4",
+        "F7"
+      ],
+      "resolved_path": "EXTERNAL/hispa-route-b-bootstrap-collector.zip!/frozen_bc_rnn_config.json",
+      "scientific_role": "failed bootstrap collector forensic input",
+      "source_authority": "v4 locked identity"
+    },
+    {
+      "actual_sha256": "d360821b15eaefb11c4a0d01f15b0fe3ac08b073b06a93c60ba88b9631d2967a",
+      "exists": true,
+      "expected_sha256": "d360821b15eaefb11c4a0d01f15b0fe3ac08b073b06a93c60ba88b9631d2967a",
+      "hash_match": true,
+      "name": "collector_training.log",
+      "required_work_packages": [
+        "F1",
+        "F2",
+        "F4",
+        "F7"
+      ],
+      "resolved_path": "EXTERNAL/hispa-route-b-bootstrap-collector.zip!/collector_training.log",
+      "scientific_role": "failed bootstrap collector forensic input",
+      "source_authority": "v4 locked identity"
+    },
+    {
+      "actual_sha256": "0e18ded1d902f37e9348e0ad0dec9a51651b4493349a50a5815b955198f10953",
+      "exists": true,
+      "expected_sha256": "0e18ded1d902f37e9348e0ad0dec9a51651b4493349a50a5815b955198f10953",
+      "hash_match": true,
+      "name": "collector_training_provenance.json",
+      "required_work_packages": [
+        "F1",
+        "F2",
+        "F4",
+        "F7"
+      ],
+      "resolved_path": "EXTERNAL/hispa-route-b-bootstrap-collector.zip!/collector_training_provenance.json",
+      "scientific_role": "failed bootstrap collector forensic input",
+      "source_authority": "v4 locked identity"
+    }
+  ],
+  "schema_version": "collector-forensic-verified-hashes/v1",
+  "v4_run": [
+    {
+      "exists": true,
+      "name": "artifact_hashes.sha256",
+      "required_work_packages": [
+        "F0",
+        "F1",
+        "F2",
+        "F7"
+      ],
+      "resolved_path": "artifacts/collector_qualification/20260819T182222Z/artifact_hashes.sha256",
+      "scientific_role": "immutable executed qualification evidence",
+      "sha256": "20242406621b81f0528d5d98b72795434d1411610f5613a556dfe29b255ff2c3",
+      "source_authority": "v4 run 20260819T182222Z"
+    },
+    {
+      "exists": true,
+      "name": "collector_manifest.json",
+      "required_work_packages": [
+        "F0",
+        "F1",
+        "F2",
+        "F7"
+      ],
+      "resolved_path": "artifacts/collector_qualification/20260819T182222Z/collector_manifest.json",
+      "scientific_role": "immutable executed qualification evidence",
+      "sha256": "4aad49b61f2ca77d35067487852cb6e69b18e450dd91fad9e06b783d59b03eff",
+      "source_authority": "v4 run 20260819T182222Z"
+    },
+    {
+      "exists": true,
+      "name": "collector_qualification_decision.json",
+      "required_work_packages": [
+        "F0",
+        "F1",
+        "F2",
+        "F7"
+      ],
+      "resolved_path": "artifacts/collector_qualification/20260819T182222Z/collector_qualification_decision.json",
+      "scientific_role": "immutable executed qualification evidence",
+      "sha256": "03d831fd261a993bd2dae41a92d24f6fc0598d01385a71453bcc909a8e500c20",
+      "source_authority": "v4 run 20260819T182222Z"
+    },
+    {
+      "exists": true,
+      "name": "controller_attestation.json",
+      "required_work_packages": [
+        "F0",
+        "F1",
+        "F2",
+        "F7"
+      ],
+      "resolved_path": "artifacts/collector_qualification/20260819T182222Z/controller_attestation.json",
+      "scientific_role": "immutable executed qualification evidence",
+      "sha256": "572c915bcb5e6e21182449bb7baa8a4bc773ce594500d9f241d94f05bc7e8c2a",
+      "source_authority": "v4 run 20260819T182222Z"
+    },
+    {
+      "exists": true,
+      "name": "qualification_metrics.json",
+      "required_work_packages": [
+        "F0",
+        "F1",
+        "F2",
+        "F7"
+      ],
+      "resolved_path": "artifacts/collector_qualification/20260819T182222Z/qualification_metrics.json",
+      "scientific_role": "immutable executed qualification evidence",
+      "sha256": "98fe8f40d17f52e4a3a4ea19f08408f90f7a857015ca3c79f3f2a23da0b656d0",
+      "source_authority": "v4 run 20260819T182222Z"
+    },
+    {
+      "exists": true,
+      "name": "qualification_rollouts.csv",
+      "required_work_packages": [
+        "F0",
+        "F1",
+        "F2",
+        "F7"
+      ],
+      "resolved_path": "artifacts/collector_qualification/20260819T182222Z/qualification_rollouts.csv",
+      "scientific_role": "immutable executed qualification evidence",
+      "sha256": "2fe4047e1d5f22df065c44ff33479e143bc32a30055ff95db5a48240161b32bb",
+      "source_authority": "v4 run 20260819T182222Z"
+    },
+    {
+      "exists": true,
+      "name": "qualification_state_manifest.json",
+      "required_work_packages": [
+        "F0",
+        "F1",
+        "F2",
+        "F7"
+      ],
+      "resolved_path": "artifacts/collector_qualification/20260819T182222Z/qualification_state_manifest.json",
+      "scientific_role": "immutable executed qualification evidence",
+      "sha256": "d2cd03f26a8b4e25c1b2ed958056064b9266b3b1409ea206a6a330c107441942",
+      "source_authority": "v4 run 20260819T182222Z"
+    },
+    {
+      "exists": true,
+      "name": "runtime_attestation.json",
+      "required_work_packages": [
+        "F0",
+        "F1",
+        "F2",
+        "F7"
+      ],
+      "resolved_path": "artifacts/collector_qualification/20260819T182222Z/runtime_attestation.json",
+      "scientific_role": "immutable executed qualification evidence",
+      "sha256": "0bdae6f0f998e9c76ab1ef7dfd48bca916f5e90e3d65949b5240041edcad0e66",
+      "source_authority": "v4 run 20260819T182222Z"
+    }
+  ]
+}

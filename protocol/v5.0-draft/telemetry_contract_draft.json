@@ -1,0 +1,11 @@
+{
+  "schema_version": "route-b-v5-telemetry-contract-draft/v1",
+  "status": "DRAFT_UNAUTHORIZED",
+  "coverage_required": 1.0,
+  "record_every_timestep": true,
+  "required_groups": ["identity", "observations", "policy", "action_pipeline", "validation", "recurrent_state", "rng", "simulator"],
+  "original_action_before_validation_required": true,
+  "content_addressed_tensor_storage": true,
+  "artifact_hash_ledger_required": true,
+  "approved": false
+}

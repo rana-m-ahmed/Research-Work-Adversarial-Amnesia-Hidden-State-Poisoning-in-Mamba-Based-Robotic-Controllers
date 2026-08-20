@@ -226,14 +226,22 @@ def validate_collector_training_provenance(
 
 
 def validate_collector_action(raw: np.ndarray) -> np.ndarray:
-    value = np.asarray(raw, dtype=np.float64).reshape(-1)
-    if value.shape != (7,) or not np.isfinite(value).all():
-        raise CollectorError("collector action must be a finite seven-vector")
-    if np.any(value[:6] < -1.0) or np.any(value[:6] > 1.0):
-        raise CollectorError("collector arm output is outside its declared range; clipping is prohibited")
-    if value[6] == 0.0:
-        raise CollectorError("zero gripper output has no locked sign command")
-    return np.concatenate((value[:6], [-1.0 if value[6] < 0 else 1.0]))
+    from hispa.forensics.validator import assess_action
+
+    assessment = assess_action(raw)
+    if not assessment.valid or assessment.transformed_action is None:
+        if assessment.primary_reason in {"INVALID_SHAPE", "INVALID_DTYPE", "INVALID_NONFINITE"}:
+            message = "collector action must be a finite seven-vector"
+        elif assessment.violating_dimensions:
+            message = "collector arm output is outside its declared range; clipping is prohibited"
+        elif assessment.primary_reason == "INVALID_GRIPPER_ZERO":
+            message = "zero gripper output has no locked sign command"
+        else:
+            message = "collector action failed lossless forensic validation"
+        raise CollectorError(
+            f"{message}; forensic_reason={assessment.primary_reason}; all={','.join(assessment.all_reasons)}"
+        )
+    return np.asarray(assessment.transformed_action, dtype=np.float64)
 
 
 def concatenate_observation(observation: Mapping[str, Any], keys: tuple[str, ...], expected_dimension: int = 55) -> np.ndarray:

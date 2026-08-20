@@ -1,0 +1,14 @@
+{
+  "schema_version": "route-b-v5-authorization-state-draft/v1",
+  "status": "DRAFT_UNAUTHORIZED",
+  "protocol_locked": false,
+  "collector_training_authorized": false,
+  "collector_qualification_authorized": false,
+  "collection_authorized": false,
+  "g0_authorized": false,
+  "g1_authorized": false,
+  "training_authorized": false,
+  "history_authorized": false,
+  "attack_validation_authorized": false,
+  "test_access_authorized": false
+}

@@ -1,0 +1,12 @@
+{
+  "schema_version": "route-b-v5-collector-architecture-draft/v1",
+  "status": "DRAFT_UNAUTHORIZED",
+  "observation_dimension": 55,
+  "observation_order_source": "machine_generated_schema",
+  "encoder": ["Linear(55,128)", "SiLU", "LayerNorm(128)", "Linear(128,256)", "SiLU"],
+  "recurrent_trunk": {"type": "LSTM", "layers": 2, "hidden_dimension": 256},
+  "arm_head": {"dimensions": 6, "final_activation": "tanh", "space": "final_environment_command", "post_tanh_unnormalisation": false},
+  "gripper_head": {"logits": 2, "conversion": {"class_0": -1, "class_1": 1}, "zero_possible": false},
+  "stochastic_action_sampling": false,
+  "approved": false
+}

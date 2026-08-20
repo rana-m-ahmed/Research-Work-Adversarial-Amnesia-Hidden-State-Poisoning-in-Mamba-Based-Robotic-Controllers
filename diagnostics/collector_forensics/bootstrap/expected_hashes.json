@@ -1,0 +1,10 @@
+{
+  "collector_bundle": {
+    "collector_policy.pth": "484146dd0b8b1fc78e680ee8f9c08ec0226db464e8e799b71b945510b9128c1c",
+    "collector_training.log": "d360821b15eaefb11c4a0d01f15b0fe3ac08b073b06a93c60ba88b9631d2967a",
+    "collector_training_provenance.json": "0e18ded1d902f37e9348e0ad0dec9a51651b4493349a50a5815b955198f10953",
+    "frozen_bc_rnn_config.json": "0467774dab3ef6d4e62b20262eef6168f4b6d741786c4ffcc3a49254a6376cc1"
+  },
+  "locked_run_identity": "20260819T182222Z",
+  "schema_version": "collector-forensic-hashes/v1"
+}

@@ -1,0 +1,29 @@
+# Kaggle Collector Forensics Execution Guide
+
+Run the notebooks in order, using a **new clean Kaggle session for each notebook**. A prior notebook may optionally push only its completed forensic run; the next clean session then fast-forwards `main` before doing any work. Internet must be enabled for the repository clone and pinned package installation. F01 through F03, and any later authorized dynamic F04 ablation, must use the same locked Kaggle T4 x2 accelerator runtime as the failed v4 execution--even simulator-heavy F02/F03--because their commands attest the full runtime before producing evidence. F00, a correctly blocked F04 preflight, and F05 do not execute the dynamic policy or simulator. Use private notebooks because qualification states and large HDF5 artifacts are not public evidence.
+
+## Required Kaggle datasets
+
+1. `hispa-route-b-bootstrap-collector`: the exact extracted four-file bundle.
+2. A private v4 qualification input containing `qualification_states.json` (SHA-256 `3e5d7813f537200cc753e8f346cae91fd5a7e2f53b8cfcb5654817b51b25181f`) and `determinism_canary.hdf5` (SHA-256 `7fb96b9011524909a3b56266d87028c8ba3564efef61715155031fc992ac188f`).
+3. A private hybrid-data input containing `collector_training_derived.hdf5`, `bootstrap_training_manifest.json`, and the original legacy `low_dim.hdf5` (SHA-256 `18106c8c072020672fecdd2a9ffbfe7dc656823cb877f972ade7fad34d2a5b74`). The manifest supplies and authenticates the derived HDF5 hash.
+4. The original tracked qualification JSON/CSV comes from the repository clone; do not upload edited copies.
+
+The notebooks resolve files recursively, require one exact match, reject symlinks and ambiguity, and validate hashes before execution.
+
+## Notebook order and hard stops
+
+1. `KAGGLE_F00_FORENSIC_PREFLIGHT.ipynb`: stop on source/hash/authorization failure or missing inputs.
+2. `KAGGLE_F01_STATIC_AND_INFERENCE_FORENSICS.ipynb`: stop unless the dynamic checkpoint class, complete CPU/GPU ladder, and content-addressed timestep telemetry are captured.
+3. `KAGGLE_F02_SIMULATOR_FIRST_DIVERGENCE.ipynb`: stop on canary/state mismatch, missing paired closed-loop coverage, or incomplete restoration evidence.
+4. `KAGGLE_F03_HYBRID_DATASET_AND_LOSS_AUDIT.ipynb`: stop on dataset ambiguity/hash mismatch, incomplete legacy-transition coverage, or failure to dynamically reconstruct the retained checkpoint loss.
+5. `KAGGLE_F04_MITIGATION_ABLATIONS.ipynb`: do not execute conditions whose causal prerequisites are unmet; all outputs remain non-scientific.
+6. `KAGGLE_F05_FORENSIC_ADJUDICATION.ipynb`: attach a reviewed `root_cause_hypotheses.json`; select no collector unless all eight hypotheses are evidence-complete, the hybrid mismatch is classified, and the six-field causal statement is complete.
+
+The adjudication input uses exactly the eight snake-case hypothesis keys in the root-cause template, values only from `CONFIRMED`, `PARTIALLY_SUPPORTED`, `UNRESOLVED`, and `NOT_TESTED`, a `hybrid_mismatch` of `SMALL`, `SUBSTANTIAL`, or `UNRESOLVED`, an optional Boolean `scripted_expert_feasible`, and `causal_statement` fields `root_cause`, `invalid_action_subtype`, `repeat_instability`, `mitigation`, `residual_risks`, and `new_protocol_implication`.
+
+## Secrets and optional delivery
+
+`GITHUB_TOKEN` is the only secret. It is read only for an authenticated clone/pull or an optional push, passed using a one-shot HTTP header, never printed or persisted. Evidence push is off by default. To enable it explicitly, set `ALLOW_FORENSIC_PUSH=1`; the notebook then invokes the forensic-only allowlist and remote verification.
+
+Notebook completion is not a scientific gate result. These notebooks cannot modify the v4 FAIL, enable Notebook 03, authorize collection, or access locked-test data.

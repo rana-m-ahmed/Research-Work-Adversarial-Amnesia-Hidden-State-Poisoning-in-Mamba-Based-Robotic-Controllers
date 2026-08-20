@@ -1,0 +1,81 @@
+{
+  "items": [
+    {
+      "critical": false,
+      "expected_path": "not present; canonical report without suffix resolved",
+      "name": "ROUTE_B_COLLECTOR_QUALIFICATION_FAILURE_REPORT_20260819(1).md alias"
+    },
+    {
+      "critical": false,
+      "expected_path": "not present; docs/plans/phases.md resolved",
+      "name": "phases(2).md alias"
+    },
+    {
+      "critical": false,
+      "expected_path": "not present; canonical v3.0 document resolved",
+      "name": "Adversarial_Amnesia_HiSPA_Amended_Pilot_Plan_v3.0(2).md alias"
+    },
+    {
+      "critical": false,
+      "expected_path": "not present before this implementation; no contents inferred",
+      "name": "deep-research collector forensic and mitigation report"
+    },
+    {
+      "blocks": [
+        "bit-exact reproduction of the original stochastic action traces"
+      ],
+      "critical": false,
+      "expected_path": "not recorded by v4 Notebook 02 and not retrospectively recoverable",
+      "name": "original pre-qualification Python/NumPy/Torch/CUDA RNG states"
+    },
+    {
+      "blocks": [
+        "F6-A",
+        "F6-C",
+        "F6-D"
+      ],
+      "critical": false,
+      "expected_path": "Kaggle private dataset mount",
+      "name": "collector_training_derived.hdf5"
+    },
+    {
+      "blocks": [
+        "F6"
+      ],
+      "critical": false,
+      "expected_path": "Kaggle private dataset mount",
+      "name": "bootstrap_training_manifest.json"
+    },
+    {
+      "blocks": [
+        "F6-A",
+        "F6-B",
+        "F6-C"
+      ],
+      "critical": false,
+      "expected_path": "Kaggle private dataset mount",
+      "name": "original legacy HDF5"
+    },
+    {
+      "blocks": [
+        "F2",
+        "F4",
+        "F5",
+        "F7"
+      ],
+      "critical": false,
+      "expected_path": "Kaggle private dataset mount",
+      "name": "private qualification states and XML"
+    },
+    {
+      "blocks": [
+        "F4",
+        "F5"
+      ],
+      "critical": false,
+      "expected_path": "Kaggle private dataset mount",
+      "name": "determinism canary bundle"
+    }
+  ],
+  "schema_version": "collector-forensic-missing/v1"
+}

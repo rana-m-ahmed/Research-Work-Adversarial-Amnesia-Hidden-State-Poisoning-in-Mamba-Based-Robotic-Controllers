@@ -1,0 +1,109 @@
+{
+  "locks": [
+    {
+      "exists": true,
+      "name": "authorization_state.json",
+      "resolved_path": "config/route_b/authorization_state.json",
+      "sha256": "067cff0f97fdc4563e1c08d28a50203470d4ca63fea5c8873952f60863013ed6"
+    },
+    {
+      "exists": true,
+      "name": "runtime_lock.json",
+      "resolved_path": "config/route_b/runtime_lock.json",
+      "sha256": "16dc74a54308eb49fb6bb5433f755d7d64f9bc7044d23d531a7c33e00d891403"
+    },
+    {
+      "exists": true,
+      "name": "controller_lock.json",
+      "resolved_path": "config/route_b/controller_lock.json",
+      "sha256": "2e2782465fe28420cb656b4721ff88fc033b4bbe533faac2be5a0091f48c38a5"
+    },
+    {
+      "exists": true,
+      "name": "collector_lock.json",
+      "resolved_path": "config/route_b/collector_lock.json",
+      "sha256": "dca1f72464a1131d0c0baaafb58be7dcfe47474af6a0bf627889cbb4608e4eb1"
+    },
+    {
+      "exists": true,
+      "name": "seed_namespace_manifest.json",
+      "resolved_path": "config/route_b/seed_namespace_manifest.json",
+      "sha256": "b77f614e2e9d779a7e6221e68c865d45c116d59f83ffca1d5922f7bac249dfa3"
+    },
+    {
+      "exists": true,
+      "name": "observation_contract_lock.json",
+      "resolved_path": "config/route_b/observation_contract_lock.json",
+      "sha256": "a4d2f13c13c5be141173351b62755334e2385351aec241205d06f2e88507d84a"
+    },
+    {
+      "exists": true,
+      "name": "collection_protocol_lock.json",
+      "resolved_path": "config/route_b/collection_protocol_lock.json",
+      "sha256": "8e96d9564ef4e0ea0f944e283a98da75ac83037741efcef05ccac37772549197"
+    },
+    {
+      "exists": true,
+      "name": "reference_lock.json",
+      "resolved_path": "config/route_b/reference_lock.json",
+      "sha256": "56b500ee5a6b837cdc8e972988002ac092308abd2c7b5ee856a4df93cdbdeb3a"
+    },
+    {
+      "exists": true,
+      "name": "determinism_canary_manifest.json",
+      "resolved_path": "config/route_b/determinism_canary_manifest.json",
+      "sha256": "80a4ead479df1d41f0b56823dff0085ba3de380ff38fca81da0845bd4a7779e5"
+    }
+  ],
+  "schema_version": "collector-forensic-source-inventory/v1",
+  "sources": [
+    {
+      "authority_rank": 1,
+      "exists": true,
+      "name": "AGENTS.md",
+      "resolved_path": "AGENTS.md",
+      "scientific_role": "repository instructions",
+      "sha256": "a9226795a86ec33704340669a6981df96a47cca6015d60fdce0320735ae19eb6"
+    },
+    {
+      "authority_rank": 2,
+      "exists": true,
+      "name": "v4 protocol",
+      "resolved_path": "protocol/v4.0/HiSPA_Robotics_Route_B_RePilot_Protocol_v4.0.md",
+      "scientific_role": "controlling failed re-pilot protocol",
+      "sha256": "7a84cde2f4590335c335eda951adfd1b292777ea7147d789097ab34e2cd685c1"
+    },
+    {
+      "authority_rank": 3,
+      "exists": true,
+      "name": "updated collector failure report",
+      "resolved_path": "docs/reports/ROUTE_B_COLLECTOR_QUALIFICATION_FAILURE_REPORT_20260819.md",
+      "scientific_role": "executed-failure interpretation",
+      "sha256": "5d49a06708cc75b9fab0c6d94680e67980544ebad84e1ee915f84155f1858ba1"
+    },
+    {
+      "authority_rank": 6,
+      "exists": true,
+      "name": "phase strategy",
+      "resolved_path": "docs/plans/phases.md",
+      "scientific_role": "phase governance and hard stops",
+      "sha256": "78482506cf7e7ccd3385a35817f84025fe6c45b1c755701a590aef8b1d8db637"
+    },
+    {
+      "authority_rank": 7,
+      "exists": true,
+      "name": "amended v3 plan",
+      "resolved_path": "docs/plans/Adversarial_Amnesia_HiSPA_Amended_Pilot_Plan_v3.0.md",
+      "scientific_role": "architecture and downstream context",
+      "sha256": "4d53f51628a41138df833fadf467cbd5d64e1fecbe9677e72554c500613a9975"
+    },
+    {
+      "authority_rank": 8,
+      "exists": true,
+      "name": "historical G0 decision review",
+      "resolved_path": "docs/reports/PHASE_2_G0_FAILURE_NEXT_ACTION_DECISION_REVIEW.md",
+      "scientific_role": "historical research context",
+      "sha256": "aea57256be703005dae5ab5384f64f753cd347a96b03adfd4024618d0dc216de"
+    }
+  ]
+}

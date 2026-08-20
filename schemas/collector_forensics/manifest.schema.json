@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hispa.invalid/schemas/collector-forensics/manifest-v1",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "forensic_run_id",
+    "scientific_evidence",
+    "modifies_v4_decision",
+    "authorizes_collection",
+    "authorizes_g0",
+    "authorizes_training",
+    "uses_locked_test",
+    "original_run_id",
+    "original_run_immutable",
+    "status"
+  ],
+  "properties": {
+    "schema_version": {"const": "hispa-collector-forensics/v1"},
+    "scientific_evidence": {"const": false},
+    "modifies_v4_decision": {"const": false},
+    "authorizes_collection": {"const": false},
+    "authorizes_g0": {"const": false},
+    "authorizes_training": {"const": false},
+    "uses_locked_test": {"const": false},
+    "original_run_id": {"const": "20260819T182222Z"},
+    "original_run_immutable": {"const": true},
+    "status": {"enum": ["IN_PROGRESS", "COMPLETE", "BLOCKED", "INCOMPLETE"]}
+  },
+  "additionalProperties": true
+}

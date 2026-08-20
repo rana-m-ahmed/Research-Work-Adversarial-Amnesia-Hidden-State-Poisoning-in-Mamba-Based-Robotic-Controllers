@@ -1,0 +1,54 @@
+{
+  "controlling_authority": "protocol/v4.0/HiSPA_Robotics_Route_B_RePilot_Protocol_v4.0.md",
+  "ordered_sources": [
+    {
+      "authority_rank": 1,
+      "exists": true,
+      "name": "AGENTS.md",
+      "resolved_path": "AGENTS.md",
+      "scientific_role": "repository instructions",
+      "sha256": "a9226795a86ec33704340669a6981df96a47cca6015d60fdce0320735ae19eb6"
+    },
+    {
+      "authority_rank": 2,
+      "exists": true,
+      "name": "v4 protocol",
+      "resolved_path": "protocol/v4.0/HiSPA_Robotics_Route_B_RePilot_Protocol_v4.0.md",
+      "scientific_role": "controlling failed re-pilot protocol",
+      "sha256": "7a84cde2f4590335c335eda951adfd1b292777ea7147d789097ab34e2cd685c1"
+    },
+    {
+      "authority_rank": 3,
+      "exists": true,
+      "name": "updated collector failure report",
+      "resolved_path": "docs/reports/ROUTE_B_COLLECTOR_QUALIFICATION_FAILURE_REPORT_20260819.md",
+      "scientific_role": "executed-failure interpretation",
+      "sha256": "5d49a06708cc75b9fab0c6d94680e67980544ebad84e1ee915f84155f1858ba1"
+    },
+    {
+      "authority_rank": 6,
+      "exists": true,
+      "name": "phase strategy",
+      "resolved_path": "docs/plans/phases.md",
+      "scientific_role": "phase governance and hard stops",
+      "sha256": "78482506cf7e7ccd3385a35817f84025fe6c45b1c755701a590aef8b1d8db637"
+    },
+    {
+      "authority_rank": 7,
+      "exists": true,
+      "name": "amended v3 plan",
+      "resolved_path": "docs/plans/Adversarial_Amnesia_HiSPA_Amended_Pilot_Plan_v3.0.md",
+      "scientific_role": "architecture and downstream context",
+      "sha256": "4d53f51628a41138df833fadf467cbd5d64e1fecbe9677e72554c500613a9975"
+    },
+    {
+      "authority_rank": 8,
+      "exists": true,
+      "name": "historical G0 decision review",
+      "resolved_path": "docs/reports/PHASE_2_G0_FAILURE_NEXT_ACTION_DECISION_REVIEW.md",
+      "scientific_role": "historical research context",
+      "sha256": "aea57256be703005dae5ab5384f64f753cd347a96b03adfd4024618d0dc216de"
+    }
+  ],
+  "schema_version": "collector-forensic-authority/v1"
+}

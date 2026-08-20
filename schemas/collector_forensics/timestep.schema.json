@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hispa.invalid/schemas/collector-forensics/timestep-v1",
+  "type": "object",
+  "required": [
+    "forensic_run_id", "condition_id", "state_id", "state_hash", "xml_hash",
+    "repetition", "timestep", "checkpoint_hash", "configuration_hash", "runtime_hash",
+    "controller_hash", "repository_commit", "notebook_identity", "ordered_observation_keys",
+    "raw_observation_hash", "transformed_observation_hash", "observation", "action_pipeline", "validation",
+    "recurrent", "rng", "simulator"
+  ],
+  "properties": {
+    "repetition": {"type": "integer", "minimum": 0},
+    "timestep": {"type": "integer", "minimum": 0},
+    "validation": {
+      "type": "object",
+      "required": ["valid", "primary_reason", "all_reasons", "first_invalid_indicator"]
+    }
+  },
+  "additionalProperties": true
+}

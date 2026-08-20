@@ -30,6 +30,48 @@ REQUIRED += (
     "src/hispa/collection/audit.py", "src/hispa/evaluation/repilot.py",
     "src/hispa/training/repilot_reference.py",
 )
+REQUIRED += (
+    "src/hispa/cli/collector_forensics.py", "src/hispa/forensics/firewall.py",
+    "src/hispa/forensics/validator.py", "src/hispa/forensics/telemetry.py",
+    "src/hispa/forensics/rng.py", "src/hispa/forensics/policy.py",
+    "src/hispa/forensics/inference.py", "src/hispa/forensics/simulator.py",
+    "src/hispa/forensics/hybrid.py", "src/hispa/forensics/mitigation.py",
+    "src/hispa/forensics/adjudication.py", "src/hispa/forensics/delivery.py",
+    "docs/forensics/FORENSIC_IMPLEMENTATION_PLAN.md",
+    "docs/forensics/ROOT_CAUSE_ADJUDICATION_TEMPLATE.md",
+    "docs/forensics/COLLECTOR_SELECTION_DECISION_TEMPLATE.md",
+    "docs/forensics/KAGGLE_EXECUTION_GUIDE.md", "docs/forensics/ARTIFACT_REQUIREMENTS.md",
+    "schemas/collector_forensics/manifest.schema.json",
+    "schemas/collector_forensics/timestep.schema.json",
+    "schemas/collector_forensics/adjudication.schema.json",
+    "protocol/v5.0-draft/HiSPA_Route_B_RePilot_Protocol_v5.0_DRAFT.md",
+    "protocol/v5.0-draft/authorization_state_draft.json",
+    "protocol/v5.0-draft/collector_architecture_draft.json",
+    "protocol/v5.0-draft/training_contract_draft.json",
+    "protocol/v5.0-draft/inference_contract_draft.json",
+    "protocol/v5.0-draft/telemetry_contract_draft.json",
+    "protocol/v5.0-draft/qualification_contract_draft.json",
+    "protocol/v5.0-draft/seed_namespace_draft.json",
+    "protocol/v5.0-draft/independent_review_checklist.md",
+    "scripts/generate_forensic_notebooks.py",
+    "tests/forensics/test_collector_forensics.py",
+)
+REQUIRED += tuple(
+    f"diagnostics/collector_forensics/bootstrap/{name}.json" for name in (
+        "source_inventory", "authority_resolution", "artifact_availability", "expected_hashes",
+        "verified_hashes", "hash_verification", "missing_primary_artifacts", "source_conflicts",
+    )
+)
+REQUIRED += tuple(
+    f"notebooks/collector_forensics/{name}" for name in (
+        "KAGGLE_F00_FORENSIC_PREFLIGHT.ipynb",
+        "KAGGLE_F01_STATIC_AND_INFERENCE_FORENSICS.ipynb",
+        "KAGGLE_F02_SIMULATOR_FIRST_DIVERGENCE.ipynb",
+        "KAGGLE_F03_HYBRID_DATASET_AND_LOSS_AUDIT.ipynb",
+        "KAGGLE_F04_MITIGATION_ABLATIONS.ipynb",
+        "KAGGLE_F05_FORENSIC_ADJUDICATION.ipynb",
+    )
+)
 FORBIDDEN = ("src/phase4", "src/mamba", "artifacts/historical", "evidence/kaggle_runs")
 
 
@@ -65,6 +107,21 @@ def main() -> int:
         validate_collection_infrastructure(ROOT)
     except Exception as error:
         problems.append(f"invalid Route B re-pilot protocol or infrastructure: {error}")
+    try:
+        from hispa.artifacts.repilot import audit_hash_ledger as audit_scientific_ledger
+        from hispa.forensics.firewall import assert_authorization_fail_closed
+        assert_authorization_fail_closed(ROOT)
+        audit_scientific_ledger(ROOT / "artifacts/collector_qualification/20260819T182222Z")
+        v4_decision = json.loads((ROOT / "artifacts/collector_qualification/20260819T182222Z/collector_qualification_decision.json").read_text(encoding="utf-8"))
+        if v4_decision.get("decision") != "FAIL" or v4_decision.get("collection_authorized") is not False:
+            problems.append("immutable v4 collector decision is not the locked FAIL")
+        draft = json.loads((ROOT / "protocol/v5.0-draft/authorization_state_draft.json").read_text(encoding="utf-8"))
+        if draft.get("status") != "DRAFT_UNAUTHORIZED" or any(
+            value is True for key, value in draft.items() if key.endswith("_authorized")
+        ):
+            problems.append("v5 draft is not explicitly unauthorized and fail-closed")
+    except Exception as error:
+        problems.append(f"invalid collector forensic firewall: {error}")
     for path in (ROOT / "notebooks").rglob("*.ipynb"):
         try:
             notebook = json.loads(path.read_text(encoding="utf-8"))

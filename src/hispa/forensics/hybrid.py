@@ -1,0 +1,268 @@
+"""Hybrid legacy/current-runtime dataset and validation-loss audits."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any, Callable, Iterable, Protocol
+
+import numpy as np
+
+
+class TransitionAdapter(Protocol):
+    def restore(self, state: np.ndarray, model_xml: str | None) -> Any: ...
+    def step(self, action: np.ndarray) -> Any: ...
+    def sim_state(self) -> np.ndarray: ...
+    def close(self) -> None: ...
+
+
+def distribution_summary(values: np.ndarray) -> dict[str, Any]:
+    flat = np.asarray(values, dtype=np.float64).reshape(-1)
+    finite = np.isfinite(flat)
+    if not finite.any():
+        return {"count": int(flat.size), "finite_count": 0, "mean": None, "median": None,
+                "q95": None, "q99": None, "maximum": None}
+    good = np.abs(flat[finite])
+    return {"count": int(flat.size), "finite_count": int(finite.sum()), "mean": float(np.mean(good)),
+            "median": float(np.median(good)), "q95": float(np.quantile(good, 0.95)),
+            "q99": float(np.quantile(good, 0.99)), "maximum": float(np.max(good))}
+
+
+def action_target_support(path: Path) -> dict[str, Any]:
+    import h5py
+
+    per_dimension: list[list[np.ndarray]] = [[] for _ in range(7)]
+    anomalies = []
+    trajectories = 0
+    with h5py.File(path, "r") as handle:
+        data = handle.get("data")
+        if not isinstance(data, h5py.Group):
+            raise ValueError("dataset has no /data group")
+        for trajectory_id in sorted(data):
+            actions = np.asarray(data[trajectory_id].get("actions"))
+            if actions.ndim != 2 or actions.shape[1] != 7:
+                raise ValueError(f"{trajectory_id} does not contain seven-dimensional actions")
+            trajectories += 1
+            for dimension in range(7):
+                per_dimension[dimension].append(actions[:, dimension])
+            bad = np.argwhere(~np.isfinite(actions) | (np.abs(actions) > 1.0))
+            if bad.size:
+                anomalies.append({"trajectory_id": trajectory_id, "count": int(len(bad)),
+                                  "first": [int(x) for x in bad[0]]})
+    columns = [np.concatenate(values) for values in per_dimension]
+    return {
+        "schema_version": "collector-action-target-support/v1", "scientific_evidence": False,
+        "trajectory_count": trajectories,
+        "per_dimension": [{"dimension": i, "minimum": float(np.min(values)), "maximum": float(np.max(values)),
+                           "near_boundary_mass": float(np.mean(np.abs(values) >= 0.95)),
+                           "out_of_range_count": int(np.sum(np.abs(values) > 1.0))}
+                          for i, values in enumerate(columns)],
+        "gripper_value_counts": {str(float(value)): int(count) for value, count in zip(*np.unique(columns[6], return_counts=True))},
+        "anomalies": anomalies,
+    }
+
+
+def observation_shift_rows(legacy: Path, derived: Path, keys: Iterable[str]) -> list[dict[str, Any]]:
+    import h5py
+
+    rows = []
+    with h5py.File(legacy, "r") as old, h5py.File(derived, "r") as new:
+        old_data, new_data = old.get("data"), new.get("data")
+        if not isinstance(old_data, h5py.Group) or not isinstance(new_data, h5py.Group):
+            raise ValueError("both datasets must contain /data")
+        common = sorted(set(old_data) & set(new_data))
+        if not common:
+            raise ValueError("datasets have no common trajectories")
+        for key in keys:
+            differences = []
+            finite_mismatches = 0
+            for trajectory_id in common:
+                left = np.asarray(old_data[trajectory_id]["obs"][key])
+                right = np.asarray(new_data[trajectory_id]["obs"][key])
+                if left.shape != right.shape:
+                    raise ValueError(f"shape mismatch for {trajectory_id}/{key}")
+                finite_mismatches += int(np.sum(np.isfinite(left) != np.isfinite(right)))
+                differences.append(left.astype(np.float64) - right.astype(np.float64))
+            merged = np.concatenate([value.reshape(-1) for value in differences])
+            summary = distribution_summary(merged)
+            scale = float(np.std(np.concatenate([
+                np.asarray(old_data[item]["obs"][key], dtype=np.float64).reshape(-1) for item in common
+            ])))
+            rows.append({"feature_family": key, **summary, "standardised_mean_absolute_difference":
+                         summary["mean"] / max(scale, 1e-12) if summary["mean"] is not None else None,
+                         "finite_mismatch_count": finite_mismatches})
+    return rows
+
+
+def legacy_transition_mismatch(
+    legacy: Path, adapter_factory: Callable[[], TransitionAdapter], *, repetitions: int = 3,
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Replay every usable legacy transition in the current runtime.
+
+    Candidate error is kept separate from the same-runtime replay floor. No
+    universal tolerance or pass/fail threshold is imposed by this diagnostic.
+    """
+    import h5py
+
+    if repetitions < 3:
+        raise ValueError("transition mismatch requires three same-runtime replicas")
+    adapters = [adapter_factory() for _ in range(repetitions)]
+    rows: list[dict[str, Any]] = []
+    legacy_linf: list[float] = []
+    self_linf: list[float] = []
+    try:
+        with h5py.File(legacy, "r") as handle:
+            data = handle.get("data")
+            if not isinstance(data, h5py.Group):
+                raise ValueError("legacy dataset has no /data group")
+            for trajectory_id in sorted(data):
+                demo = data[trajectory_id]
+                states = np.asarray(demo.get("states"), dtype=np.float64)
+                actions = np.asarray(demo.get("actions"), dtype=np.float64)
+                if states.ndim != 2 or actions.ndim != 2 or actions.shape[1:] != (7,):
+                    raise ValueError(f"{trajectory_id} has malformed states or actions")
+                usable = min(len(actions), len(states) - 1)
+                if usable <= 0:
+                    raise ValueError(f"{trajectory_id} has no usable legacy transitions")
+                model = demo.attrs.get("model_file")
+                if isinstance(model, bytes):
+                    model = model.decode("utf-8")
+                if not isinstance(model, str) or not model:
+                    raise ValueError(f"{trajectory_id} has no model XML")
+                for timestep in range(usable):
+                    predicted = []
+                    for repetition, adapter in enumerate(adapters):
+                        adapter.restore(states[timestep], model if timestep == 0 else None)
+                        adapter.step(actions[timestep])
+                        value = np.asarray(adapter.sim_state(), dtype=np.float64)
+                        if value.shape != states[timestep + 1].shape or not np.isfinite(value).all():
+                            raise ValueError(f"{trajectory_id}/{timestep} produced an invalid current-runtime state")
+                        predicted.append(value)
+                    candidate_delta = predicted[0] - states[timestep + 1]
+                    pairwise = [predicted[left] - predicted[right]
+                                for left in range(repetitions) for right in range(left + 1, repetitions)]
+                    candidate_linf = float(np.max(np.abs(candidate_delta)))
+                    candidate_rmse = float(np.sqrt(np.mean(np.square(candidate_delta))))
+                    candidate_l2 = float(np.linalg.norm(candidate_delta))
+                    replay_linf = float(max(np.max(np.abs(value)) for value in pairwise))
+                    replay_rmse = float(max(np.sqrt(np.mean(np.square(value))) for value in pairwise))
+                    legacy_linf.append(candidate_linf); self_linf.append(replay_linf)
+                    rows.append({
+                        "trajectory_id": trajectory_id, "timestep": timestep,
+                        "state_dimension": int(candidate_delta.size),
+                        "legacy_candidate_linf": candidate_linf,
+                        "legacy_candidate_rmse": candidate_rmse,
+                        "legacy_candidate_l2": candidate_l2,
+                        "same_runtime_self_linf_max": replay_linf,
+                        "same_runtime_self_rmse_max": replay_rmse,
+                        "scientific_evidence": False,
+                    })
+    finally:
+        for adapter in adapters:
+            adapter.close()
+    if not rows:
+        raise ValueError("legacy transition mismatch produced no rows")
+    return rows, {
+        "schema_version": "collector-legacy-transition-mismatch/v1",
+        "scientific_evidence": False,
+        "transition_count": len(rows), "same_runtime_repetitions": repetitions,
+        "legacy_candidate_linf": distribution_summary(np.asarray(legacy_linf)),
+        "same_runtime_self_linf": distribution_summary(np.asarray(self_linf)),
+        "interpretation": "compare distributions directly; no universal tolerance was invented",
+    }
+
+
+def _selection_record(path: Path) -> dict[str, Any]:
+    prefix = "HISPA_COLLECTOR_SELECTION="
+    records = [json.loads(line.removeprefix(prefix)) for line in path.read_text(encoding="utf-8").splitlines()
+               if line.startswith(prefix)]
+    if len(records) != 1:
+        raise ValueError("training log has no unique selection record")
+    return records[0]
+
+
+def selection_curve_from_log(path: Path) -> list[dict[str, Any]]:
+    record = _selection_record(path)
+    candidates = record.get("checkpoint_candidates")
+    if not isinstance(candidates, list) or not candidates:
+        raise ValueError("selection record has no checkpoint candidates")
+    return [{"epoch": int(item["epoch"]),
+             "trajectory_validation_loss": float(item["trajectory_validation_loss"]),
+             "selected": item == record.get("selection"), "scientific_evidence": False}
+            for item in candidates]
+
+
+def reconstruct_selection_from_log(path: Path, expected_value: float = 1342070.5875) -> dict[str, Any]:
+    record = _selection_record(path)
+    candidates = record.get("checkpoint_candidates")
+    selected = record.get("selection")
+    if not isinstance(candidates, list) or not candidates or not isinstance(selected, dict):
+        raise ValueError("selection record is incomplete")
+    minimum = min(float(item["trajectory_validation_loss"]) for item in candidates)
+    chosen = min((item for item in candidates if float(item["trajectory_validation_loss"]) == minimum),
+                 key=lambda item: int(item["epoch"]))
+    if selected != chosen:
+        raise ValueError("selection is not the earliest minimum")
+    actual = float(selected["trajectory_validation_loss"])
+    return {
+        "schema_version": "collector-validation-loss-reconstruction/v1", "scientific_evidence": False,
+        "recorded_value": actual, "expected_locked_value": expected_value,
+        "exact_value_reproduced_from_retained_log": actual == expected_value,
+        "selected_epoch": int(selected["epoch"]),
+        "formula": "BC_RNN_GMM negative log likelihood: -mean(log_prob(actions)) per loader batch",
+        "trajectory_aggregation": "run_epoch per complete validation trajectory, then unweighted mean across 30 trajectories",
+        "sequence_length": 10, "padding": "Robomimic SequenceDataset pad_seq_length=true",
+        "target_space": "raw stored action space; action normalization absent",
+        "selection_rule": "earliest checkpoint attaining minimum complete-trajectory validation loss",
+        "dynamic_checkpoint_recomputation_required": True,
+    }
+
+
+def recompute_checkpoint_validation_loss(
+    checkpoint: Path, dataset: Path, *, epoch: int = 450, expected_value: float = 1342070.5875,
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Re-evaluate the retained checkpoint using the original complete-demo rule."""
+    import torch
+    from torch.utils.data import DataLoader, Subset
+    import robomimic.utils.file_utils as file_utils
+    import robomimic.utils.train_utils as train_utils
+
+    checkpoint_payload = file_utils.load_dict_from_checkpoint(str(checkpoint))
+    config, _ = file_utils.config_from_checkpoint(ckpt_dict=checkpoint_payload)
+    keys = checkpoint_payload.get("shape_metadata", {}).get("all_obs_keys")
+    if not isinstance(keys, list) or not keys:
+        raise ValueError("checkpoint does not retain observation keys")
+    with config.values_unlocked():
+        config.train.data = str(dataset.resolve(strict=True))
+        config.train.num_data_workers = 0
+    validset = train_utils.dataset_factory(
+        config, keys, filter_by_attribute=config.train.hdf5_validation_filter_key,
+    )
+    if len(validset.demos) != 30:
+        raise ValueError(f"dynamic loss reconstruction requires 30 validation demos, found {len(validset.demos)}")
+    rollout, _ = file_utils.policy_from_checkpoint(ckpt_path=str(checkpoint), verbose=False)
+    rows: list[dict[str, Any]] = []
+    with torch.no_grad():
+        for demo_id in validset.demos:
+            indices = [index for index, value in validset._index_to_demo_id.items() if value == demo_id]
+            if not indices:
+                raise ValueError(f"validation trajectory {demo_id} has no loader samples")
+            loader = DataLoader(Subset(validset, indices), batch_size=config.train.batch_size,
+                                shuffle=False, num_workers=0, drop_last=False)
+            log = train_utils.run_epoch(
+                model=rollout.policy, data_loader=loader, epoch=epoch, validate=True,
+                num_steps=None, obs_normalization_stats=rollout.obs_normalization_stats,
+            )
+            value = float(log.get("Loss", float("nan")))
+            if not np.isfinite(value):
+                raise ValueError(f"validation loss for {demo_id} is non-finite")
+            rows.append({"trajectory_id": str(demo_id), "loss": value, "scientific_evidence": False})
+    computed = float(np.mean([row["loss"] for row in rows]))
+    return rows, {
+        "schema_version": "collector-validation-loss-dynamic-reconstruction/v1",
+        "scientific_evidence": False, "checkpoint_epoch": epoch,
+        "trajectory_count": len(rows), "computed_value": computed,
+        "expected_retained_value": expected_value,
+        "absolute_error": abs(computed - expected_value),
+        "exact_value_reproduced": computed == expected_value,
+        "aggregation": "unweighted mean of 30 complete-trajectory run_epoch Loss values",
+    }
