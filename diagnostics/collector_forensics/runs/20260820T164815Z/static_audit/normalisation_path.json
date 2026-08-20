@@ -1,0 +1,7 @@
+{
+  "action_normalisation": false,
+  "gripper_transform": "sign; zero rejected",
+  "observation_normalisation": false,
+  "post_network_arm_transform": "identity",
+  "scientific_evidence": false
+}
