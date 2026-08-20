@@ -11,6 +11,14 @@ Run the notebooks in order, using a **new clean Kaggle session for each notebook
 
 The notebooks resolve files recursively, require one exact match, reject symlinks and ambiguity, and validate hashes before execution.
 
+## Recovery-only path for lost v4 diagnostic inputs
+
+Do **not** rerun the historical collector-qualification notebook, and do not run a new collector qualification, if the original private `qualification_states.json` and `determinism_canary.hdf5` were not retained. That would be a different scientific run and cannot repair the immutable historical record.
+
+Instead, pull the current repository in a **fresh private Kaggle T4 x2 session**, run F00 through its normal preflight, set `RECOVER_LOST_V4_DIAGNOSTIC_INPUTS = True` in F00's optional recovery cell, and run that cell. It invokes only `recover-v4-inputs`: it loads the locked checkpoint solely to recover its machine-generated observation keys, attests the exact runtime and controller, reconstructs the 50 deterministic reset states and 64 fixed canary transitions, and executes neither policy actions nor qualification rollouts.
+
+The command fails closed unless the reconstructed files byte-match both immutable historical hashes. On success it writes `hispa-v4-diagnostic-inputs.zip` under `/kaggle/working`. Download it using Kaggle's Output pane and create a **private** Kaggle Dataset containing the extracted three files. Do not push the archive, state JSON, or HDF5 canary to GitHub. Attach that private Dataset to F01 and F02.
+
 ## Notebook order and hard stops
 
 1. `KAGGLE_F00_FORENSIC_PREFLIGHT.ipynb`: stop on source/hash/authorization failure or missing inputs.

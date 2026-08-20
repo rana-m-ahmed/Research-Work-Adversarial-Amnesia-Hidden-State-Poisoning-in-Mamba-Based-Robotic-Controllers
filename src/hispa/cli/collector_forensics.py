@@ -39,6 +39,12 @@ from hispa.forensics.validator import ActionReason
 
 ROOT = Path(__file__).resolve().parents[3]
 
+# These are identities from the immutable, historically failed v4
+# qualification.  Recovery is intentionally admissible only when it recreates
+# the exact bytes, never merely equivalent-looking inputs.
+EXPECTED_V4_QUALIFICATION_STATES_SHA256 = "3e5d7813f537200cc753e8f346cae91fd5a7e2f53b8cfcb5654817b51b25181f"
+EXPECTED_V4_CANARY_SHA256 = "7fb96b9011524909a3b56266d87028c8ba3564efef61715155031fc992ac188f"
+
 
 def _attest_locked_runtime(root: Path, run: ForensicRun, adapter: Any | None = None) -> tuple[dict[str, Any], dict[str, Any] | None]:
     """Attest the exact executed v4 runtime without changing its scientific status."""
@@ -140,6 +146,91 @@ def _load_private_states(path: Path) -> list[dict[str, Any]]:
         if item.get("index") != index or not isinstance(item.get("model_xml"), str):
             raise ForensicError("private qualification states are malformed or reordered")
     return payload
+
+
+def serialize_private_qualification_states(states: list[dict[str, Any]]) -> str:
+    """Return the original v4 private-state serialization, byte-for-byte.
+
+    This deliberately matches the historical writer in ``qualify_collector_run``:
+    sorted compact JSON, no newline, and only the ndarray converted to a list.
+    """
+    payload = [{**item, "state": np.asarray(item["state"]).tolist()} for item in states]
+    return json.dumps(payload, sort_keys=True, separators=(",", ":"))
+
+
+def recover_v4_diagnostic_inputs(root: Path, bundle: Path, run_id: str | None) -> dict[str, Any]:
+    """Recreate only the two lost private diagnostic inputs under exact locks.
+
+    This command never invokes the collector, does no rollouts, and cannot create
+    a scientific qualification. Both resulting byte hashes must equal the
+    historical manifest; any difference is a hard stop rather than a new run.
+    """
+    run = ForensicRun.create(root, run_id, "python -m hispa.cli.collector_forensics recover-v4-inputs")
+    directory = run.subdirectory("recovered_v4_inputs")
+    from hispa.cli.repilot import _capture_canary, _initial_states
+    from hispa.collection.collector import RobomimicBCRNNCollector
+    from hispa.collection.determinism_canary import write_canary_bundle
+    from hispa.collection.runtime_guard import locked_environment_metadata
+    from hispa.environment.phase2 import RobosuiteAdapter
+    from hispa.governance.repilot import load_locked_json, role_seeds
+
+    runtime_lock = load_locked_json(root, "runtime_lock.json")
+    controller_lock = load_locked_json(root, "controller_lock.json")
+    seed_lock = load_locked_json(root, "seed_namespace_manifest.json")
+    canary_spec = load_locked_json(root, "determinism_canary_manifest.json")
+    metadata = locked_environment_metadata(runtime_lock, controller_lock)
+    with tempfile.TemporaryDirectory(prefix="hispa-forensic-recovery-bundle-") as temporary:
+        bundle_dir = _materialize_bundle(bundle, Path(temporary))
+        # Loading the pinned checkpoint is used solely to obtain its
+        # machine-generated observation order.  ``action`` is never invoked.
+        collector = RobomimicBCRNNCollector(bundle_dir / "collector_policy.pth")
+        if collector.observation_dimension != 55:
+            raise ForensicError("recovery checkpoint does not expose the locked 55-dimensional loader")
+        keys = collector.observation_keys
+        probe = RobosuiteAdapter.build(metadata, observation_keys=keys)
+        try:
+            _attest_locked_runtime(root, run, probe)
+        finally:
+            probe.close()
+        seeds = role_seeds(seed_lock, "collector_qualification")
+        private_states, public_states = _initial_states(metadata, keys, seeds)
+        states_path = directory / "qualification_states.json"
+        atomic_text(states_path, serialize_private_qualification_states(private_states))
+        states_hash = sha256_file(states_path)
+        if states_hash != EXPECTED_V4_QUALIFICATION_STATES_SHA256:
+            raise ForensicError(
+                "recovered qualification states do not byte-match the immutable v4 input: "
+                f"expected {EXPECTED_V4_QUALIFICATION_STATES_SHA256}, found {states_hash}"
+            )
+        canary_path = directory / "determinism_canary.hdf5"
+        canary = write_canary_bundle(canary_path, _capture_canary(metadata, keys, private_states, canary_spec), canary_spec)
+        canary_hash = str(canary["sha256"])
+        if canary_hash != EXPECTED_V4_CANARY_SHA256:
+            raise ForensicError(
+                "recovered determinism canary does not byte-match the immutable v4 input: "
+                f"expected {EXPECTED_V4_CANARY_SHA256}, found {canary_hash}"
+            )
+    write_forensic_json(directory / "recovery_manifest.json", {
+        "scientific_evidence": False,
+        "synthetic_fixture": False,
+        "recovery_kind": "EXACT_HASH_RECOVERY_OF_LOST_V4_DIAGNOSTIC_INPUTS",
+        "qualification_states_sha256": states_hash,
+        "determinism_canary_sha256": canary_hash,
+        "expected_qualification_states_sha256": EXPECTED_V4_QUALIFICATION_STATES_SHA256,
+        "expected_determinism_canary_sha256": EXPECTED_V4_CANARY_SHA256,
+        "state_count": len(private_states),
+        "state_hashes": [item["state_hash"] for item in public_states],
+        "observation_keys": list(keys),
+        "observation_dimension": collector.observation_dimension,
+        "policy_actions_or_rollouts_executed": False,
+        "git_delivery_prohibited": True,
+        "historical_v4_decision_changed": False,
+    }, run.directory)
+    run.finalize("COMPLETE")
+    return {"status": "COMPLETE", "scientific_evidence": False, "run_id": run.run_id,
+            "run_directory": str(run.directory), "recovered_inputs_directory": str(directory),
+            "qualification_states_sha256": states_hash, "determinism_canary_sha256": canary_hash,
+            "git_delivery_prohibited": True}
 
 
 def bootstrap(root: Path, destination: Path, collector_bundle: Path | None,
@@ -539,6 +630,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--private-states", type=Path); p.add_argument("--canary-bundle", type=Path)
     p.add_argument("--derived-hdf5", type=Path); p.add_argument("--legacy-hdf5", type=Path)
     p.add_argument("--bootstrap-manifest", type=Path)
+    p = sub.add_parser("recover-v4-inputs"); p.add_argument("--collector-bundle", type=Path, required=True); p.add_argument("--run-id")
     p = sub.add_parser("static-audit"); p.add_argument("--collector-bundle", type=Path, required=True); p.add_argument("--run-id")
     p = sub.add_parser("inference-forensics"); p.add_argument("--collector-bundle", type=Path, required=True); p.add_argument("--private-states", type=Path, required=True); p.add_argument("--run-id")
     p = sub.add_parser("simulator-forensics"); p.add_argument("--canary-bundle", type=Path, required=True); p.add_argument("--collector-bundle", type=Path, required=True); p.add_argument("--private-states", type=Path, required=True); p.add_argument("--run-id")
@@ -562,6 +654,7 @@ def main(argv: list[str] | None = None) -> int:
             }
             result = bootstrap(root, args.destination or root / "diagnostics/collector_forensics/bootstrap",
                                args.collector_bundle, external)
+        elif args.command == "recover-v4-inputs": result = recover_v4_diagnostic_inputs(root, args.collector_bundle, args.run_id)
         elif args.command == "static-audit": result = static_audit(root, args.collector_bundle, args.run_id)
         elif args.command == "inference-forensics": result = inference_forensics(root, args.collector_bundle, args.private_states, args.run_id)
         elif args.command == "simulator-forensics": result = simulator_forensics(root, args.canary_bundle, args.collector_bundle, args.private_states, args.run_id)

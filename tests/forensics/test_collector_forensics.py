@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import inspect
 import json
 import random
 import subprocess
@@ -27,6 +28,7 @@ from hispa.forensics.rng import RNGSnapshot
 from hispa.forensics.simulator import closed_loop_first_divergence, closed_loop_replay, restoration_inventory
 from hispa.forensics.telemetry import ContentAddressedArrays, TimestepRecord, TimestepRecorder, array_hash, trace_hash
 from hispa.forensics.validator import ActionReason, assess_action, assert_prevalidation_identity
+from hispa.cli.collector_forensics import recover_v4_diagnostic_inputs, serialize_private_qualification_states
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -267,6 +269,21 @@ def test_forensic_manifest_cannot_claim_pass_or_authorize() -> None:
         assert_manifest_non_scientific({"decision": "PASS"})
     with pytest.raises(ForensicError):
         assert_manifest_non_scientific({"training_authorized": True})
+
+
+def test_recovery_private_state_serialization_is_compact_sorted_and_deterministic() -> None:
+    states = [{"xml_hash": "x", "state": np.array([1.0, 2.0]), "index": 0,
+               "state_hash": "s", "model_xml": "<m/>", "seed": 7}]
+    expected = ('[{"index":0,"model_xml":"<m/>","seed":7,"state":[1.0,2.0],'
+                '"state_hash":"s","xml_hash":"x"}]')
+    assert serialize_private_qualification_states(states) == expected
+
+
+def test_recovery_path_cannot_run_collector_qualification_or_deliver_private_inputs() -> None:
+    source = inspect.getsource(recover_v4_diagnostic_inputs)
+    assert "qualify_collector_run" not in source
+    assert ".action(" not in source
+    assert "git_delivery_prohibited" in source
 
 
 def test_forensic_push_is_disabled_by_default(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

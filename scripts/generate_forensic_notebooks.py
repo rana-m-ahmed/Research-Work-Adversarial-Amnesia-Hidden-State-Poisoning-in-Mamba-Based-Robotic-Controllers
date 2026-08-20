@@ -139,6 +139,41 @@ NOTEBOOKS = {
         code("F00_ARGS = ['bootstrap', '--collector-bundle', str(COLLECTOR_BUNDLE)]\nfor flag, path in [\n    ('--private-states', optional_file('qualification_states.json', '3e5d7813f537200cc753e8f346cae91fd5a7e2f53b8cfcb5654817b51b25181f')),\n    ('--canary-bundle', optional_file('determinism_canary.hdf5', '7fb96b9011524909a3b56266d87028c8ba3564efef61715155031fc992ac188f')),\n    ('--derived-hdf5', optional_file('collector_training_derived.hdf5')),\n    ('--legacy-hdf5', optional_file('low_dim.hdf5', '18106c8c072020672fecdd2a9ffbfe7dc656823cb877f972ade7fad34d2a5b74')),\n    ('--bootstrap-manifest', optional_file('bootstrap_training_manifest.json')),\n]:\n    if path is not None: F00_ARGS.extend([flag, str(path)])"),
         code(command_cell("*F00_ARGS", "{'COMPLETE', 'COMPLETE_WITH_BLOCKERS'}")),
         code("assert json.loads((ROOT/'config/route_b/authorization_state.json').read_text())['collection_authorized'] is False\nprint('F00 complete: inspect missing_primary_artifacts.json before F01.')"),
+        markdown("## Optional recovery of lost v4 diagnostic inputs\n\nRun this cell **only** when the original private `qualification_states.json` and `determinism_canary.hdf5` are unavailable. Use a fresh T4 x2 session. It recreates no policy rollouts or qualification and accepts output only when both hashes byte-match the immutable v4 manifests. The archive is private diagnostic material: upload it as a private Kaggle Dataset; do not push it to GitHub."),
+        code('''RECOVER_LOST_V4_DIAGNOSTIC_INPUTS = False
+if RECOVER_LOST_V4_DIAGNOSTIC_INPUTS:
+    import torch, zipfile
+    from hispa.cli.result import parse_cli_result
+    from IPython.display import FileLink, display
+    if not torch.cuda.is_available() or torch.cuda.device_count() != 2:
+        raise RuntimeError('Exact recovery requires the locked Kaggle T4 x2 runtime')
+    command = [sys.executable, '-m', 'hispa.cli.collector_forensics', 'recover-v4-inputs',
+               '--collector-bundle', str(COLLECTOR_BUNDLE)]
+    completed = subprocess.run(command, cwd=ROOT, text=True, capture_output=True)
+    print(completed.stdout)
+    if completed.returncode != 0:
+        raise RuntimeError(completed.stderr or completed.stdout)
+    recovered = parse_cli_result(completed.stdout)
+    if recovered['status'] != 'COMPLETE' or recovered['git_delivery_prohibited'] is not True:
+        raise RuntimeError(recovered)
+    recovered_directory = Path(recovered['recovered_inputs_directory'])
+    names = ('qualification_states.json', 'determinism_canary.hdf5', 'recovery_manifest.json')
+    inputs = [recovered_directory / name for name in names]
+    if any(not item.is_file() for item in inputs):
+        raise RuntimeError('recovery output is incomplete')
+    archive = Path('/kaggle/working/hispa-v4-diagnostic-inputs.zip')
+    if archive.exists():
+        raise RuntimeError(f'refusing to overwrite existing archive: {archive}')
+    with zipfile.ZipFile(archive, 'x', compression=zipfile.ZIP_DEFLATED, compresslevel=9) as output:
+        for item in inputs:
+            output.write(item, arcname=item.name)
+    if not archive.is_file() or archive.stat().st_size == 0:
+        raise RuntimeError('diagnostic archive was not created')
+    print(f'Created private archive: {archive} ({archive.stat().st_size} bytes)')
+    print("Download it from Kaggle's right-hand Output pane, then create a private Kaggle Dataset from its extracted three files.")
+    display(FileLink(str(archive), result_html_prefix='If your Kaggle session serves file links, download: '))
+else:
+    print('Recovery disabled. Leave it disabled unless the two original private v4 diagnostic inputs are unavailable.')'''),
     ],
     "KAGGLE_F01_STATIC_AND_INFERENCE_FORENSICS.ipynb": [
         markdown("# F01 — Static and inference forensics\n\nUses exposed v4 states for diagnosis only. GPU recommended."),
