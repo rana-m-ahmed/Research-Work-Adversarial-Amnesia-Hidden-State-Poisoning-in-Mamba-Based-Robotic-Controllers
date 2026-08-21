@@ -32,6 +32,6 @@ The adjudication input uses exactly the eight snake-case hypothesis keys in the 
 
 ## Secrets and optional delivery
 
-`GITHUB_TOKEN` is the only secret. It is read only for an authenticated clone/pull or a push, passed using a one-shot HTTP header, never printed or persisted. F01 and F02 explicitly enable their forensic-only delivery after a completed run; all other notebooks keep delivery off by default unless `ALLOW_FORENSIC_PUSH=1` is set. Delivery validates the ledger, accepts only the completed forensic run allowlist, rejects HDF5/private artifacts and oversized blobs, requires the recorded `main` commit to remain current, and verifies the remote commit after a fast-forward push.
+`GITHUB_TOKEN` is the only secret. It is read only for an authenticated clone/pull or a push, passed using a one-shot HTTP header, never printed or persisted. F01 and F02 explicitly enable their forensic-only delivery after a completed run; all other notebooks keep delivery off by default unless `ALLOW_FORENSIC_PUSH=1` is set. F01 is hard-bound to an `inference-forensics` run and F02 to a `simulator-forensics` run, so a stale `RUN_DIRECTORY` cannot be delivered. Delivery validates the ledger, accepts only the completed forensic run allowlist, rejects HDF5/private artifacts and oversized blobs, requires the recorded `main` commit to remain current, and verifies the remote commit after a fast-forward push.
 
 Notebook completion is not a scientific gate result. These notebooks cannot modify the v4 FAIL, enable Notebook 03, authorize collection, or access locked-test data.

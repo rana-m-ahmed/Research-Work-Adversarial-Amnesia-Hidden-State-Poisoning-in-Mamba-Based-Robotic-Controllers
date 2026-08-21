@@ -449,6 +449,19 @@ def test_notebooks_are_output_free_and_governed() -> None:
         compile("\n".join("".join(cell["source"]) for cell in code_cells), str(path), "exec")
 
 
+def test_auto_delivery_notebooks_bind_their_expected_producer_command() -> None:
+    notebook_dir = ROOT / "notebooks/collector_forensics"
+    expected = {
+        "KAGGLE_F01_STATIC_AND_INFERENCE_FORENSICS.ipynb": "EXPECTED_FORENSIC_COMMAND = 'inference-forensics'",
+        "KAGGLE_F02_SIMULATOR_FIRST_DIVERGENCE.ipynb": "EXPECTED_FORENSIC_COMMAND = 'simulator-forensics'",
+    }
+    for name, marker in expected.items():
+        payload = json.loads((notebook_dir / name).read_text(encoding="utf-8"))
+        text = "".join("".join(cell["source"]) for cell in payload["cells"])
+        assert marker in text
+        assert "refusing to deliver stale or wrong forensic run" in text
+
+
 def test_v5_draft_excludes_old_states_and_authorization() -> None:
     draft = ROOT / "protocol/v5.0-draft"
     state = json.loads((draft / "authorization_state_draft.json").read_text(encoding="utf-8"))

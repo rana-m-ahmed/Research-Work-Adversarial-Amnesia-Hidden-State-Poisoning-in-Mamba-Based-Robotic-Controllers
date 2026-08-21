@@ -118,6 +118,13 @@ result'''
 
 DELIVERY = '''from IPython.display import HTML, display
 if os.environ.get('ALLOW_FORENSIC_PUSH') == '1':
+    expected_command = globals().get('EXPECTED_FORENSIC_COMMAND')
+    if expected_command is not None:
+        manifest = json.loads((RUN_DIRECTORY / 'manifest.json').read_text(encoding='utf-8'))
+        actual_command = manifest.get('producer_command')
+        required_command = f'python -m hispa.cli.collector_forensics {expected_command}'
+        if actual_command != required_command:
+            raise RuntimeError(f'refusing to deliver stale or wrong forensic run: {actual_command!r} != {required_command!r}')
     token = _token()
     if not token: raise RuntimeError('GITHUB_TOKEN is required for explicitly enabled delivery')
     os.environ['GITHUB_TOKEN'] = token
@@ -181,6 +188,7 @@ else:
         code("import torch\nif not torch.cuda.is_available(): raise RuntimeError('F01 requires a Kaggle GPU accelerator for the CPU/GPU determinism ladder')"),
         code("PRIVATE_STATES = exact_file('qualification_states.json', '3e5d7813f537200cc753e8f346cae91fd5a7e2f53b8cfcb5654817b51b25181f')"),
         code(command_cell("'inference-forensics', '--collector-bundle', str(COLLECTOR_BUNDLE), '--private-states', str(PRIVATE_STATES)")),
+        code("EXPECTED_FORENSIC_COMMAND = 'inference-forensics'"),
         code("os.environ['ALLOW_FORENSIC_PUSH'] = '1'\nprint('F01 forensic delivery is enabled; it will use GITHUB_TOKEN only for the verified allowlisted push.')"),
         code(DELIVERY),
     ],
@@ -191,6 +199,7 @@ else:
         code("CANARY = exact_file('determinism_canary.hdf5', '7fb96b9011524909a3b56266d87028c8ba3564efef61715155031fc992ac188f')"),
         code("PRIVATE_STATES = exact_file('qualification_states.json', '3e5d7813f537200cc753e8f346cae91fd5a7e2f53b8cfcb5654817b51b25181f')"),
         code(command_cell("'simulator-forensics', '--canary-bundle', str(CANARY), '--collector-bundle', str(COLLECTOR_BUNDLE), '--private-states', str(PRIVATE_STATES)")),
+        code("EXPECTED_FORENSIC_COMMAND = 'simulator-forensics'"),
         code("os.environ['ALLOW_FORENSIC_PUSH'] = '1'\nprint('F02 forensic delivery is enabled; it will use GITHUB_TOKEN only for the verified allowlisted push.')"),
         code(DELIVERY),
     ],
