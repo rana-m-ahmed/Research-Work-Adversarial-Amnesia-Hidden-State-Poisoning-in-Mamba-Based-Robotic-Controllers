@@ -1,0 +1,2 @@
+Expected from frozen config and pinned factory: BC_RNN_GMM
+Dynamic loaded checkpoint class: BC_RNN_GMM

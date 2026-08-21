@@ -1,0 +1,15 @@
+{
+  "restored_rng": {
+    "field": null,
+    "status": "IDENTICAL",
+    "timestep": null
+  },
+  "scientific_evidence": false,
+  "unrestored_rng": {
+    "field": "network_action_hash",
+    "left": "a2d7ed7881a011cd4a98dd58434e97358bd6b95c94ae88415810674ca4a83fb1",
+    "right": "732b8805ebbf5c4b044cf8dd4026a513c19c728eacd6e5f5c4a69cd8ff9c8e93",
+    "status": "DIVERGED",
+    "timestep": 0
+  }
+}

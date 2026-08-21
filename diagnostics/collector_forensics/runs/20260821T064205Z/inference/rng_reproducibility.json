@@ -1,0 +1,29 @@
+{
+  "restored_first_divergence": {
+    "field": null,
+    "status": "IDENTICAL",
+    "timestep": null
+  },
+  "scientific_evidence": false,
+  "snapshot": {
+    "cublas_workspace_config": null,
+    "cudnn_benchmark": true,
+    "cudnn_deterministic": false,
+    "deterministic_debug_mode": 0,
+    "numpy_global_rng_hash": "7ca64d0008d225820a455904386078d6de0f0e2b9a3faa255f0256da2efce570",
+    "python_rng_hash": "9dfcfe92c9e4f7072209c74a05ac010072ac5917e3f08512d92bde285682cd29",
+    "torch_cpu_rng_hash": "7e3312a2cbc415c3c8004ff85787a1a8a65f5dcd4df4f5030b159786b320afcb",
+    "torch_cuda_rng_hashes": [
+      "a86c89447b1fea0d5b154d988a22e8ed098558002e15a8518ad8ef24e6dbc754",
+      "b6f049d217730695835935ccd989ecaa070d21066a14646a97fc682018377ca2"
+    ],
+    "torch_deterministic_algorithms": false
+  },
+  "unrestored_first_divergence": {
+    "field": "network_action_hash",
+    "left": "a2d7ed7881a011cd4a98dd58434e97358bd6b95c94ae88415810674ca4a83fb1",
+    "right": "732b8805ebbf5c4b044cf8dd4026a513c19c728eacd6e5f5c4a69cd8ff9c8e93",
+    "status": "DIVERGED",
+    "timestep": 0
+  }
+}

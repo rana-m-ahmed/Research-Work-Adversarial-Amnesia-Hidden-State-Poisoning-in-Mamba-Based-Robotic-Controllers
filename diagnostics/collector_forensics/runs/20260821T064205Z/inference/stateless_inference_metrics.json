@@ -1,0 +1,76 @@
+{
+  "conditions": {
+    "highest_probability_component_mean": {
+      "first_divergence": {
+        "field": null,
+        "status": "IDENTICAL",
+        "timestep": null
+      },
+      "identical": true,
+      "mode": "highest_probability_component_mean",
+      "repetitions": 10,
+      "rng_restored": false,
+      "trace_hashes": [
+        "de9474cbbbf50eb8b492ef45228dd2efb0334ee890209bce288a9f3e7ebe6ed0",
+        "de9474cbbbf50eb8b492ef45228dd2efb0334ee890209bce288a9f3e7ebe6ed0",
+        "de9474cbbbf50eb8b492ef45228dd2efb0334ee890209bce288a9f3e7ebe6ed0",
+        "de9474cbbbf50eb8b492ef45228dd2efb0334ee890209bce288a9f3e7ebe6ed0",
+        "de9474cbbbf50eb8b492ef45228dd2efb0334ee890209bce288a9f3e7ebe6ed0",
+        "de9474cbbbf50eb8b492ef45228dd2efb0334ee890209bce288a9f3e7ebe6ed0",
+        "de9474cbbbf50eb8b492ef45228dd2efb0334ee890209bce288a9f3e7ebe6ed0",
+        "de9474cbbbf50eb8b492ef45228dd2efb0334ee890209bce288a9f3e7ebe6ed0",
+        "de9474cbbbf50eb8b492ef45228dd2efb0334ee890209bce288a9f3e7ebe6ed0",
+        "de9474cbbbf50eb8b492ef45228dd2efb0334ee890209bce288a9f3e7ebe6ed0"
+      ]
+    },
+    "production_restored": {
+      "first_divergence": {
+        "field": null,
+        "status": "IDENTICAL",
+        "timestep": null
+      },
+      "identical": true,
+      "mode": "production",
+      "repetitions": 10,
+      "rng_restored": true,
+      "trace_hashes": [
+        "48dfa5e8463ea05565aee12e75c6100c52400c6c1c18512eaba06c9033ced986",
+        "48dfa5e8463ea05565aee12e75c6100c52400c6c1c18512eaba06c9033ced986",
+        "48dfa5e8463ea05565aee12e75c6100c52400c6c1c18512eaba06c9033ced986",
+        "48dfa5e8463ea05565aee12e75c6100c52400c6c1c18512eaba06c9033ced986",
+        "48dfa5e8463ea05565aee12e75c6100c52400c6c1c18512eaba06c9033ced986",
+        "48dfa5e8463ea05565aee12e75c6100c52400c6c1c18512eaba06c9033ced986",
+        "48dfa5e8463ea05565aee12e75c6100c52400c6c1c18512eaba06c9033ced986",
+        "48dfa5e8463ea05565aee12e75c6100c52400c6c1c18512eaba06c9033ced986",
+        "48dfa5e8463ea05565aee12e75c6100c52400c6c1c18512eaba06c9033ced986",
+        "48dfa5e8463ea05565aee12e75c6100c52400c6c1c18512eaba06c9033ced986"
+      ]
+    },
+    "production_unrestored": {
+      "first_divergence": {
+        "field": "network_action_hash",
+        "left": "0e6b88ca6d8ce0fe00e4abf09f39e555610bac8fcda9656d92961cebd97598bc",
+        "right": "8061f3bad2c1bc5c36c08afc4b12268b7f8d36675fbc80e331c7a00dca6352f4",
+        "status": "DIVERGED",
+        "timestep": 0
+      },
+      "identical": false,
+      "mode": "production",
+      "repetitions": 10,
+      "rng_restored": false,
+      "trace_hashes": [
+        "241a96c54cfa7c05c85b8048e0f49a6fdc6fd6b0073f06622264556e3920db4c",
+        "5050d309b7df7855c6fee512aee974b67ec1313c36906a064d5b3aa23c9306b3",
+        "a82de985aef940e0e4e183d0ca12f76a5aa678b88fcabde07f3a20009b8459c8",
+        "b83c082a72b447324b103902d196da9919c79bec57f71426f2fd3dd3c9582fed",
+        "1422c545c4873f913285faa7d93713f4cdf3710a3d8f547652fa3167c50d5726",
+        "4b7e0d1954395be7665ba2e64b297ce3ef34a182bba1ce0cc99ed25e92415b43",
+        "b23701958475dbdd0da8a2fa59e7b2a18e708093898919ed0cc1261723112982",
+        "51bd9ede9e213d895f188b4e11253d3376facbd57c8c33edbd5dcf5d4ee5a57b",
+        "77744716790bfe2acc5895bbd9685ab4c667269c9bd81623080b1782cadb0951",
+        "cd0e98032a447d2f3d9226a82136e5cc32cecf78a690c88e35cec95675304f63"
+      ]
+    }
+  },
+  "scientific_evidence": false
+}
