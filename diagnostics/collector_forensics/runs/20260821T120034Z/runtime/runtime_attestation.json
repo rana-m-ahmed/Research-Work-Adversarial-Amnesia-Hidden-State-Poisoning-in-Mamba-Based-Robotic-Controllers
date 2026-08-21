@@ -1,0 +1,4905 @@
+{
+  "complete_runtime_capture": {
+    "cuda": {
+      "cuda_runtime": "12.8",
+      "cudnn": 91002,
+      "gpu_available": true,
+      "torch": "2.10.0+cu128"
+    },
+    "gpu_and_driver": [
+      "Tesla T4, 580.159.04",
+      "Tesla T4, 580.159.04"
+    ],
+    "installed": {
+      "mujoco": "3.2.3",
+      "robomimic": "0.4.0",
+      "robosuite": "1.5.1"
+    },
+    "kernel": "6.12.90+",
+    "libc": [
+      "glibc",
+      "2.35"
+    ],
+    "os_release": "PRETTY_NAME=\"Ubuntu 22.04.5 LTS\"\nNAME=\"Ubuntu\"\nVERSION_ID=\"22.04\"\nVERSION=\"22.04.5 LTS (Jammy Jellyfish)\"\nVERSION_CODENAME=jammy\nID=ubuntu\nID_LIKE=debian\nHOME_URL=\"https://www.ubuntu.com/\"\nSUPPORT_URL=\"https://help.ubuntu.com/\"\nBUG_REPORT_URL=\"https://bugs.launchpad.net/ubuntu/\"\nPRIVACY_POLICY_URL=\"https://www.ubuntu.com/legal/terms-and-policies/privacy-policy\"\nUBUNTU_CODENAME=jammy\n",
+    "packages": [
+      {
+        "name": "a2a-sdk",
+        "record_sha256": "16c1b25cf750962e49976036e9d967e8e41488d1f18fb6a6719d622f7cf44e43",
+        "version": "0.3.26"
+      },
+      {
+        "name": "absl-py",
+        "record_sha256": "a2eb65083da61896f756542bf299639e35fb35ea34bdefa4a6d3f45ad2ee17c4",
+        "version": "1.4.0"
+      },
+      {
+        "name": "accelerate",
+        "record_sha256": "5b3c861069c5292c6a6b60d4918fcf50d57818a480835bc6c5d0e6eb4d83e1c5",
+        "version": "1.13.0"
+      },
+      {
+        "name": "access",
+        "record_sha256": "69b1f5f2318267726d6ee12cc711cc5f4d7954bd76d62abc0ad09674dd638357",
+        "version": "1.1.10.post3"
+      },
+      {
+        "name": "affine",
+        "record_sha256": "607db9f9da4db32f8d04151a65ccbca35d54631b9d7b22a11fdcb5fb1ef6d0f6",
+        "version": "2.4.0"
+      },
+      {
+        "name": "aiofiles",
+        "record_sha256": "79b4492fdfb631cda283b5cee31f7f7ba0ac71a7db3bcb16c76bc590acbaf79b",
+        "version": "22.1.0"
+      },
+      {
+        "name": "aiohappyeyeballs",
+        "record_sha256": "b4935c6efbf4163023b59715e3b481f2cbae9d20e36670ab17c05dee52fc9c99",
+        "version": "2.6.1"
+      },
+      {
+        "name": "aiohttp",
+        "record_sha256": "9905471042408711dbee0b5ded921bdc4ac879cdcef31fcc8a3e61ef86caaa10",
+        "version": "3.13.5"
+      },
+      {
+        "name": "aiosignal",
+        "record_sha256": "b9a6cd07dac78298d856613e8140b7da26b20506ed07747802bd513bf9b3ea35",
+        "version": "1.4.0"
+      },
+      {
+        "name": "aiosqlite",
+        "record_sha256": "3cfec6119ae7c92e553e6ebef7559c8f57d12d6f2673bee22c2f9b08dd571d59",
+        "version": "0.22.1"
+      },
+      {
+        "name": "alabaster",
+        "record_sha256": "df5b67cc14b2690b6ff10778ddfa575f781a46c7363f5baf5a72e9882e97777a",
+        "version": "1.0.0"
+      },
+      {
+        "name": "albucore",
+        "record_sha256": "79caba240336d13ae20888d1c8cb433885d75a3d935a8ea0bb35c556abc78e0d",
+        "version": "0.0.24"
+      },
+      {
+        "name": "albumentations",
+        "record_sha256": "f23587ffd9f2d4526775e77eb944eda66981328593f8d499da3e94ccf3627712",
+        "version": "2.0.8"
+      },
+      {
+        "name": "ale-py",
+        "record_sha256": "cec684570a601773b2dcb23b30808d42468a31a544b997672fe227c34495a2dc",
+        "version": "0.11.2"
+      },
+      {
+        "name": "alembic",
+        "record_sha256": "d86880c0c5efed7c9181f55c5a96fb63425e2986161cafa4e450314a4873f342",
+        "version": "1.18.4"
+      },
+      {
+        "name": "altair",
+        "record_sha256": "4fcbcd96699cee5e30fd443d0ba2496340608929213d39df35548fe744910678",
+        "version": "5.5.0"
+      },
+      {
+        "name": "annotated-doc",
+        "record_sha256": "1d924fb80688852ae450acc786e6fcd63a752dd045e2f1e4ec7341367fac06a8",
+        "version": "0.0.4"
+      },
+      {
+        "name": "annotated-types",
+        "record_sha256": "5bb4f1ca72420634ebd566dafd9d5fbce3051b0c1c1d13980f6ceeb5c4dbb843",
+        "version": "0.7.0"
+      },
+      {
+        "name": "antlr4-python3-runtime",
+        "record_sha256": "f5e1a9f46375284504f6c48e2431ae857f13435b562487d49f2adfd1a44f9857",
+        "version": "4.9.3"
+      },
+      {
+        "name": "anyio",
+        "record_sha256": "5d19a4761ae4d4a40d0297e51bc7833cc5539b279107bb7e7f29bd4b40157c19",
+        "version": "4.13.0"
+      },
+      {
+        "name": "anywidget",
+        "record_sha256": "7f3751f185842e2a8bac65865e4294582dd24c82c11cdc94f868c0ba6abbb944",
+        "version": "0.9.21"
+      },
+      {
+        "name": "apsw",
+        "record_sha256": "7a17a6a011f9361ee1aef2d978148518ff10b95516da7bcb2cb0e2742df0e254",
+        "version": "3.53.0.0"
+      },
+      {
+        "name": "apswutils",
+        "record_sha256": "33b703fe584246e6e06eb1d1226bdb099c861abcb7a430c86406f4a472326601",
+        "version": "0.1.2"
+      },
+      {
+        "name": "argon2-cffi",
+        "record_sha256": "8377684d785a60355da086bcb4443a473dde7b79ad81f17133580c20dc018c4b",
+        "version": "25.1.0"
+      },
+      {
+        "name": "argon2-cffi-bindings",
+        "record_sha256": "88ad4282811daf0f53c070b33219b55956e774917c43683f4d2d59633bbf5333",
+        "version": "25.1.0"
+      },
+      {
+        "name": "args",
+        "record_sha256": "3a3089304da28e3052972192d64af4ae19c6293709bcaa30c28883a996e488c4",
+        "version": "0.1.0"
+      },
+      {
+        "name": "array_record",
+        "record_sha256": "b4ed8c62588f49bc3dfc478561a76b78c6be28513ba1a0ea71c7e2fd55518915",
+        "version": "0.8.3"
+      },
+      {
+        "name": "arrow",
+        "record_sha256": "887d9d15d6c5ee5ffe2d8a690c69e2bea1b5b0f913f2ccefe5001950e1aad143",
+        "version": "1.4.0"
+      },
+      {
+        "name": "arviz",
+        "record_sha256": "3fa05f09203269fb47ac69106c65c6e0edecff37b0bf5e82c9e4581cc0474df6",
+        "version": "0.22.0"
+      },
+      {
+        "name": "asn1crypto",
+        "record_sha256": "c8e90c21fbd4813732e1a13c666ee5d29e12dd27ab2332665c3797e8c7ce02b2",
+        "version": "1.5.1"
+      },
+      {
+        "name": "astropy",
+        "record_sha256": "9a37720cddbf09e016a1666e7867d52019dee77d866285f5bbfb00012c075b46",
+        "version": "7.2.0"
+      },
+      {
+        "name": "astropy-iers-data",
+        "record_sha256": "d34a9ea26753f85e5319d413d184cde9bc73a0a9ae98ce2a078623b33aac8abc",
+        "version": "0.2026.4.20.0.58.15"
+      },
+      {
+        "name": "asttokens",
+        "record_sha256": "4981cb23eace7ec92438deb8f0f4413e1c1c6e9c7db0ead827d7b359369544bf",
+        "version": "3.0.1"
+      },
+      {
+        "name": "astunparse",
+        "record_sha256": "ae94f5dafc901c88947dacc17f2278272cc84912987756ee1220d6451808c773",
+        "version": "1.6.3"
+      },
+      {
+        "name": "atpublic",
+        "record_sha256": "4cd4d5ac8dec241d5b5de5c41571706d664e6ae8d7b95e1889fd45f71a1ac9b8",
+        "version": "5.1"
+      },
+      {
+        "name": "attrs",
+        "record_sha256": "6b0b326d4b4ee0fac27909ac7cbb066fc4bdf8e93d87031e27e770db059e5a04",
+        "version": "26.1.0"
+      },
+      {
+        "name": "audioread",
+        "record_sha256": "428a76bab1ef230dd97d88e7214f179a230b05491d68f191bd61d216f31a8fe2",
+        "version": "3.1.0"
+      },
+      {
+        "name": "Authlib",
+        "record_sha256": "064000b2b5afec6dc4ffbcedc042b43e887d446b5e2116e86b688fdecfdd804f",
+        "version": "1.6.11"
+      },
+      {
+        "name": "autograd",
+        "record_sha256": "eb42e145e26e71c9375c354af231d8366329ea26536865127925dcf8c6ab8681",
+        "version": "1.8.0"
+      },
+      {
+        "name": "babel",
+        "record_sha256": "92de5a69e1281c0648982df77f46e6eb7b5393703e3734cba8f3570e21d0b2f3",
+        "version": "2.18.0"
+      },
+      {
+        "name": "backcall",
+        "record_sha256": "a3bef136c6b5508701e06766e3108f8ee9c76915df7606d31e1009dcf35e7192",
+        "version": "0.2.0"
+      },
+      {
+        "name": "bayesian-optimization",
+        "record_sha256": "dea0ae6592252897d597ae4d92868770cbc4cceb31fb0bcc2abfb854b6be9ce8",
+        "version": "3.3.0"
+      },
+      {
+        "name": "beartype",
+        "record_sha256": "d5e80d797ee503615ddec0d396af205b9bfc911c978925cbf719945343ac1f23",
+        "version": "0.22.9"
+      },
+      {
+        "name": "beautifulsoup4",
+        "record_sha256": "1ed40e5d5431ac59bf2ceac1016a9d1d6eea029607900fef0e49f4b18d76b0f8",
+        "version": "4.13.5"
+      },
+      {
+        "name": "betterproto",
+        "record_sha256": "3fc50cf30c656b6e8390f7f08188ff7c636986284c16b9657c1eefc00a7fce18",
+        "version": "2.0.0b6"
+      },
+      {
+        "name": "bigframes",
+        "record_sha256": "512825edab88b59995c57740d40f5b83b3fee48a1bda5a0b08c3061efebedf19",
+        "version": "2.39.0"
+      },
+      {
+        "name": "bigquery-magics",
+        "record_sha256": "66a2f360ed505c3cef21f458d2e21580353ba722e7f5e83eea1616f5e658717a",
+        "version": "0.14.0"
+      },
+      {
+        "name": "black",
+        "record_sha256": "67600414d0b7d6ea268b578702e02e551a5a4a857be440ecdec01f4288385209",
+        "version": "26.5.1"
+      },
+      {
+        "name": "blake3",
+        "record_sha256": "fcdc67ec314b5b4c9854bcab77966bb8ab3f9993eda92a4cb88e7057356c9d72",
+        "version": "1.0.9"
+      },
+      {
+        "name": "bleach",
+        "record_sha256": "8cc98171a5e22280c461b6f5b8bdb1ef0afda7fa215aa070c1821b70e0878fef",
+        "version": "6.3.0"
+      },
+      {
+        "name": "blinker",
+        "record_sha256": "UNRESOLVED",
+        "version": "1.4"
+      },
+      {
+        "name": "blinker",
+        "record_sha256": "b7152f1474f715b54131cc64bb4c1e5fea3acf74ee3bc611e0e5a3100ab3b2c0",
+        "version": "1.9.0"
+      },
+      {
+        "name": "blis",
+        "record_sha256": "46f4b76a1f1acc0dbd6ebb30955f43881304a4e8c53b7c913c1641bcbc21de00",
+        "version": "1.3.3"
+      },
+      {
+        "name": "blobfile",
+        "record_sha256": "f778c5996851622ab32470965b82d5bd415d49a45ecdb30efcf6a4f12fff4596",
+        "version": "3.2.0"
+      },
+      {
+        "name": "blosc2",
+        "record_sha256": "106a1b8d2f0f55a453c9de79f72daced0ed8353d507eedf5e7994311b246a41b",
+        "version": "4.1.2"
+      },
+      {
+        "name": "bokeh",
+        "record_sha256": "754c2facb3502237b49a1dedbe823ecbcf4bd91bbf9b9a6810c1ae3b1ae53b2a",
+        "version": "3.8.2"
+      },
+      {
+        "name": "Boruta",
+        "record_sha256": "b7dd6ec1b88464399a94ee031ea15293d228ad40167b2d2dc688c189e328fe98",
+        "version": "0.4.3"
+      },
+      {
+        "name": "boto3",
+        "record_sha256": "f263a07b49a50ec45b1ca06cc692c858e28d41afefc8458d7c4c2796508d9d93",
+        "version": "1.43.36"
+      },
+      {
+        "name": "botocore",
+        "record_sha256": "094b5ead60c76f1ee196c7b8197f5b202ca85ec0051028e9c6161b1821230703",
+        "version": "1.43.36"
+      },
+      {
+        "name": "Bottleneck",
+        "record_sha256": "0b6ab1a661eda71405ba01c8e8f6a3d86faf51a1ebddd565accd5502b3a12531",
+        "version": "1.4.2"
+      },
+      {
+        "name": "bqplot",
+        "record_sha256": "0fa830bf0e1fa51ceef4c5e2d81eb2640f73894de058cfc03de2b1427625a9a9",
+        "version": "0.12.45"
+      },
+      {
+        "name": "branca",
+        "record_sha256": "eb58f2c42b3b3044fadf7cbf0913d02a58d663f698bb60c10f5069bdcd308741",
+        "version": "0.8.2"
+      },
+      {
+        "name": "brotli",
+        "record_sha256": "f67bb5f992e1041354373a93e02744e8d292a96ed020596e56c2a0436d580758",
+        "version": "1.2.0"
+      },
+      {
+        "name": "build",
+        "record_sha256": "74d334bcbff83debe85525b3dce44ef911fa06958b781bd0f0f01c1f820e6d04",
+        "version": "1.5.0"
+      },
+      {
+        "name": "cachebox",
+        "record_sha256": "0be0e7cf201d621c1c535f8927e95e55a2a2d4c5e9c779edfd433a9ddabbc0ad",
+        "version": "5.2.3"
+      },
+      {
+        "name": "CacheControl",
+        "record_sha256": "93bae872635d7541c8deed192ede3d08aad4efe7a31a32a5450a4a599ce6a980",
+        "version": "0.14.4"
+      },
+      {
+        "name": "cachetools",
+        "record_sha256": "fb206f41f771fed405c74b97dd36b78786354ced23de93d2f2ef38d392158b1b",
+        "version": "6.2.6"
+      },
+      {
+        "name": "Cartopy",
+        "record_sha256": "1d02f8bef5d166b507fc4b079952e8fba1d2e9e3a4067c00305c74c791ae3ae5",
+        "version": "0.25.0"
+      },
+      {
+        "name": "catalogue",
+        "record_sha256": "f37343a43010f7711b3c98160b6a746cdd85af6b7450fb7e754779cde526234b",
+        "version": "2.0.10"
+      },
+      {
+        "name": "catboost",
+        "record_sha256": "8356b4289abf53c68d30d960559a979be6dd78b51360dfbccfc6baae6dea5305",
+        "version": "1.2.10"
+      },
+      {
+        "name": "category_encoders",
+        "record_sha256": "7af00528afc8b8db144402b411e816b47a836c38c20ce2ae94da68f43100c5ca",
+        "version": "2.9.0"
+      },
+      {
+        "name": "certifi",
+        "record_sha256": "e1a60a1fad94c4d8be94cd14ade2554991d96b969c56cf479d09cb270e84bcf0",
+        "version": "2026.4.22"
+      },
+      {
+        "name": "cesium",
+        "record_sha256": "5ab0ca2f2fbde2d066b3467a5b66076bafec875e15072d745c590721f696d0d1",
+        "version": "0.12.4"
+      },
+      {
+        "name": "cffi",
+        "record_sha256": "9d78802828bdcf6bc7b8ca907af54cea1db7007902b682982ed4097d40625972",
+        "version": "2.0.0"
+      },
+      {
+        "name": "chardet",
+        "record_sha256": "2e4c41a142bcbb3b108e573540fc215f60bca734d83113aa2b9640a754f96830",
+        "version": "5.2.0"
+      },
+      {
+        "name": "charset-normalizer",
+        "record_sha256": "7d45bc7851399bbd8f3693fbc44d7124972810123bd7711a54314816daa0f44b",
+        "version": "3.4.7"
+      },
+      {
+        "name": "chex",
+        "record_sha256": "ea5cc40eb8e27fbbaf1b766ea12b2f3cec9bfe2a0e9fe2611c1f18544e30af6f",
+        "version": "0.1.90"
+      },
+      {
+        "name": "clarabel",
+        "record_sha256": "e3a2e4d34e97eb19cca3fdfc6c80cd7a916315aad5e988aa1224f8626b109c21",
+        "version": "0.11.1"
+      },
+      {
+        "name": "click",
+        "record_sha256": "82d722059abda728c389e4a535ff870ca3c414d6d91be7db61cad9310cac398f",
+        "version": "8.3.3"
+      },
+      {
+        "name": "click-plugins",
+        "record_sha256": "0cfa1e59a346bdf1fb0bf729c55f55863b0c143827f660e3c5a553ef9cad2af4",
+        "version": "1.1.1.2"
+      },
+      {
+        "name": "cligj",
+        "record_sha256": "e37a2618350dfd21d1f9b784af0ac04afdd6afff0588ec3c733503602ec27950",
+        "version": "0.7.2"
+      },
+      {
+        "name": "clint",
+        "record_sha256": "5e082b388099d5db51948fc810a73e1219a7332790fbef2b2f9f1265fd4ff477",
+        "version": "0.5.1"
+      },
+      {
+        "name": "cloudpathlib",
+        "record_sha256": "469fc731271a1d955efd1aac9577293faec1aadcf73d0a357c13644bf3e21a44",
+        "version": "0.23.0"
+      },
+      {
+        "name": "cloudpickle",
+        "record_sha256": "a24820e3d3ea3f0fb210f58b84abb5450a94cc649e573a9a0a69354afc6fa1de",
+        "version": "3.1.2"
+      },
+      {
+        "name": "cmake",
+        "record_sha256": "29b63bab1729ffee314d9db79039499e2ddfd42462bfc6d19649e289d61c7ce9",
+        "version": "3.31.10"
+      },
+      {
+        "name": "cmdstanpy",
+        "record_sha256": "29c566101be8663f245e44cf495d64830f6e3d912f92a69d9d9678ed4d65da4d",
+        "version": "1.3.0"
+      },
+      {
+        "name": "colorama",
+        "record_sha256": "88413e126edc8a81419b409279ef89424081f27bccd4aeec0140d6f03f1ade7f",
+        "version": "0.4.6"
+      },
+      {
+        "name": "colorcet",
+        "record_sha256": "a81afa90d1877bd57129de840af7bee3dec78da2ce9b110de2c4e9ba1ee30366",
+        "version": "3.1.0"
+      },
+      {
+        "name": "colorlog",
+        "record_sha256": "3d2e3dde5918051eacbe36c36aadd2cd6ac85d9bec1d1f74067768de04befbc9",
+        "version": "6.10.1"
+      },
+      {
+        "name": "colorlover",
+        "record_sha256": "4fdb93b0db928a45d359b6df9689f15ad9411a59cb0b983643fafa223b54edfa",
+        "version": "0.3.0"
+      },
+      {
+        "name": "comm",
+        "record_sha256": "d4854a07c72d25313dfa1c7322a12a09455a57adbf66939d785aeb8f07b79ee5",
+        "version": "0.2.3"
+      },
+      {
+        "name": "community",
+        "record_sha256": "7780a7d35f25866728bf52756c40e38f1435752474758fb9f4d1317b851a2ab8",
+        "version": "1.0.0b1"
+      },
+      {
+        "name": "confection",
+        "record_sha256": "aef72243167982e43b1a377cc01dd6c09cb90824256b48ae5c024dcffda4c254",
+        "version": "1.3.3"
+      },
+      {
+        "name": "ConfigSpace",
+        "record_sha256": "2e0e221d37b36c0d76c16fdb10a6362eb810061f073bfdbddb00dd1fabaf901d",
+        "version": "1.2.2"
+      },
+      {
+        "name": "cons",
+        "record_sha256": "68aa6bf48d6fc35b1dd292d9571c859e3d0313f31de870d43b4fba32441569a5",
+        "version": "0.4.7"
+      },
+      {
+        "name": "contourpy",
+        "record_sha256": "b0fd23e6bceaf821a5069943a104623c591ea0c4ce69fcfd6f975f102e02cc74",
+        "version": "1.3.3"
+      },
+      {
+        "name": "coverage",
+        "record_sha256": "91e55b1a758a30e93f1fc3a380dc48fed100d6338fd733a6a8680c1a76637244",
+        "version": "7.14.3"
+      },
+      {
+        "name": "cramjam",
+        "record_sha256": "e0a1fa562f49343bc972a51267ef441aa7927ec4d2e8790164ed25c80a7e17dc",
+        "version": "2.11.0"
+      },
+      {
+        "name": "cryptography",
+        "record_sha256": "UNRESOLVED",
+        "version": "3.4.8"
+      },
+      {
+        "name": "cryptography",
+        "record_sha256": "2849b47c74fb63b03f9690dff51cb2e6e44371a40a853ea9bd5dfe0111f10e9c",
+        "version": "43.0.3"
+      },
+      {
+        "name": "cucim-cu12",
+        "record_sha256": "a318dad7f4138d59f5473f814caf5bdfb504edc19b0996e3a5e4bcf52794660f",
+        "version": "26.2.0"
+      },
+      {
+        "name": "cuda-bindings",
+        "record_sha256": "c6335f8fae839c00d1dfde65c79ceec0c6ac4db972012491e5eece5101365440",
+        "version": "12.9.4"
+      },
+      {
+        "name": "cuda-core",
+        "record_sha256": "43f7541f9cc3b63a4fe350ad710d56636d6cd7e611ef48863da7c3f299efe206",
+        "version": "0.3.2"
+      },
+      {
+        "name": "cuda-pathfinder",
+        "record_sha256": "ee27f73400d714eebfcd95e9b56ca80afc0c41314b4575d23f6cb06a268e0ad1",
+        "version": "1.5.3"
+      },
+      {
+        "name": "cuda-python",
+        "record_sha256": "02d4ecf203214d13e87313824d6d5bd1c42428e6562d2c280f18fd084d039396",
+        "version": "12.9.4"
+      },
+      {
+        "name": "cuda-toolkit",
+        "record_sha256": "e0c13d04c5856e4eba9cafca3cc67db7687f9b050221811e5a883c52a62fff97",
+        "version": "12.8.1"
+      },
+      {
+        "name": "cudf-cu12",
+        "record_sha256": "2331dde82d05448051188034a9c4132ca81d06454a204b8ec97fd77365480ba7",
+        "version": "26.2.1"
+      },
+      {
+        "name": "cudf-polars-cu12",
+        "record_sha256": "5f9d8412493edc84eefa072061ce43146bc420b09e341551d6459134af0e8005",
+        "version": "26.2.1"
+      },
+      {
+        "name": "cufflinks",
+        "record_sha256": "add59c9c98bfc9011eadf1192cfa477ad3b18752d1195d98de1ebaee85e7d322",
+        "version": "0.17.3"
+      },
+      {
+        "name": "cuml-cu12",
+        "record_sha256": "94dc415d4f2e002aff0996ab3ff65614a71554586f506fb1399ecc577ad51719",
+        "version": "26.2.0"
+      },
+      {
+        "name": "cupy-cuda12x",
+        "record_sha256": "f1c48d1ed351f3cabfc0171ca7ddb51beef79420a4627ad313970d1f0479f310",
+        "version": "14.0.1"
+      },
+      {
+        "name": "curl_cffi",
+        "record_sha256": "d5e65d517b3231fd6d5836690d615749f91cef4e20a072fa672dd55078c52d8a",
+        "version": "0.15.0"
+      },
+      {
+        "name": "cuvs-cu12",
+        "record_sha256": "fc29587b6a165a23ee0dd38828180344211932e11e598cae3d233c4a280cf1ec",
+        "version": "26.2.0"
+      },
+      {
+        "name": "cvxopt",
+        "record_sha256": "86d03fa9a0417d6a47edd99e2742fb387a60fb5b61fdee78a8f1841c6edc6400",
+        "version": "1.3.2"
+      },
+      {
+        "name": "cvxpy",
+        "record_sha256": "95d4712185cde6f299446c21d5e27bd5b03f04344ed33be120cee0e810c9b3df",
+        "version": "1.6.7"
+      },
+      {
+        "name": "cycler",
+        "record_sha256": "cbcbee5f18d75bd4935199b135aa33c3ed62df14991110a35c428883798d7979",
+        "version": "0.12.1"
+      },
+      {
+        "name": "cyipopt",
+        "record_sha256": "b4d9ef1576b0510c90fc9e9966e3d80b8f53f8cb6ffad1187815d34205b1f56d",
+        "version": "1.5.0"
+      },
+      {
+        "name": "cymem",
+        "record_sha256": "0d6439ca0433174491ae6fdb2c2851b4fed0f7c1a294d4ebd6d580f12caceaca",
+        "version": "2.0.13"
+      },
+      {
+        "name": "Cython",
+        "record_sha256": "1650f6f28985bb025a8291bfc8149a5c6075c6fd1a0eaf580dc97aaaf9bbbcca",
+        "version": "3.0.12"
+      },
+      {
+        "name": "cytoolz",
+        "record_sha256": "a352c2f41befafbe407d8d152aa4ad314bab5ce2147476877b64f34c2b4ece5b",
+        "version": "1.1.0"
+      },
+      {
+        "name": "dacite",
+        "record_sha256": "1ce6de5cdf2ed6e0fe532be2c89733d4d2f7f86ed0b1b4cf859d1eb7abd4dd74",
+        "version": "1.9.2"
+      },
+      {
+        "name": "daqp",
+        "record_sha256": "ee652711a7ec579e2bbdaa1f6ba08279a3d9c882160740cbc20a2d96c2430b34",
+        "version": "0.9.1"
+      },
+      {
+        "name": "dask",
+        "record_sha256": "64a97edb0cebc66c34923b26ce07916ac9f7c1eedc32f3e4c326ed28b3446b69",
+        "version": "2026.1.1"
+      },
+      {
+        "name": "dask-cuda",
+        "record_sha256": "a084ff1bbd8b844f5272085e8862653482d42dde254874f3e16aae6c21b520ce",
+        "version": "26.2.0"
+      },
+      {
+        "name": "dask-cudf-cu12",
+        "record_sha256": "ff15f578fc9f4a60b4871e4cdd3002690853086f3c497f161143f63f52eafde5",
+        "version": "26.2.1"
+      },
+      {
+        "name": "dask-expr",
+        "record_sha256": "b7a5345f78ae08c585fc851f8fb2f2ea788bc2549b2c4bcbcfe797120a0fadbd",
+        "version": "2.0.0"
+      },
+      {
+        "name": "dask-jobqueue",
+        "record_sha256": "301819b24d82950a75f6c0070cc64950ce40bb48f8e1bf84b51fe31bb43b45ec",
+        "version": "0.9.0"
+      },
+      {
+        "name": "dataclasses-json",
+        "record_sha256": "49f4791822f53838b2525ffe27cdadec9a94606181416917729ca1de4d55b08b",
+        "version": "0.6.7"
+      },
+      {
+        "name": "dataproc-spark-connect",
+        "record_sha256": "affa83f517e440ef93637f65421c1e6a6c926409ae863b3bdfe992b978015a3c",
+        "version": "1.1.0"
+      },
+      {
+        "name": "datasets",
+        "record_sha256": "01ddae2f9b93481c314b2c738042f9a259b03edca2bc140bf249b4a17555179d",
+        "version": "5.0.0"
+      },
+      {
+        "name": "db-dtypes",
+        "record_sha256": "cf28e3ca241c27b035e1001c01263cc10af3c12015cce4410c6821786cb23dce",
+        "version": "1.5.1"
+      },
+      {
+        "name": "dbus-python",
+        "record_sha256": "UNRESOLVED",
+        "version": "1.2.18"
+      },
+      {
+        "name": "deap",
+        "record_sha256": "136a42098bbe189585f8956f507d75d11b11b8aaf6ff7368c9ffc504c45398b2",
+        "version": "1.4.4"
+      },
+      {
+        "name": "debugpy",
+        "record_sha256": "97375e0fd55854e5cc2a4ac122ad4548df1c54d9d58cfd52113e6d71755f4545",
+        "version": "1.8.15"
+      },
+      {
+        "name": "decorator",
+        "record_sha256": "7c490ad9278bafef19a0455a7ec324a1c1bf31c3c6eb946afc0d6f30423502db",
+        "version": "5.3.1"
+      },
+      {
+        "name": "deepdiff",
+        "record_sha256": "b382aefd84cdd9e2de17c3b9ed9e40de2c70036f73493d0c33a9d41126b41b15",
+        "version": "9.1.0"
+      },
+      {
+        "name": "defusedxml",
+        "record_sha256": "8d83b6f0c94380f24506bd6d01e9a3a8858aac7a9118bc9e7dee21e6b566d13c",
+        "version": "0.7.1"
+      },
+      {
+        "name": "Deprecated",
+        "record_sha256": "04f3900b10c2cb084b781451b586880e64b0f5affd54906b137d2441da63c66e",
+        "version": "1.3.1"
+      },
+      {
+        "name": "deprecation",
+        "record_sha256": "17dda63eecf2a41d578fb797c4d9839bda2aac95e2b84637c1263ccd0f021ef7",
+        "version": "2.1.0"
+      },
+      {
+        "name": "diffusers",
+        "record_sha256": "692c8eacc2f6729d74070c54bb41aff5094296482e7cec831fcb106180c42659",
+        "version": "0.37.1"
+      },
+      {
+        "name": "dill",
+        "record_sha256": "d93c3ae705e91426da49df0d289c2674c34a4bf9eff9f589fc315a647cb9b79c",
+        "version": "0.4.1"
+      },
+      {
+        "name": "dipy",
+        "record_sha256": "83c8d2f3dc7a4e3e30738df9515106c454d37c77aa8169331ed1ca4cb23775e6",
+        "version": "1.12.1"
+      },
+      {
+        "name": "distributed",
+        "record_sha256": "2c94cc23dc032c77267d7c71391b3cb239c5491aef28f237501ebea7f75ffb92",
+        "version": "2026.1.1"
+      },
+      {
+        "name": "distributed-ucxx-cu12",
+        "record_sha256": "03c5e0056a9163e1885b68a55c6e79ecc515dc659a41a45e0e45a0911f31461a",
+        "version": "0.48.0"
+      },
+      {
+        "name": "distro",
+        "record_sha256": "UNRESOLVED",
+        "version": "1.7.0"
+      },
+      {
+        "name": "distro",
+        "record_sha256": "3f45fbfa1cb0e85a55bf1d9f5bef16fab073e3626e2a95ca16c7b6ccbf6f09cb",
+        "version": "1.9.0"
+      },
+      {
+        "name": "dlib",
+        "record_sha256": "9144cc7098b6c75ac23da9c70c184fe311c5c64e5a06426b46a137ae6574427e",
+        "version": "19.24.6"
+      },
+      {
+        "name": "dm-tree",
+        "record_sha256": "b99fa33c36e678f4aa66f759e729f58a466bf37d64c300758e38cc7c2a6fe41f",
+        "version": "0.1.10"
+      },
+      {
+        "name": "dnspython",
+        "record_sha256": "835d7f4fdc1c7488000c15b9296e76053aacb4eba2692e5b4bada924f21172c7",
+        "version": "2.8.0"
+      },
+      {
+        "name": "docker",
+        "record_sha256": "6494cf4e958dcaa1a29f6ef64846e0b35bad6e36da81c4678b2ca8dc660d9f06",
+        "version": "7.1.0"
+      },
+      {
+        "name": "docstring-to-markdown",
+        "record_sha256": "0ba0bda013fdab9f90b15dc6b67fb5cbadc503f675bea23282b69b929db8c2bd",
+        "version": "0.17"
+      },
+      {
+        "name": "docstring_parser",
+        "record_sha256": "ed0a3538437bb77b4efc7e9b93ed802ac99acf1dedd7b1c5b36d0b0ef0f11398",
+        "version": "0.18.0"
+      },
+      {
+        "name": "docutils",
+        "record_sha256": "00f49dc8655dce258b049e6e8cbc0b8db2d7c63951951323f6b55d49f406b449",
+        "version": "0.21.2"
+      },
+      {
+        "name": "dopamine_rl",
+        "record_sha256": "d5effc81d673d2383d851f6197b139c2871cb323200af7e30174f5846e684ad7",
+        "version": "4.1.2"
+      },
+      {
+        "name": "duckdb",
+        "record_sha256": "094b90df54c779f1d429b19cce61e7fb010d28d4c5e59316d5f77fb55410c7a0",
+        "version": "1.3.2"
+      },
+      {
+        "name": "earthengine-api",
+        "record_sha256": "792a40f6a1b49789d797534da3e84d1b0c26fe9a34cfdc60d58ca1ef049d745f",
+        "version": "1.7.22"
+      },
+      {
+        "name": "easydict",
+        "record_sha256": "f983bc447419956913a69033aff333c36d1a7d3b952e73873c3e52df403133b4",
+        "version": "1.13"
+      },
+      {
+        "name": "easyocr",
+        "record_sha256": "efe09dc16c4a6981510e48c958b04428427ef297a75d1b2f07793dc52330c812",
+        "version": "1.7.2"
+      },
+      {
+        "name": "editdistance",
+        "record_sha256": "00e97cb1bde1e3676d0314bf2dffc10316961bed1c4f90ddd7f39a25057c8c25",
+        "version": "0.8.1"
+      },
+      {
+        "name": "eerepr",
+        "record_sha256": "271bb109e2917eaf9b58a197fae9d09667abfc885c41538023a891d1d5c8efbb",
+        "version": "0.1.2"
+      },
+      {
+        "name": "egl_probe",
+        "record_sha256": "52470c757960dab96af9436447ea73668830b3df441e0f19d4770c84752645e8",
+        "version": "1.0.2"
+      },
+      {
+        "name": "einops",
+        "record_sha256": "f5ab2503eead94b7dbb3c722415260439feee273c0b91019e1f0788f041400bc",
+        "version": "0.8.2"
+      },
+      {
+        "name": "email-validator",
+        "record_sha256": "6c9c92f532e13d6aac2265a0588a9f206a76b127d79f14c0332052da43e47da4",
+        "version": "2.3.0"
+      },
+      {
+        "name": "emoji",
+        "record_sha256": "89b842a216c35730ff1b037813c47d339b48db6e623de44d885dbe77fb59146c",
+        "version": "2.15.0"
+      },
+      {
+        "name": "en_core_web_sm",
+        "record_sha256": "2e0a8ab52b9d7cf540be189f8bdec13e8b0c72a5cd5c59778e5ae3b354777db3",
+        "version": "3.8.0"
+      },
+      {
+        "name": "entrypoints",
+        "record_sha256": "174acde9542b9c916090b5f0081c7ea6a642ae24a48e71bb98ded91cb2238542",
+        "version": "0.4"
+      },
+      {
+        "name": "esda",
+        "record_sha256": "6edfbb092efa3e53644553f6e5f17bd9f2ef9c45eb0872ccff6ce0a4a5791c16",
+        "version": "2.9.0"
+      },
+      {
+        "name": "et_xmlfile",
+        "record_sha256": "0f0861905c07d20c301567320c32950ef93b01084295cc11d54ba9705eb269bb",
+        "version": "2.0.0"
+      },
+      {
+        "name": "etils",
+        "record_sha256": "11814e88f4f68fc8b8251de69ddd056f1ce22e6810138cdfeaeda973ed00c5a6",
+        "version": "1.14.0"
+      },
+      {
+        "name": "etuples",
+        "record_sha256": "80ec7fb597586ea1f76936d23beb173840ca6aba302337160f2c3cc4fc7bae2d",
+        "version": "0.3.10"
+      },
+      {
+        "name": "evdev",
+        "record_sha256": "599fd8d9fcc7b3e64bcc159ef4e89a67b2984a312a889e13add4f1ea8e45e055",
+        "version": "1.9.3"
+      },
+      {
+        "name": "execnb",
+        "record_sha256": "b4a5deb8b8bd51253d2dd5b44a9f20ba3338c30c9be737cf9a21caa93064937e",
+        "version": "0.2.2"
+      },
+      {
+        "name": "Farama-Notifications",
+        "record_sha256": "67cc9eb48f6c50702040362d93b232685ca223637cc8c7d9d3d581000cd87e82",
+        "version": "0.0.4"
+      },
+      {
+        "name": "fastai",
+        "record_sha256": "b13d4789f085778e6db54043caefdfde81999acbff822b9c83ea99e898890176",
+        "version": "2.8.7"
+      },
+      {
+        "name": "fastapi",
+        "record_sha256": "fed449b5fd01c869707b9e6f7cccdcf4cb6359256896750c6e4746846479476b",
+        "version": "0.136.1"
+      },
+      {
+        "name": "fastcore",
+        "record_sha256": "8c537cedd430df256172f447a0ef336988304b517ddac34afdfabc64f7495fad",
+        "version": "1.12.42"
+      },
+      {
+        "name": "fastdownload",
+        "record_sha256": "9826511bc764ccf46f01167eb74313c1a990009f8c627a70ba4bd6543ba7cce6",
+        "version": "0.0.7"
+      },
+      {
+        "name": "fastgit",
+        "record_sha256": "b63d2ce04b812b1c548705a99bc3c9b8a0e8760db55d5b04cd311d0451f82cb9",
+        "version": "0.0.5"
+      },
+      {
+        "name": "fastjsonschema",
+        "record_sha256": "0fa28948d196d934697f92676d9282ceedf3346de5f7d044103ed2010bc9e96d",
+        "version": "2.21.2"
+      },
+      {
+        "name": "fastlite",
+        "record_sha256": "c40988d0f487638cbe021bbd290765341cb7c688fe9f740dec6fa8ce3933a2f1",
+        "version": "0.2.4"
+      },
+      {
+        "name": "fastprogress",
+        "record_sha256": "a6cedb0e8ad54a8bc108b8843b4a288f9d2e659ee9bab9b4f0303d3c6fa99489",
+        "version": "1.1.5"
+      },
+      {
+        "name": "fasttext",
+        "record_sha256": "4271304c616885c50d54b2bd54a98229fad70bbab17873203a6904918f1a0d9b",
+        "version": "0.9.3"
+      },
+      {
+        "name": "fasttransform",
+        "record_sha256": "f5d6704c9e31156d39a385d70ab4f5e4390e7e87e2db1c95d9b1f419a22a9d7d",
+        "version": "0.0.2"
+      },
+      {
+        "name": "fastuuid",
+        "record_sha256": "46c3269b6dfd98cd7857068eb0d1a19bdee41a30858821ab58819a6a0a1513ec",
+        "version": "0.14.0"
+      },
+      {
+        "name": "featuretools",
+        "record_sha256": "29e3c6bca3659b87e0f4526a375b1022a7a4345b1a2247bdf7498987a64aee66",
+        "version": "1.31.0"
+      },
+      {
+        "name": "ffmpy",
+        "record_sha256": "d15bc5923ad0eb32c1113942ad476de03c9a9d764634e556d1f70a848fd1b222",
+        "version": "1.0.0"
+      },
+      {
+        "name": "filelock",
+        "record_sha256": "5d956d71e145eb7c04cd4b242c9a4aea7fe0bc9d12cc2112d79f324f7fa6e2e7",
+        "version": "3.29.0"
+      },
+      {
+        "name": "filetype",
+        "record_sha256": "24f89ffea0407bae2115a194c4a119637a02fa4893ffc0129da4de64639ffb73",
+        "version": "1.2.0"
+      },
+      {
+        "name": "fiona",
+        "record_sha256": "efcb1a0789dad9825f4ce8078c42159034eda1ac7ac1b0c9f2666f1988c9caee",
+        "version": "1.10.1"
+      },
+      {
+        "name": "firebase-admin",
+        "record_sha256": "7fc36aa95e4c330b2aea972af5777016241483ffe0e73e8cf63e01ed0b60b7c7",
+        "version": "6.9.0"
+      },
+      {
+        "name": "Flask",
+        "record_sha256": "78794fa49d236581047049a80e6beb073f0fb0ad8994effeae08a3b8aaa3c6ce",
+        "version": "3.1.3"
+      },
+      {
+        "name": "flatbuffers",
+        "record_sha256": "731215f6ccac6f388f03039973bdfcad16911e24175e0b8c42fd9f63c51d8e31",
+        "version": "25.12.19"
+      },
+      {
+        "name": "flax",
+        "record_sha256": "ff970e1c881b28ee1e859106c30ca8715653e4837f3b5fbe44b7e4de6963af54",
+        "version": "0.11.2"
+      },
+      {
+        "name": "folium",
+        "record_sha256": "b0a3fb3ce0122310ab7e4c1b1763f430fdb9e4d88a2629c72b683f28341b8c71",
+        "version": "0.20.0"
+      },
+      {
+        "name": "fonttools",
+        "record_sha256": "1fb2c82e1f60ac31a5a2d80dfad484bb1d64e79e32efa4326e043e24d800892a",
+        "version": "4.62.1"
+      },
+      {
+        "name": "fqdn",
+        "record_sha256": "e1fb33e8981c69db356797fcafb101a57336de04a26842ce5c484aeb382a4f53",
+        "version": "1.5.1"
+      },
+      {
+        "name": "frozendict",
+        "record_sha256": "6e6f4fb22004cf9b1cb1c9dc9d0087e31925872dfac76c21f4d373dcb2078f3c",
+        "version": "2.4.7"
+      },
+      {
+        "name": "frozenlist",
+        "record_sha256": "8f934b7c96c7ba14179d87da9876b436b260e2b97200915756ed8ab880f807fe",
+        "version": "1.8.0"
+      },
+      {
+        "name": "fsspec",
+        "record_sha256": "8b804077221a8d995e9762611094899686c4ae0f9ca5703949f71116b8a72ca4",
+        "version": "2025.3.0"
+      },
+      {
+        "name": "func_timeout",
+        "record_sha256": "492690830796db412af616a176a3e3e23262a1fe9fc971dfd33f79a5d0f57ba6",
+        "version": "4.3.5"
+      },
+      {
+        "name": "funcy",
+        "record_sha256": "4b257475d4a8d35f0c22e2d2503033ed990d5f9689064363212cf89b9e4d26cf",
+        "version": "2.0"
+      },
+      {
+        "name": "fury",
+        "record_sha256": "0e00e3cfdf73ed80a51946be3c18e2b01429788c6ee09fbb7f1fd536a6d62690",
+        "version": "0.12.0"
+      },
+      {
+        "name": "future",
+        "record_sha256": "ca42e95794023260ef6e0ee4eb01f7c8a92766350018a2f25a1d75f450fd4da2",
+        "version": "1.0.0"
+      },
+      {
+        "name": "fuzzywuzzy",
+        "record_sha256": "af8fb879b509ba7239af3a221f8e77921eeb89f3e0d3683d7a38557ae285cd47",
+        "version": "0.18.0"
+      },
+      {
+        "name": "gast",
+        "record_sha256": "4abdb40c3ae824c7cebb142b117f1992d67d1e678dfa2a4ce904eadba334cfde",
+        "version": "0.7.0"
+      },
+      {
+        "name": "gatspy",
+        "record_sha256": "f1bd8ec3efec4995736f293ad8fff5fd00f84190957d1d18dbe6f26fc76d4f9d",
+        "version": "0.3"
+      },
+      {
+        "name": "gcsfs",
+        "record_sha256": "6d6f65c8099fd39ddc804fb508c5f7a092dcb5834a792c6f4e41b163b252fd83",
+        "version": "2025.3.0"
+      },
+      {
+        "name": "GDAL",
+        "record_sha256": "80cbb2a10c3317942a93832fca8256d2b3b597871e11ff9e69146611de237496",
+        "version": "3.8.4"
+      },
+      {
+        "name": "gdown",
+        "record_sha256": "3a6e94fb26de247021aaae6aa4e0ebf78259b2bd4069f9d8517c7ed86e1e5334",
+        "version": "5.2.2"
+      },
+      {
+        "name": "geemap",
+        "record_sha256": "3b5e84af513d81cb2129b542183f4ea12f659b075019ebb7d463732c7c05ed41",
+        "version": "0.37.2"
+      },
+      {
+        "name": "gensim",
+        "record_sha256": "4782d5e123777695faa9a20acf79cb0e26c8e2368d75f699f2cc28007c309262",
+        "version": "4.4.0"
+      },
+      {
+        "name": "geocoder",
+        "record_sha256": "9efae3c4b2b6553b7e4aa00e373304a91cbded755410017bac717f6783c4066e",
+        "version": "1.38.1"
+      },
+      {
+        "name": "geographiclib",
+        "record_sha256": "d37898fc024bfa20c41601ce51749b12394273d22bdbf2807139a673ab005931",
+        "version": "2.1"
+      },
+      {
+        "name": "geojson",
+        "record_sha256": "dadc10be0fd86264133ebf68f637e9a835f6573224ce11ace6ead48888257b3e",
+        "version": "3.3.0"
+      },
+      {
+        "name": "geopandas",
+        "record_sha256": "da837d93c45c0445dbee485e002996fb693c70fcc66249590db7f00c0d1b52dc",
+        "version": "1.1.3"
+      },
+      {
+        "name": "geopy",
+        "record_sha256": "a969a50d9f5be435b819b2e46ce02f809a6e59a8a3b02b4fa3c14c921a98b6f7",
+        "version": "2.4.1"
+      },
+      {
+        "name": "gepa",
+        "record_sha256": "043540a41f370759878d63372b6aabb18f4f00ea21c0be54f5ec4c9292a1f610",
+        "version": "0.1.1"
+      },
+      {
+        "name": "ghapi",
+        "record_sha256": "4393d9a5b43639a03318b0d5b66e9ba615bb60c8646b2517aaefe6ef26b933dc",
+        "version": "1.0.14"
+      },
+      {
+        "name": "giddy",
+        "record_sha256": "84ee99ec59f1f1e210699d20104313a61c5eb0bcff6f1362bc0945f90c06fa59",
+        "version": "2.3.6"
+      },
+      {
+        "name": "gin-config",
+        "record_sha256": "2200d839fc322b3d5e51743c32f7e40d9037e2bc6e26a2d3750ac05b8d7db52f",
+        "version": "0.5.0"
+      },
+      {
+        "name": "gitdb",
+        "record_sha256": "43a905544c66c64b47d683d76eb347afb791001674e5a774d51e673f7945f834",
+        "version": "4.0.12"
+      },
+      {
+        "name": "GitPython",
+        "record_sha256": "2685656c0fc32497f5523c0c579f3a4d14c503c36c736d81f0393cda29112e9f",
+        "version": "3.1.47"
+      },
+      {
+        "name": "glfw",
+        "record_sha256": "97d63b22754a3a07b4f79a0e924c501ec5b6044f1a861f580b341b230027bec9",
+        "version": "2.10.2"
+      },
+      {
+        "name": "glob2",
+        "record_sha256": "2c2c04bcd537a73654ddc2d737aeb04c871573da630347ffe127a45e0342319e",
+        "version": "0.7"
+      },
+      {
+        "name": "google",
+        "record_sha256": "e39a159a3d586ea30fcce07de50279527b6e712135df517a0ddb4d8e2e3895bd",
+        "version": "3.0.0"
+      },
+      {
+        "name": "google-adk",
+        "record_sha256": "ce43bba30f425b37a7d39d42062af098b4696f8aa8aafd69c42838457668c1b0",
+        "version": "1.29.0"
+      },
+      {
+        "name": "google-ai-generativelanguage",
+        "record_sha256": "f8e31e59b2a968243e84a8b34f501993702f807b7e613a9952ff64cdd541e9fe",
+        "version": "0.6.15"
+      },
+      {
+        "name": "google-api-core",
+        "record_sha256": "c7e3112e9de01cec195226323f0c398892d33a4d0cf7d412293bcfb4d2f661ac",
+        "version": "2.30.3"
+      },
+      {
+        "name": "google-api-python-client",
+        "record_sha256": "04c3ebbebb7176708f20e2c4c921e935fb6747ff7bd7ff3ba208c2ef7adda31a",
+        "version": "2.194.0"
+      },
+      {
+        "name": "google-auth",
+        "record_sha256": "1afe16848e1e26055597f88cd465fa1823c05cfaf5e5b9f445530c97e09ea659",
+        "version": "2.47.0"
+      },
+      {
+        "name": "google-auth-httplib2",
+        "record_sha256": "4028efc272931c46a4ddd483c651b7371e7ac0c031ec5ea2b8dd7806e42e0476",
+        "version": "0.3.1"
+      },
+      {
+        "name": "google-auth-oauthlib",
+        "record_sha256": "e44e34f1e9ae183811ee3112dcb3645e07088ab8b172869b1e11fef1da03eb48",
+        "version": "1.3.1"
+      },
+      {
+        "name": "google-cloud-aiplatform",
+        "record_sha256": "bdd33f974801c1bd020eb426c74b8644f60a2cb3743b9562dbcc245344409997",
+        "version": "1.148.1"
+      },
+      {
+        "name": "google-cloud-appengine-logging",
+        "record_sha256": "562deba60173f3488944b5e2fb1d5b67df78eba9ae9ed55a8e8d6a8bafd5a8fe",
+        "version": "1.9.0"
+      },
+      {
+        "name": "google-cloud-audit-log",
+        "record_sha256": "d5a87f391ed0c7d344c936227a6bc662438852870489ed1d2ad6d810ba2369d9",
+        "version": "0.5.0"
+      },
+      {
+        "name": "google-cloud-bigquery",
+        "record_sha256": "8fbf103b1966e5658b2390f2fedf8f84a7d95744d84332bb565a14b1bf7c21c2",
+        "version": "3.41.0"
+      },
+      {
+        "name": "google-cloud-bigquery-connection",
+        "record_sha256": "c4433d33f552ee0e5523480493911eabf9034c5fdcf5e623ce903bcbf98e2570",
+        "version": "1.21.0"
+      },
+      {
+        "name": "google-cloud-bigtable",
+        "record_sha256": "f917a41f2ba42abb4385111075ec44a630118d975e5cfaae3b6b814a0a29bc53",
+        "version": "2.36.0"
+      },
+      {
+        "name": "google-cloud-core",
+        "record_sha256": "bb8071c5e3acdff58cb44717df0504640cc23f50f23dacea53de21dafc606614",
+        "version": "2.5.1"
+      },
+      {
+        "name": "google-cloud-dataplex",
+        "record_sha256": "75aa5677705fe965ef2725054e152869d017e2520f5e91cd5048dfb81a3d0cb9",
+        "version": "2.18.0"
+      },
+      {
+        "name": "google-cloud-dataproc",
+        "record_sha256": "dfcca37ef50f99b661ee3a0ab689204630887ae1fbfd3f226f88dc96d63dd9fe",
+        "version": "5.27.0"
+      },
+      {
+        "name": "google-cloud-datastore",
+        "record_sha256": "54ad3d2ad8c724085b01675b50b4467589e5cf3673ae79dfa3312797c158f0cd",
+        "version": "2.24.0"
+      },
+      {
+        "name": "google-cloud-discoveryengine",
+        "record_sha256": "830c9bdfb00bca6b697dbd7c0fdcd51e21ec2121df1d7178a760725fdbbb6de7",
+        "version": "0.13.12"
+      },
+      {
+        "name": "google-cloud-firestore",
+        "record_sha256": "bd7c80823594676f0376470db01f916890371ae15729dd9a59e7e2535ed8d1bf",
+        "version": "2.27.0"
+      },
+      {
+        "name": "google-cloud-functions",
+        "record_sha256": "5da61f59a0f9d47d326a92d9c9e783ac78d5d70a8a95e0b3c80c41515acf8935",
+        "version": "1.23.0"
+      },
+      {
+        "name": "google-cloud-iam",
+        "record_sha256": "9467bbda7bafff6fe7a73a2cd0627df586c6f40cd9e1a8827f2432f7ffc42e9b",
+        "version": "2.22.0"
+      },
+      {
+        "name": "google-cloud-language",
+        "record_sha256": "bbd09ac35762f1b7d3ae34a5a54d0ff79dc7ab5ec528e081a07eb948ef49244e",
+        "version": "2.20.0"
+      },
+      {
+        "name": "google-cloud-logging",
+        "record_sha256": "c04bf1b301724fbc5256555da198a777d29a5f56e769c3564cab2d2c60f1dcf7",
+        "version": "3.15.0"
+      },
+      {
+        "name": "google-cloud-monitoring",
+        "record_sha256": "12ae6f333d94464adca6f59427d3e18ff4fa426be7fac43c78c5ca8732b51cf2",
+        "version": "2.30.0"
+      },
+      {
+        "name": "google-cloud-pubsub",
+        "record_sha256": "6ac1ad0ced5b99c2090194228c2358d39610c9e05c600209500b9475ee61c4c8",
+        "version": "2.37.0"
+      },
+      {
+        "name": "google-cloud-resource-manager",
+        "record_sha256": "0ddffbac48365bad469913b53489dc832709770650d1f97a9bae881a319d05f2",
+        "version": "1.17.0"
+      },
+      {
+        "name": "google-cloud-secret-manager",
+        "record_sha256": "1facbef2c8eb198398ea7d9bee8aa2eb539cf57ca954c29fd10f436afac675bf",
+        "version": "2.27.0"
+      },
+      {
+        "name": "google-cloud-spanner",
+        "record_sha256": "11dac0efe9c59939fda63b4b2f3ee3147e3ab497f41c891601be3253634299dc",
+        "version": "3.65.0"
+      },
+      {
+        "name": "google-cloud-speech",
+        "record_sha256": "58e9c4ea5160298c990e1ed4b470d285ef3cbd2ba75a1a73c94e48fb51e2e15b",
+        "version": "2.38.0"
+      },
+      {
+        "name": "google-cloud-storage",
+        "record_sha256": "c600a99bc657771017ea0401c8a34d47d67ef92012e9ae4557866f8b672d2905",
+        "version": "3.10.1"
+      },
+      {
+        "name": "google-cloud-trace",
+        "record_sha256": "a9ce2a1c567cbfa228b7376180bd5f7341518b570ce43b71ebd9aaa95f171572",
+        "version": "1.19.0"
+      },
+      {
+        "name": "google-cloud-translate",
+        "record_sha256": "7d44dc0dfcb718921658c56af5d44d937bb45fa60b11e8ba4e372f49390c43ff",
+        "version": "3.26.0"
+      },
+      {
+        "name": "google-cloud-videointelligence",
+        "record_sha256": "0446c4de943b948e5abab79a5c2435bb72911dc4c03fe466fd930d49abf52680",
+        "version": "2.20.0"
+      },
+      {
+        "name": "google-cloud-vision",
+        "record_sha256": "9fb42732c3f1bf4367056437a4e6c519b2d9399f655bc847fe12dd99468b0949",
+        "version": "3.15.0"
+      },
+      {
+        "name": "google-colab",
+        "record_sha256": "60b92e7844e91ca81e45ba2f89ac4086aef78df9085dc9a5695a3cd3aa4e7323",
+        "version": "1.0.0"
+      },
+      {
+        "name": "google-crc32c",
+        "record_sha256": "b9eec1a8402fc528c7119f89d5e18065a46dd2b23465e5eed30e658a2524bf59",
+        "version": "1.8.0"
+      },
+      {
+        "name": "google-genai",
+        "record_sha256": "9444ccdc0edadf04e52d3437241b57952b7003b9f2171f23108404db0e1d8754",
+        "version": "1.68.0"
+      },
+      {
+        "name": "google-generativeai",
+        "record_sha256": "a92680ace7fa42f5c5169ec9a2c2eeb039e9656f777d2af9180cbb40266e0a66",
+        "version": "0.8.6"
+      },
+      {
+        "name": "google-pasta",
+        "record_sha256": "e5499a2b188b230240373df3c33e5e79924c2bb400a90ca65f21c0abb9e53390",
+        "version": "0.2.0"
+      },
+      {
+        "name": "google-resumable-media",
+        "record_sha256": "8a2cdfd6f1516815155f36b54958e5f7e10a481561350aa57c8159c0fd91743d",
+        "version": "2.8.2"
+      },
+      {
+        "name": "googleapis-common-protos",
+        "record_sha256": "5effc9edfd8c5c86337cfb91d6de306864cc75e6caf3a18c9fc0060d0dae960f",
+        "version": "1.74.0"
+      },
+      {
+        "name": "googledrivedownloader",
+        "record_sha256": "d248783deae423be5047ae97d602ec7cc8f7c815e3672379dc3abefc69b2bae3",
+        "version": "1.1.0"
+      },
+      {
+        "name": "gpxpy",
+        "record_sha256": "ec8015798d987473ef2d53fbba1ba1f9d660fcc66b10fc7097b3f901ff630fa7",
+        "version": "1.6.2"
+      },
+      {
+        "name": "gradio",
+        "record_sha256": "90a919ba4df6382150b4bb5e655f783b71bd010301f00c08c44197d136c61fb5",
+        "version": "5.50.0"
+      },
+      {
+        "name": "gradio_client",
+        "record_sha256": "bdb6e0b7e536b8ce609626781a5213a759635a9f79536b70709aafa412d350c6",
+        "version": "1.14.0"
+      },
+      {
+        "name": "grain",
+        "record_sha256": "ed588dbf8823a261fb09b39feb66adbe84c162eb4382a40af667eb7838121336",
+        "version": "0.2.16"
+      },
+      {
+        "name": "graphviz",
+        "record_sha256": "c5c72640417ed3b980703d4900fbd06bbcd8cb3add7bfe6ffd8793b7786af1cb",
+        "version": "0.21"
+      },
+      {
+        "name": "greenlet",
+        "record_sha256": "a15401d4c57c8f1d8c9ad52705f52d17849045a9843e61caa688f97e61d4ff93",
+        "version": "3.4.0"
+      },
+      {
+        "name": "groovy",
+        "record_sha256": "eea3cd68bf2b2e39c44084efc4cb352cb7f51c46474d181ab90629234425ad91",
+        "version": "0.1.2"
+      },
+      {
+        "name": "grpc-google-iam-v1",
+        "record_sha256": "ac49407f94d5b83cbeb415527a73d13413759aeeb679cdfd93a1da9ad9662ab1",
+        "version": "0.14.4"
+      },
+      {
+        "name": "grpc-interceptor",
+        "record_sha256": "6be236dd884143dfa73019fd3f0b10522723cda165f60453d45c148ad61496f5",
+        "version": "0.15.4"
+      },
+      {
+        "name": "grpcio",
+        "record_sha256": "448f316d1f8ba58bc2e7d70dce078c590bb79a43006025f16487dc5e5193a351",
+        "version": "1.81.1"
+      },
+      {
+        "name": "grpcio-status",
+        "record_sha256": "3dd0c3b23ce8989016be1d9095bbe18038cac56c7aefb94b791912d62a94c48a",
+        "version": "1.71.2"
+      },
+      {
+        "name": "grpcio-tools",
+        "record_sha256": "c1c6ed50df50a199a77ad42109399a3ceab88b40e032b05592484f71b04584f2",
+        "version": "1.71.2"
+      },
+      {
+        "name": "grpclib",
+        "record_sha256": "341d15261c4933d0554738ce2cb5b273b6d38f4da797c7c87ff5dc532291f5de",
+        "version": "0.4.9"
+      },
+      {
+        "name": "gspread",
+        "record_sha256": "207fc36fec6c73e82e0cb86cff2840f49571dd1971e83acc96c13bc1cbac52e0",
+        "version": "6.2.1"
+      },
+      {
+        "name": "gspread-dataframe",
+        "record_sha256": "b602176390f2cf41c0c8434180db2e30afdbaed4cd4a01908f011eaad2f87b68",
+        "version": "4.0.0"
+      },
+      {
+        "name": "gym",
+        "record_sha256": "de46ca0c92929c76bbda09ba3058bf2020515651e90f2c25c2e4d94eddd056fa",
+        "version": "0.26.2"
+      },
+      {
+        "name": "gym-notices",
+        "record_sha256": "aa2a55bf2d9b683126cbcfb00543e8cc44415aec60f31a92e3ccaaf9faa8baa1",
+        "version": "0.1.0"
+      },
+      {
+        "name": "gymnasium",
+        "record_sha256": "6cb37f8083daaa4c5798da9568079e5cb1d4ae204ac9ae5abca153a7a6116fc1",
+        "version": "1.2.0"
+      },
+      {
+        "name": "gymnax",
+        "record_sha256": "1fc08d197159bef0dccc913e39da4cf66d50136c7c743ba88a674201a4c48a86",
+        "version": "0.0.8"
+      },
+      {
+        "name": "h11",
+        "record_sha256": "3779e13c17d8e21c769ed9ee8780af123cc3f8656185f5f8d3af258ff5639b3e",
+        "version": "0.16.0"
+      },
+      {
+        "name": "h2",
+        "record_sha256": "0eb83d58050e02212dc0f58042c3e7df1a4d00249126139ca2ba56c12e7ccca4",
+        "version": "4.3.0"
+      },
+      {
+        "name": "h2o",
+        "record_sha256": "41f517b0e9fd9c63fee509926ceb5bf0ea730dcd6a555150f8cf50d14d232435",
+        "version": "3.46.0.11"
+      },
+      {
+        "name": "h5netcdf",
+        "record_sha256": "a0be51ff250cfebdef90e7b498d282acb5a50e203423ecc75c78ba752b86dd6f",
+        "version": "1.8.1"
+      },
+      {
+        "name": "h5py",
+        "record_sha256": "8174662e95b98828bdba183450be57baefb69b24c06e68639ed049c233e96c21",
+        "version": "3.16.0"
+      },
+      {
+        "name": "haversine",
+        "record_sha256": "152dda7e715e98170d49eb5a8ae62235c36eb90512ea0989926354aef04f687b",
+        "version": "2.9.0"
+      },
+      {
+        "name": "hdbscan",
+        "record_sha256": "e88f38cfee9e03affef97aaf51256c9a3cf48b09d19f82e9d6dd698728e19a7d",
+        "version": "0.8.42"
+      },
+      {
+        "name": "hep_ml",
+        "record_sha256": "20cf9aa2d14a58703492c683cdfa9d0822b11beb83b7244480ce7eaaa2c4f95b",
+        "version": "0.8.0"
+      },
+      {
+        "name": "hf-xet",
+        "record_sha256": "8a59f635fbb34e70eed0eb0baf497fed88eeb0943fa4ea0b4cccd4ddffc9d496",
+        "version": "1.4.3"
+      },
+      {
+        "name": "highspy",
+        "record_sha256": "b3a1f23ca9f1b2b4571f64192f62aa9409ebb9b787620a7a77d736c0e095342b",
+        "version": "1.14.0"
+      },
+      {
+        "name": "hispa-robotics",
+        "record_sha256": "0b49a977883acf63235a941193fccf949eb6f5a7dadfb4bc754b93e9c359a63c",
+        "version": "3.1.0"
+      },
+      {
+        "name": "hispa-robotics",
+        "record_sha256": "UNRESOLVED",
+        "version": "3.1.0"
+      },
+      {
+        "name": "holidays",
+        "record_sha256": "d10f96de05640a18cf916c2a9416c7f29c2d6d02308f1cbbec7014734f714a51",
+        "version": "0.95"
+      },
+      {
+        "name": "holoviews",
+        "record_sha256": "f705c71fbb7be2676f475508d3915ac40e17560c992ef05b1cd7711fe5df3210",
+        "version": "1.22.1"
+      },
+      {
+        "name": "hpack",
+        "record_sha256": "fa23808b49ea0eb64cb982539a74f00bbf04dc770b4841525bd730bf30053c49",
+        "version": "4.1.0"
+      },
+      {
+        "name": "html5lib",
+        "record_sha256": "12ab31c2e4a6fb5bc05d2fb831a268acdeea232bd1c749a7a575d867910fee21",
+        "version": "1.1"
+      },
+      {
+        "name": "httpcore",
+        "record_sha256": "67cb4644d84fef1df8c5a0862c57c3380eff058a153bac7a4ba2722779982554",
+        "version": "1.0.9"
+      },
+      {
+        "name": "httpimport",
+        "record_sha256": "1ce475a85313b272eca8a52898e88e28b88c407b41e0af3486465b1a00b191d1",
+        "version": "1.4.1"
+      },
+      {
+        "name": "httplib2",
+        "record_sha256": "UNRESOLVED",
+        "version": "0.20.2"
+      },
+      {
+        "name": "httplib2",
+        "record_sha256": "aff8f96174f772211b4a1ee4f95877e468cff987e627a7fc096920891888f385",
+        "version": "0.31.2"
+      },
+      {
+        "name": "httptools",
+        "record_sha256": "45107ab2551f534765ec1f4d807b16b0b979de629331d373a259f805af453cba",
+        "version": "0.7.1"
+      },
+      {
+        "name": "httpx",
+        "record_sha256": "a103bc70f14f387684a4c728c1e3c4e491dbcd6673f03ca4cda13bc16e3fd687",
+        "version": "0.28.1"
+      },
+      {
+        "name": "httpx-sse",
+        "record_sha256": "534a024ec59846f799fe9bae52bbf60023f625872d27466d4ab50856147657b8",
+        "version": "0.4.3"
+      },
+      {
+        "name": "huggingface_hub",
+        "record_sha256": "afe0f95a32c487acfe444e7b0270405e8abc8b961960128b3d367818638f1f70",
+        "version": "1.11.0"
+      },
+      {
+        "name": "humanize",
+        "record_sha256": "f283cc384bc5d3cd5df5061fd5edb05ea0b0442c3f1d208458353744066cf4e3",
+        "version": "4.15.0"
+      },
+      {
+        "name": "hyperframe",
+        "record_sha256": "b1920ade9d51cf73348e7c21012ebfb5bc71f4a3fd3b51d6001b3372ea00f50c",
+        "version": "6.1.0"
+      },
+      {
+        "name": "hyperopt",
+        "record_sha256": "168d8809d912f0eaa22e0e4cf8da043259044e70bb37503f435edfc1dc596208",
+        "version": "0.2.7"
+      },
+      {
+        "name": "ibis-framework",
+        "record_sha256": "c2108bde792bfb5e391888319d8d146b8f06cefef8e16c603619f8072cb58a9c",
+        "version": "9.5.0"
+      },
+      {
+        "name": "id",
+        "record_sha256": "446df0a1fbba9c184db4ff7596d34a2197dd0b239ccd23d051e1e55228a41b0a",
+        "version": "1.6.1"
+      },
+      {
+        "name": "idna",
+        "record_sha256": "69aed546f3597d1ae86721f76078cc52afb109b24255ee2941ac6e673d41b344",
+        "version": "3.13"
+      },
+      {
+        "name": "igraph",
+        "record_sha256": "20e0f864338d9891d170920c2ff3a02871a6d266d37e6c6c9c5410b00c7f9c5c",
+        "version": "1.0.0"
+      },
+      {
+        "name": "ImageHash",
+        "record_sha256": "ed11d6e5982dfa39f94fe1816d95c673f5c1c9159fd3a15794b08ebcc8169503",
+        "version": "4.3.2"
+      },
+      {
+        "name": "ImageIO",
+        "record_sha256": "ef1112761f1fd19f0abf8669b28c0fdc469bc2880bb960f108c3da81d042cc7f",
+        "version": "2.37.3"
+      },
+      {
+        "name": "imageio-ffmpeg",
+        "record_sha256": "c73c68154d0a280b4dabcc44dfb3fc1d6dbde94e37e3163348b3f8694b1535e3",
+        "version": "0.6.0"
+      },
+      {
+        "name": "imagesize",
+        "record_sha256": "f1382054cfd4a68039cd2eb5171cc3806aef8fcfa0676c4f04d8ab4f3d20229c",
+        "version": "2.0.0"
+      },
+      {
+        "name": "imbalanced-learn",
+        "record_sha256": "ffcd588db996d5c2b99726069415598450ddb7812a8f28f5738140b49740e4ba",
+        "version": "0.14.1"
+      },
+      {
+        "name": "immutabledict",
+        "record_sha256": "02bb61b5169b993887318727c492354839f4752372c1abbfcae662e46c2adebc",
+        "version": "4.3.1"
+      },
+      {
+        "name": "importlib-metadata",
+        "record_sha256": "UNRESOLVED",
+        "version": "4.6.4"
+      },
+      {
+        "name": "importlib_metadata",
+        "record_sha256": "52a6b8ee0de15cf7fd99625f43b97cd2e3942ac86f16054ea90de48e66f29355",
+        "version": "8.7.1"
+      },
+      {
+        "name": "importlib_resources",
+        "record_sha256": "ab0783febcbebbe9b4899c816f4b9e334cd49189c15b2f5e6968deda62b14c82",
+        "version": "7.1.0"
+      },
+      {
+        "name": "imutils",
+        "record_sha256": "7dee4b2c44544b3a488fdb3784d58fcb9f006b357f70b7ef73c7a0ee9516a415",
+        "version": "0.5.4"
+      },
+      {
+        "name": "in-toto-attestation",
+        "record_sha256": "190e4510b87b1ce27144d49b051c3a173548b245cb3a36c18961a6395b4874c2",
+        "version": "0.9.3"
+      },
+      {
+        "name": "inequality",
+        "record_sha256": "cd12a1cdc1f9000de06e00468d89a997af358d398c54baa9868af1189a542944",
+        "version": "1.1.2"
+      },
+      {
+        "name": "inflect",
+        "record_sha256": "0a8bb646188246387f6097774eb7154402b2454dbd1ef6293101d40aa06ebd26",
+        "version": "7.5.0"
+      },
+      {
+        "name": "iniconfig",
+        "record_sha256": "4b560f65489a4dc0f32d8403da676d2e6338c371fe844160934b3fe469785185",
+        "version": "2.3.0"
+      },
+      {
+        "name": "intel-cmplr-lib-ur",
+        "record_sha256": "f29fc8076a076f3b65761c4744d7918fe323e62ea7c87e41e761d93c01a81de9",
+        "version": "2025.3.3"
+      },
+      {
+        "name": "intel-openmp",
+        "record_sha256": "50eb74948e9aa37856ed2740184ecc7276321b36297f1bd9f1f4c1f975b61bcc",
+        "version": "2025.3.3"
+      },
+      {
+        "name": "ipyevents",
+        "record_sha256": "1b76bb4755fc5686c7f9b11501e844b006b9404590d8630bcc3aa6c8a89c6e54",
+        "version": "2.0.4"
+      },
+      {
+        "name": "ipyfilechooser",
+        "record_sha256": "feb8db3f62dd5d7fbd50c804bce5614e5fc0347c950227df3947b1cd003cd0dd",
+        "version": "0.6.0"
+      },
+      {
+        "name": "ipykernel",
+        "record_sha256": "61079958b549280ed66bfa56b6f8ab0464c2ebc6ec801a825b645dddf2c69ee8",
+        "version": "6.17.1"
+      },
+      {
+        "name": "ipyleaflet",
+        "record_sha256": "957123622031d0f8aa2d08425e5f14ed53327ae1ce08f2ecedeea9d72fa916d5",
+        "version": "0.20.0"
+      },
+      {
+        "name": "ipympl",
+        "record_sha256": "a786bec6140e91bcaa354dab4ae5a12b6bcb42a57dcbf8a4968693eb30b28549",
+        "version": "0.10.0"
+      },
+      {
+        "name": "ipyparallel",
+        "record_sha256": "f670e19ef7eac45057dc3fd7e57c7b6b39d21d7931f5ff97f417b5a87913c97f",
+        "version": "8.8.0"
+      },
+      {
+        "name": "ipython",
+        "record_sha256": "871ff217bf38a883dfa3af501785bf74e5bf55fbf79f50dd9001ef023667f770",
+        "version": "7.34.0"
+      },
+      {
+        "name": "ipython-genutils",
+        "record_sha256": "3f6e95bf4cd9196d9b5d03c89b2331903737b514c6eeaeeab9294ea29c98f18f",
+        "version": "0.2.0"
+      },
+      {
+        "name": "ipython-sql",
+        "record_sha256": "67f1de6bdcb0070e2ed01df2067a59addcbc58b15a02cefd31e60547669b2937",
+        "version": "0.5.0"
+      },
+      {
+        "name": "ipython_pygments_lexers",
+        "record_sha256": "a601c87e87a63f4e126ce5e320367930d30129be677cb4a4980332f61b8aff31",
+        "version": "1.1.1"
+      },
+      {
+        "name": "ipywidgets",
+        "record_sha256": "206aa6bc645a1ddd24b5115e2756e82aac08a3abc489d25b274ded43a395048f",
+        "version": "8.1.5"
+      },
+      {
+        "name": "isoduration",
+        "record_sha256": "c2a21cb103ef192102e42a9a0a9617c580df3bf3135be3db928c22260c097acf",
+        "version": "20.11.0"
+      },
+      {
+        "name": "isoweek",
+        "record_sha256": "5a70910d889becc3b64d9f17a6794c76b9c60b1b6715d8ffdba98ef1691e3be0",
+        "version": "1.3.3"
+      },
+      {
+        "name": "itsdangerous",
+        "record_sha256": "80583f52df848dbd699dbf2c9b8ed9bb3cc5c1fa81ca5c737b97563feeab729d",
+        "version": "2.2.0"
+      },
+      {
+        "name": "Janome",
+        "record_sha256": "69094b09866b9e60fa9024eab3a39e9728798ed823f853087c458c1d0200a3e1",
+        "version": "0.5.0"
+      },
+      {
+        "name": "jaraco.classes",
+        "record_sha256": "b45b542ba0b63a0115484e1ce5b0a27bfdbe0512d3d1df20e7c3f128e9f178ba",
+        "version": "3.4.0"
+      },
+      {
+        "name": "jaraco.context",
+        "record_sha256": "9ce8f677cb803c3949def5c39021b2e58017c155e05c68f2faa7fc3551ff27bf",
+        "version": "6.1.2"
+      },
+      {
+        "name": "jaraco.functools",
+        "record_sha256": "baafd2d6d94c1bde453e4c805ac05511dc53986e0a63b02f674ef0f788bec146",
+        "version": "4.4.0"
+      },
+      {
+        "name": "jax",
+        "record_sha256": "0a82a0356157f99656cd199ca2537fb7dca9b4b0e770cc88f6faedf2c4dca468",
+        "version": "0.7.2"
+      },
+      {
+        "name": "jax-cuda12-pjrt",
+        "record_sha256": "e9fc02e559d18843f87e96854a435ffbbae690ef687dac7f4c263092d8acb17c",
+        "version": "0.7.2"
+      },
+      {
+        "name": "jax-cuda12-plugin",
+        "record_sha256": "73f1057aa7693b18771f404d7bfc40c4b3eb0c3db5f4cf6bf79f8656f932559a",
+        "version": "0.7.2"
+      },
+      {
+        "name": "jaxlib",
+        "record_sha256": "66e3e77323555f940ad3bdf2a7d721dae393015d503707c3a1ac81c30ccd32f7",
+        "version": "0.7.2"
+      },
+      {
+        "name": "jedi",
+        "record_sha256": "b7089e4d638800c127fdbd03c643189b53dc28eb74f16337d003c86b62469f32",
+        "version": "0.19.2"
+      },
+      {
+        "name": "jeepney",
+        "record_sha256": "8a0a403def0ab67083663fc2ae636fa90ccaf75449adc330c05933c490224a11",
+        "version": "0.7.1"
+      },
+      {
+        "name": "jeepney",
+        "record_sha256": "b56c732991e86baf13cc5d082fdfc3ac5c74c2665a2d75fb0666908cc2ea2a63",
+        "version": "0.9.0"
+      },
+      {
+        "name": "jieba",
+        "record_sha256": "d23afd1e3f8657fffd207749847cf67fad4fa1f63d775b17045cea01add79bc3",
+        "version": "0.42.1"
+      },
+      {
+        "name": "Jinja2",
+        "record_sha256": "4551b3fb657b85a9f01e961c0f8a235da65d758149b619400211964b3ac02bdc",
+        "version": "3.1.6"
+      },
+      {
+        "name": "jiter",
+        "record_sha256": "a9a053d556e2c54b19ea9f76a62aea1f1d983fbc281f683c8640a97d2043a5e7",
+        "version": "0.10.0"
+      },
+      {
+        "name": "jmespath",
+        "record_sha256": "c3fcf67a831b0f59a140a29bb503aa07f42e69195824ea0601435b9f9581637d",
+        "version": "1.1.0"
+      },
+      {
+        "name": "joblib",
+        "record_sha256": "de09a1190b65801ed7ada8395671b94da2278e33d15356223b2b2d3201180e76",
+        "version": "1.5.3"
+      },
+      {
+        "name": "json5",
+        "record_sha256": "0e10180095b4ab725c15121335209394a87131ab3ad0d0b6cfb0364420fdc33c",
+        "version": "0.15.0"
+      },
+      {
+        "name": "jsonpatch",
+        "record_sha256": "c37bb9b401daf1f9f682e550fcade4e24fe6b41568bc4908c8030dc8c101d822",
+        "version": "1.33"
+      },
+      {
+        "name": "jsonpickle",
+        "record_sha256": "065aeae712568618463c8187133987104226e11ea6ed1eb5b877ce0dda2b4349",
+        "version": "4.1.1"
+      },
+      {
+        "name": "jsonpointer",
+        "record_sha256": "1a8f4422065f55f81840f7ed74d167818c9f6a4c1a9fc9385fcf02680cab0484",
+        "version": "3.1.1"
+      },
+      {
+        "name": "jsonschema",
+        "record_sha256": "107fc59c0c3911d5ea1edfd56f921e94934b6a504edf9f67897234944dfddaef",
+        "version": "4.26.0"
+      },
+      {
+        "name": "jsonschema-specifications",
+        "record_sha256": "0b1047ee6c7d5d7c242b642d689820f4572860ecf7886b2074f821ed85cbe7b6",
+        "version": "2025.9.1"
+      },
+      {
+        "name": "jupyter-console",
+        "record_sha256": "4771720c04dd0a9825ee9b9a3df2e67f4717bed349eb122a1431a7f8769a4da8",
+        "version": "6.6.3"
+      },
+      {
+        "name": "jupyter-events",
+        "record_sha256": "6bb6102c75791e300610d435b56a548dcbe46bb8fddfeff4c0cea53c77c4a661",
+        "version": "0.12.1"
+      },
+      {
+        "name": "jupyter-leaflet",
+        "record_sha256": "9ce6a7c9d290cc604c1e01cae45e74dc38dd76442bd4d4532beb244b7a08d407",
+        "version": "0.20.0"
+      },
+      {
+        "name": "jupyter-lsp",
+        "record_sha256": "d75e1d97e654c774918c810bc680cfe7e2ce979ec179de02e6badf64493a1406",
+        "version": "1.5.1"
+      },
+      {
+        "name": "jupyter-ydoc",
+        "record_sha256": "151529f29875347c6e34805065c5108ad599127f2498f70e7bde2afb8b016f08",
+        "version": "0.2.5"
+      },
+      {
+        "name": "jupyter_client",
+        "record_sha256": "9800b44efeb59cf3d585bc047ac3dd4b24e9391381a9c66a20eb4e959972107d",
+        "version": "7.4.9"
+      },
+      {
+        "name": "jupyter_core",
+        "record_sha256": "34745876c8557a278f7f21f812432f2cc00d0af76b01d4ea6579afa263a12a16",
+        "version": "5.9.1"
+      },
+      {
+        "name": "jupyter_kernel_gateway",
+        "record_sha256": "ddd79d3907b3351b6a923df78042f88f4c22b3e91a44a70bbbac803bef72ec56",
+        "version": "2.5.2"
+      },
+      {
+        "name": "jupyter_server",
+        "record_sha256": "4e3103b22cadb1b181d811ecc8184419f64373d44a08a20759e28756077aa94e",
+        "version": "2.12.5"
+      },
+      {
+        "name": "jupyter_server_fileid",
+        "record_sha256": "c9205386017eddbdddf354a395265abb891ffdc7f41eb2f6405930883c9d6d45",
+        "version": "0.9.3"
+      },
+      {
+        "name": "jupyter_server_proxy",
+        "record_sha256": "e797e12d084083966ffd0880c872ebc8b21fc611fee24e0a765cd649a32c9f47",
+        "version": "4.5.0"
+      },
+      {
+        "name": "jupyter_server_terminals",
+        "record_sha256": "d9b56dc219782f271411704a7d326537d70edba8a2b3fad459bc4b7da6f96bc7",
+        "version": "0.5.4"
+      },
+      {
+        "name": "jupyter_server_ydoc",
+        "record_sha256": "ef235ef2e3ce72f3ee68ba471b617423e35d07052eae5fa899fcc94042e93a78",
+        "version": "0.8.0"
+      },
+      {
+        "name": "jupyterlab",
+        "record_sha256": "0859c707953388f2c0b36da51f01a321190eaf6621c9e3725b8f118484303eaa",
+        "version": "3.6.8"
+      },
+      {
+        "name": "jupyterlab-lsp",
+        "record_sha256": "19e8d6b553ac96f1f0b66807f70b87d8394771ff5e36dae7646cd68a2ca40dd1",
+        "version": "3.10.2"
+      },
+      {
+        "name": "jupyterlab_pygments",
+        "record_sha256": "32f7609870d46f2fec2c1cdf53ef5c03f0249a9432a649b706016b307782f885",
+        "version": "0.3.0"
+      },
+      {
+        "name": "jupyterlab_server",
+        "record_sha256": "a8c3aa08c8c40b5724ac3c66dd8f55c1c9a6187d9993dbb2eb6bc1f295f54c80",
+        "version": "2.28.0"
+      },
+      {
+        "name": "jupyterlab_widgets",
+        "record_sha256": "70170029c2f03b205cca1a0b3db38e08d756ecaf173c8cba4ae3c5c832b2013d",
+        "version": "3.0.16"
+      },
+      {
+        "name": "jupytext",
+        "record_sha256": "1074845c0d180ca0fbfe30a4baf6aff42068ae70f4a327f0ab140745eddd6fb9",
+        "version": "1.19.1"
+      },
+      {
+        "name": "kaggle",
+        "record_sha256": "20c36d13fd26563ae0f92fcb6d6953d0a7822ea07ad1c517e658f89ce5c0b51d",
+        "version": "2.0.2"
+      },
+      {
+        "name": "kaggle-environments",
+        "record_sha256": "8aee0fb61ea3ec14440b907be1cc51f2554589677a8b6f8966ad38722b595bb2",
+        "version": "1.29.3"
+      },
+      {
+        "name": "kagglehub",
+        "record_sha256": "e50a11c0779d42d42503d5e5afe7fe2edf76b7be5f54a04a2b9fb3955d03ff49",
+        "version": "1.0.0"
+      },
+      {
+        "name": "kagglesdk",
+        "record_sha256": "f9a68f276786e8f7d8a129a24bf0e2ffbbe83da2df29776747f2c23ce300753f",
+        "version": "0.1.20"
+      },
+      {
+        "name": "keras",
+        "record_sha256": "a9e107b559ff51f2139316c3b6d0bb71a1abf4160db93c485b62fa06197c1ba1",
+        "version": "3.13.2"
+      },
+      {
+        "name": "keras-core",
+        "record_sha256": "d6a806ce2261e80dd3a9e205399fa5a4ec501d6762ac2b30221eb48dbce01007",
+        "version": "0.1.7"
+      },
+      {
+        "name": "keras-cv",
+        "record_sha256": "2ff5fe034cb84698f99209af14be40ecda94895014284136fbf5dcfbbbf5b2b4",
+        "version": "0.9.0"
+      },
+      {
+        "name": "keras-hub",
+        "record_sha256": "4af6971fbfde209eeba3600f975f32d9089a10ef39e7aeb5570c48129caed555",
+        "version": "0.26.0"
+      },
+      {
+        "name": "keras-nlp",
+        "record_sha256": "5b501dff22fc84c0a0bb609815d37a2e737769952c8f74f1783236fad6ab554e",
+        "version": "0.26.0"
+      },
+      {
+        "name": "keras-tuner",
+        "record_sha256": "f30ff604b25b276cd73a76527bc85bc8fe0a7e24d55258b08d8bc40afec23f89",
+        "version": "1.4.8"
+      },
+      {
+        "name": "keyring",
+        "record_sha256": "UNRESOLVED",
+        "version": "23.5.0"
+      },
+      {
+        "name": "keyring",
+        "record_sha256": "85596919b4d9fcc197e63c6d4240af992b9b4cd30bb1f3554d3bcbaa22cbd932",
+        "version": "25.7.0"
+      },
+      {
+        "name": "keyrings.google-artifactregistry-auth",
+        "record_sha256": "968eb3aef127cbc6033b55ff1bbf957392d2f635fcb7180aa006fe6143157f5c",
+        "version": "1.1.2"
+      },
+      {
+        "name": "kiwisolver",
+        "record_sha256": "eff0b04e1528659d8bc580684a58de8131282ddf67afda48304dd9b36cb1020f",
+        "version": "1.5.0"
+      },
+      {
+        "name": "kornia",
+        "record_sha256": "e813409bf8c77a082a177c62c2ede9bc0b3881361f6b2d60405306d399a603d7",
+        "version": "0.8.3"
+      },
+      {
+        "name": "kornia_rs",
+        "record_sha256": "bb88d4787b7d8bbfab70838bda9cec11b01c150e9739d8fe57a2d0417cff5520",
+        "version": "0.1.14"
+      },
+      {
+        "name": "kt-legacy",
+        "record_sha256": "83be16bb3e3981930b0301640cb2a105451e0481ed98846ee11d5f601248174e",
+        "version": "1.0.5"
+      },
+      {
+        "name": "langchain",
+        "record_sha256": "ac1d204a71e6b3439e2311289f1a54c05a78fd801aa9e2f1eda08a058889e91a",
+        "version": "1.2.15"
+      },
+      {
+        "name": "langchain-core",
+        "record_sha256": "a7c16cb510fde05d3a9cbbfb125bcc0b3268bb0dff3488abdf95267a28797522",
+        "version": "1.3.1"
+      },
+      {
+        "name": "langgraph",
+        "record_sha256": "30a28bfc8c1b230b3457e727fe22c1a5ddd54b38fdb32c1fd64d1d74337bc02c",
+        "version": "1.1.9"
+      },
+      {
+        "name": "langgraph-checkpoint",
+        "record_sha256": "32a06fff388325f87f4c4f87763e5ab8690549101472e2bfefad273612f7ccf5",
+        "version": "4.0.2"
+      },
+      {
+        "name": "langgraph-prebuilt",
+        "record_sha256": "1f33368df66a3efeb88f1876a1a429b6dc846a66bbd87eee5c8cbcbc1381ed9f",
+        "version": "1.0.10"
+      },
+      {
+        "name": "langgraph-sdk",
+        "record_sha256": "681ae7cf9e2754eb7dc99fd222e120fb5ba98bba8bf0f8b772deabde6adcf0e5",
+        "version": "0.3.13"
+      },
+      {
+        "name": "langid",
+        "record_sha256": "ef3f42ead3facd9fe97c38c29d08e1054a2887e228e490693833b392b59496df",
+        "version": "1.1.6"
+      },
+      {
+        "name": "langsmith",
+        "record_sha256": "fe10c61c0a627f0b3d274d7fd9b8d5fd759cf8a281c00cb1237ec46d093af5a7",
+        "version": "0.7.34"
+      },
+      {
+        "name": "lark",
+        "record_sha256": "fbadc9926a1c5d8283a2602c94baf94ace2be62bd26bf65a1facfa2453f33623",
+        "version": "1.3.1"
+      },
+      {
+        "name": "launchpadlib",
+        "record_sha256": "UNRESOLVED",
+        "version": "1.10.16"
+      },
+      {
+        "name": "lazr.restfulclient",
+        "record_sha256": "UNRESOLVED",
+        "version": "0.14.4"
+      },
+      {
+        "name": "lazr.uri",
+        "record_sha256": "UNRESOLVED",
+        "version": "1.0.6"
+      },
+      {
+        "name": "lazy-loader",
+        "record_sha256": "17312af17a8b58629003510078af9618391c81f67980ec518ba7ea37d910e620",
+        "version": "0.5"
+      },
+      {
+        "name": "learntools",
+        "record_sha256": "08bff52e716c30baf3009d4b6358502f29278a04067cbe7a6d44ae0390fe1200",
+        "version": "0.3.5"
+      },
+      {
+        "name": "libclang",
+        "record_sha256": "b311b1e5ede53c9384d4c5c52715aa5c5a53a7baed8a025e8301f18062b1e544",
+        "version": "18.1.1"
+      },
+      {
+        "name": "libcudf-cu12",
+        "record_sha256": "6a374b7027957bb054e031967f1ba59e8e60bb75b88b6a185357aabb70ede6d4",
+        "version": "26.2.1"
+      },
+      {
+        "name": "libcugraph-cu12",
+        "record_sha256": "98c00259d4b2d0f684a8093e64fdaa276027f707dad3295d52d72c5ae09bb099",
+        "version": "26.2.0"
+      },
+      {
+        "name": "libcuml-cu12",
+        "record_sha256": "779674b4d3d0b8588ac36bba9d9180fb3277f3df1160ccbc7d0b525d5698ccc4",
+        "version": "26.2.0"
+      },
+      {
+        "name": "libcuvs-cu12",
+        "record_sha256": "1bc613fc3a0c26d90d58481876689320d4b1281dafd4fc79eeb9d3415ff6d33f",
+        "version": "26.2.0"
+      },
+      {
+        "name": "libkvikio-cu12",
+        "record_sha256": "49bc68b2551fe7935a08598b3cd31c76a61e0ca63e8bdd0be8dd8480d4daf4b2",
+        "version": "26.2.0"
+      },
+      {
+        "name": "libpysal",
+        "record_sha256": "4d06a485f1e67b6f4dcdcaaeed28b3b238bcc62089fac05e10f10faa0bb0a5dc",
+        "version": "4.14.1"
+      },
+      {
+        "name": "libraft-cu12",
+        "record_sha256": "68f199d70220984b25409dbf12f55e8ad0effa97558714ad6c2d536879175086",
+        "version": "26.2.0"
+      },
+      {
+        "name": "librmm-cu12",
+        "record_sha256": "ec3552230094a3d3a873fe4593765a59e2d59b6bec89209583a6e68324f68b7b",
+        "version": "26.2.0"
+      },
+      {
+        "name": "librosa",
+        "record_sha256": "1b58c615f4d2a251273113053e7a7d612dda68601f55d4ba8fe18d53e886ecab",
+        "version": "0.11.0"
+      },
+      {
+        "name": "libucx-cu12",
+        "record_sha256": "749f22e347419bb93b12092a647caa7c630874d63d06570ff21812b1d6c8065c",
+        "version": "1.19.0"
+      },
+      {
+        "name": "libucxx-cu12",
+        "record_sha256": "b944c696586cf4f392a91efffdea29786dabd657ac6f960eab4e15923d474af7",
+        "version": "0.48.0"
+      },
+      {
+        "name": "lightgbm",
+        "record_sha256": "197b7298059cb0828c1db0b74c9ea1b19c684c9483db5d27551e14291efc3951",
+        "version": "4.6.0"
+      },
+      {
+        "name": "lightning-utilities",
+        "record_sha256": "6cb162a28742321624dc1123a1c170ee450b09fa14ecb3af5e8eb1c06abb796e",
+        "version": "0.15.3"
+      },
+      {
+        "name": "lime",
+        "record_sha256": "82bc70456a4dacc3e4889acaf1d7cafa5fd40664cf5e1a3fb8ba53890b916572",
+        "version": "0.2.0.1"
+      },
+      {
+        "name": "line_profiler",
+        "record_sha256": "bd51590d59793e4632e291b3163ec71a80102fef8177d162a1cc5aac02653d5c",
+        "version": "5.0.2"
+      },
+      {
+        "name": "linkify-it-py",
+        "record_sha256": "15ff0a378b44788dd44a6fd1753c3c5895c8d60a9bfac868c86b25b10e3b6dc2",
+        "version": "2.1.0"
+      },
+      {
+        "name": "litellm",
+        "record_sha256": "dd087525c9846db845e889afa79428e950493be9ee759260a6f72ad7962b7079",
+        "version": "1.82.4"
+      },
+      {
+        "name": "llvmlite",
+        "record_sha256": "116e668e08fef23b43274d1f32da046c4751a4308297f4dc660783ebb52743c5",
+        "version": "0.43.0"
+      },
+      {
+        "name": "lml",
+        "record_sha256": "346b3b6208d8eb5b96dca64b155cfc2ab46b4ee2938f217e51bf83902800d611",
+        "version": "0.2.0"
+      },
+      {
+        "name": "locket",
+        "record_sha256": "b74fc4678ecab0096f1917e70ca3434ff437a12261e4ff73ccbb1accfbaf9637",
+        "version": "1.0.0"
+      },
+      {
+        "name": "logical-unification",
+        "record_sha256": "4f9ca7d756ea2463bba041bb22e887e604140ff3fe7ed3c32c1cdd61ca3b88f4",
+        "version": "0.4.7"
+      },
+      {
+        "name": "lxml",
+        "record_sha256": "6a608aa29d03551521fdad97e78fd5c9c9093fa3a02013a5176745a9fc94b0a1",
+        "version": "6.1.0"
+      },
+      {
+        "name": "Mako",
+        "record_sha256": "UNRESOLVED",
+        "version": "1.1.3"
+      },
+      {
+        "name": "Mako",
+        "record_sha256": "b3d7c2696bac440dbd18aa81638324eb933f2ae130594a7dbc5dc4696b31a444",
+        "version": "1.3.11"
+      },
+      {
+        "name": "mamba",
+        "record_sha256": "c7b7b3bd632cc9c01dea122641d882166ecd289ae9652902295b4f9c94467f89",
+        "version": "0.11.3"
+      },
+      {
+        "name": "mapclassify",
+        "record_sha256": "d1e19f6662da6e01baf3012e7d1ad577b55e28166c815f4587caf5f59f0d3c16",
+        "version": "2.10.0"
+      },
+      {
+        "name": "Markdown",
+        "record_sha256": "7764b68d24360875c7d0bbda5a44cd60e9e4d30618fef98974b1a55220eb8f40",
+        "version": "3.10.2"
+      },
+      {
+        "name": "Markdown",
+        "record_sha256": "UNRESOLVED",
+        "version": "3.3.6"
+      },
+      {
+        "name": "markdown-it-py",
+        "record_sha256": "201debe038eafc0b3e57e548c456baab756c4f8a4b31b44df2ede4fc8aa9ab77",
+        "version": "4.0.0"
+      },
+      {
+        "name": "MarkupSafe",
+        "record_sha256": "UNRESOLVED",
+        "version": "2.0.1"
+      },
+      {
+        "name": "MarkupSafe",
+        "record_sha256": "3e96bcf1c73245c4ff9be34b7df22f705b615b7980b7b984fd2feba5032127b6",
+        "version": "3.0.3"
+      },
+      {
+        "name": "marshmallow",
+        "record_sha256": "9846a35536401bde49c59a98dece39ef5abf452771956276bfdb450f16460859",
+        "version": "3.26.2"
+      },
+      {
+        "name": "matplotlib",
+        "record_sha256": "7d679067ac18eadfb89f1d9b0c339192edf1afd83629839f2d098387e62b540a",
+        "version": "3.10.0"
+      },
+      {
+        "name": "matplotlib-inline",
+        "record_sha256": "0b2ac473b7a1e1f0bd50c16556facd17a73cf9d03bbe7fbc1a28b6cf264fbf49",
+        "version": "0.2.1"
+      },
+      {
+        "name": "matplotlib-venn",
+        "record_sha256": "6b7a1e9dc6dfe417305e4ffbf2ec870b78fe251ed598a64b0bb57425948d439e",
+        "version": "1.1.2"
+      },
+      {
+        "name": "mcp",
+        "record_sha256": "5726072a31a4ae6499a8e8b4a88f087939649fc8198b92af3b7adef28ba0799c",
+        "version": "1.27.0"
+      },
+      {
+        "name": "mdit-py-plugins",
+        "record_sha256": "a3ea5f36bee923d0424b3f14b9ba7c6bcf9fab5a2c23b31e82b0a96600d7d4cc",
+        "version": "0.5.0"
+      },
+      {
+        "name": "mdurl",
+        "record_sha256": "9a1b05128e711beabd7684e116fcf408ce8cff7ef10e7e8b359b248924fe529c",
+        "version": "0.1.2"
+      },
+      {
+        "name": "mgwr",
+        "record_sha256": "6efb121c1bbb75fab3efa79b6ad4c14096d75af4ae5e15aeb32fd2a9b4795bc8",
+        "version": "2.2.1"
+      },
+      {
+        "name": "minify_html",
+        "record_sha256": "32dd86c661e9484c79b04bcda8092c22cf65e1eb2ce2b60ace18b07b05682651",
+        "version": "0.18.1"
+      },
+      {
+        "name": "miniKanren",
+        "record_sha256": "9f6a2df8255f670f6819737ad2166ae6f7be2a349388dec07294771014472c3f",
+        "version": "1.0.5"
+      },
+      {
+        "name": "mink",
+        "record_sha256": "a1e74d2e63842be34dc8989ed17a077503cdee53dd9b0ed1054cd5ecc669c38f",
+        "version": "0.0.13"
+      },
+      {
+        "name": "missingno",
+        "record_sha256": "3229d93ac581e0b184f770f56331ffa134e46346fa806960156cf3f1a0e0367d",
+        "version": "0.5.2"
+      },
+      {
+        "name": "mistune",
+        "record_sha256": "3b5e9d81b7342eeb54ee8d06322fd9370c7bb7bebbd6b9d06d2952b9fa54b893",
+        "version": "0.8.4"
+      },
+      {
+        "name": "mizani",
+        "record_sha256": "cca62bfe49a769f0837d2fc6db35939d4535d249658ae35b655c760999deb253",
+        "version": "0.13.5"
+      },
+      {
+        "name": "mkl",
+        "record_sha256": "ab6d811cd19f17d4f7b9d876e49f3ed4db15a501f16b27eff9a78538cae4acdd",
+        "version": "2025.3.1"
+      },
+      {
+        "name": "ml_collections",
+        "record_sha256": "d3eb35652d3c9ce63e3f9c15df46b512fbc753abdebfc80707b3e6cee2f84eca",
+        "version": "1.1.0"
+      },
+      {
+        "name": "ml_dtypes",
+        "record_sha256": "cf3c62d8fef69b076a5a4f2812da26e7d4e73e1325e6b2a7821db62f0edd3079",
+        "version": "0.5.4"
+      },
+      {
+        "name": "mlcrate",
+        "record_sha256": "305d669c93956fd6ad002a8c5d6d7638b2161dbc2b29e00862d860f317ffe652",
+        "version": "0.2.0"
+      },
+      {
+        "name": "mlxtend",
+        "record_sha256": "bb96a7ece3d4c8b9b99cb1a5f827608511cfadc0d64d25db4dc1457e8c1f0b08",
+        "version": "0.23.4"
+      },
+      {
+        "name": "mmh3",
+        "record_sha256": "eb7228509c839a0e7c5a9128f81c3d0833ed0e715a117a5595601a8c87574b0f",
+        "version": "5.2.1"
+      },
+      {
+        "name": "mne",
+        "record_sha256": "549200339f1efbbb874935b8a5225d25b5de2a268580491a5dec8d881a23487e",
+        "version": "1.12.1"
+      },
+      {
+        "name": "model-signing",
+        "record_sha256": "dbf42063df8500c4c386c88dd92af4394679e4215926100c24191f631d87b87e",
+        "version": "1.1.1"
+      },
+      {
+        "name": "momepy",
+        "record_sha256": "4dcd2356c810c04ee739ed8b4624239e686446fe0db497ad4813a39382aec5ab",
+        "version": "0.11.0"
+      },
+      {
+        "name": "moocore",
+        "record_sha256": "8cb7ed68bf9f1423497c36c4495fcd5658e2affbf6d317103664dc0a64d9c514",
+        "version": "0.3.1"
+      },
+      {
+        "name": "more-itertools",
+        "record_sha256": "9ed1b134c0aa83722f36e99f3918aa9610ce3a0a514d793bbb74a368d441a01d",
+        "version": "10.8.0"
+      },
+      {
+        "name": "more-itertools",
+        "record_sha256": "UNRESOLVED",
+        "version": "8.10.0"
+      },
+      {
+        "name": "moviepy",
+        "record_sha256": "ee77793c06b60ddba80b20a531e385622a77093c576e7654f57467d8182c1293",
+        "version": "1.0.3"
+      },
+      {
+        "name": "mpld3",
+        "record_sha256": "5a72e5e7fa185ebcd294a11ed6c31497a2b89d48813f0c760fcbdccf65ff8c00",
+        "version": "0.5.12"
+      },
+      {
+        "name": "mpmath",
+        "record_sha256": "09cbd04e87d0c5ab64aab08291b31883e4ea27e8d2c640710e0beb1995e86b9b",
+        "version": "1.3.0"
+      },
+      {
+        "name": "msgpack",
+        "record_sha256": "6f3f59c81620ff310bcd96cd149e9f46a6981d2ed81f9bc5b98d65b84444a1ae",
+        "version": "1.1.2"
+      },
+      {
+        "name": "mujoco",
+        "record_sha256": "89bf3cecaecd218dc7a6f82b5ca5310e48a6b1b74afcb2e40147c5e96467ecf2",
+        "version": "3.2.3"
+      },
+      {
+        "name": "multidict",
+        "record_sha256": "00df5867e4b6ddcb88675199117a50f3784270ec62e22efc964cd091c65a2edf",
+        "version": "6.7.1"
+      },
+      {
+        "name": "multimethod",
+        "record_sha256": "d5769733d6efab1fee82688e8071052752b216745f3c1ae8e8be0da6e045b3e2",
+        "version": "1.12"
+      },
+      {
+        "name": "multipledispatch",
+        "record_sha256": "0e333df40fd92047d6eff3553ca9808c43407716610d171d0b0265bd4711f4cf",
+        "version": "1.0.0"
+      },
+      {
+        "name": "multiprocess",
+        "record_sha256": "0541a111c030ed44227b6ed137e92792b7dae96963b74e7e33b08927f51e08b6",
+        "version": "0.70.16"
+      },
+      {
+        "name": "multitasking",
+        "record_sha256": "d3745d2a32a3b3ea8418cccace6c1f26363ba0dca2278a13505c853f0b24d2c1",
+        "version": "0.0.13"
+      },
+      {
+        "name": "murmurhash",
+        "record_sha256": "d3c49e53349d4e2e7cc88e784ff1941874a33080ba1dc8f73ab67b51a0311817",
+        "version": "1.0.15"
+      },
+      {
+        "name": "music21",
+        "record_sha256": "a7f0a92e16151e12d926ac45816bbba4cebd03de66420e847bc450c728b369c5",
+        "version": "9.9.1"
+      },
+      {
+        "name": "mypy_extensions",
+        "record_sha256": "51eeeb4cfd7ca7392127eacad3a563247b56e5fbdbc48cea4fb1286542c48d85",
+        "version": "1.1.0"
+      },
+      {
+        "name": "namex",
+        "record_sha256": "905b044dd964f9a04b4a2f88695ddb07ec8d7d1cdda83c363074f01eb4898be8",
+        "version": "0.1.0"
+      },
+      {
+        "name": "narwhals",
+        "record_sha256": "92e156e956bfad949857b0b639ce66692f1af0376b7bf6ff8a78aa36ba70526e",
+        "version": "2.20.0"
+      },
+      {
+        "name": "natsort",
+        "record_sha256": "7585e286796ac2b42cffeb15b0202d7c519a1d15fdaf619cc90e9d1d6dc4d41f",
+        "version": "8.4.0"
+      },
+      {
+        "name": "nbclassic",
+        "record_sha256": "db89ade81f6300be4eb146b77e0771317a40ec2670f931be872dc3ddbba06442",
+        "version": "1.3.3"
+      },
+      {
+        "name": "nbclient",
+        "record_sha256": "cf1f99d7d5cb8b5160cf7260ddbd1bb6b90d554baaa87b94dc4b5034a8739644",
+        "version": "0.5.13"
+      },
+      {
+        "name": "nbconvert",
+        "record_sha256": "88a7bf11c86c941c7969b510ef60713161891c49bd3ff194a0354880647e11f1",
+        "version": "6.4.5"
+      },
+      {
+        "name": "nbdev",
+        "record_sha256": "eed505979db11e66f8359e4837202f257d4996345c0ea7070b687289b6525a7f",
+        "version": "3.0.17"
+      },
+      {
+        "name": "nbformat",
+        "record_sha256": "ed71aaae1a031b529233ca95da9110033026cb3aa811ed992198c593ad9defbe",
+        "version": "5.10.4"
+      },
+      {
+        "name": "ndindex",
+        "record_sha256": "5838b3cdb34033c5de9fb160f301a834b45899b5a29dc581a1c7abafe2c621c6",
+        "version": "1.10.1"
+      },
+      {
+        "name": "nest-asyncio",
+        "record_sha256": "97b48ddb4cbc4cb0f2add67e0cca4425900357d4e2576a9fc0914709e0a9aa83",
+        "version": "1.6.0"
+      },
+      {
+        "name": "networkx",
+        "record_sha256": "f6833bb525b720a7809dd6280817601af3dbd78efef02d9e55d4b887ec1f52da",
+        "version": "3.6.1"
+      },
+      {
+        "name": "nibabel",
+        "record_sha256": "90f2b08b54da85b0ef6aae1c6e30f2a1d41f942eb3ce54aa0f9a309902adaa56",
+        "version": "5.4.2"
+      },
+      {
+        "name": "nilearn",
+        "record_sha256": "10c9b67e189be99395adf0aa3a1dcebf54839e0f5a05492a22d2a29e3628d1f6",
+        "version": "0.13.1"
+      },
+      {
+        "name": "ninja",
+        "record_sha256": "7857caad4adc83377eb319912ce4f7efdf6ea8f6e102398bad54370ea99d98d0",
+        "version": "1.13.0"
+      },
+      {
+        "name": "nltk",
+        "record_sha256": "4d1c17d8c7a60bb816ee122905ad284f38e6939c7e341e284700ac623e10ab35",
+        "version": "3.9.1"
+      },
+      {
+        "name": "notebook",
+        "record_sha256": "781691e3f977fe26f02938e94d830b08e9c0a561f8ed165bff3cb83da885e24c",
+        "version": "6.5.7"
+      },
+      {
+        "name": "notebook_shim",
+        "record_sha256": "14b268fcf8337704e9090dd2483768672f46d4ce1ccab1263e14b2a8a9b2b75e",
+        "version": "0.2.4"
+      },
+      {
+        "name": "numba",
+        "record_sha256": "6a97cdaf446ecd64c2a6b7628eb77e7162bb3d06c8c9cdd26ea2df2424b7089d",
+        "version": "0.60.0"
+      },
+      {
+        "name": "numba-cuda",
+        "record_sha256": "6c775921b72c0eac94314f6549fea7e4687ff9cd3881802221c20917d410f775",
+        "version": "0.22.2"
+      },
+      {
+        "name": "numexpr",
+        "record_sha256": "d7044b47d399505286283a5ba4e596114fafe5be87fd27fbba1a458b63cc664f",
+        "version": "2.14.1"
+      },
+      {
+        "name": "numpy",
+        "record_sha256": "eca9d1e7dc8a6e632024d816ea0dd0302b9662363ae971aed2866ef9e9edc202",
+        "version": "2.0.2"
+      },
+      {
+        "name": "nvidia-cublas-cu12",
+        "record_sha256": "32609e27f052bcf38ac86325906fcc17a92d10aba57bc67f5017d8271d137b48",
+        "version": "12.8.4.1"
+      },
+      {
+        "name": "nvidia-cuda-cccl-cu12",
+        "record_sha256": "0859893468edfb4aa84e09a0873b791788efcb86be72e09b722d6f169aae7bc1",
+        "version": "12.9.27"
+      },
+      {
+        "name": "nvidia-cuda-cupti-cu12",
+        "record_sha256": "bebc6905f6331672653650ef186a05fb1cb4da8d4d59a93cd1f905796b94f680",
+        "version": "12.8.90"
+      },
+      {
+        "name": "nvidia-cuda-nvcc-cu12",
+        "record_sha256": "0278846f22c675db303b34e66b29da5801fd67e59682a11e7165ccf28e372ad5",
+        "version": "12.8.93"
+      },
+      {
+        "name": "nvidia-cuda-nvrtc-cu12",
+        "record_sha256": "e3c6d179dab8453950ad1e44acc4747b1a4ea1997e46326873731742a4ab5d22",
+        "version": "12.8.93"
+      },
+      {
+        "name": "nvidia-cuda-runtime-cu12",
+        "record_sha256": "a880e64bcd71ca45cae1c821771e8fcee673e043bffd1464b1aefa5f127bec90",
+        "version": "12.8.90"
+      },
+      {
+        "name": "nvidia-cudnn-cu12",
+        "record_sha256": "2c8f8aabcd98a443b831d245c9d171e2ff2b1ba5e26f8747223b299a5b8a49f5",
+        "version": "9.10.2.21"
+      },
+      {
+        "name": "nvidia-cufft-cu12",
+        "record_sha256": "fc6ade9f8e7229dbce075027292a7ee3f803bfc8dbf93449f37d9c05c3f38c5a",
+        "version": "11.3.3.83"
+      },
+      {
+        "name": "nvidia-cufile-cu12",
+        "record_sha256": "25f214d2e17ec175717dfeaf5c1690e1f3348a8ada171500b948ab09e23b2256",
+        "version": "1.13.1.3"
+      },
+      {
+        "name": "nvidia-curand-cu12",
+        "record_sha256": "8f6ff30756082b4f128f521cad94b97cf821be7617d942cd7aba53401f318030",
+        "version": "10.3.9.90"
+      },
+      {
+        "name": "nvidia-cusolver-cu12",
+        "record_sha256": "0c498bbd7fb47d82f861476973ccfd7d039d7d95c559ed673ecad98af48d6278",
+        "version": "11.7.3.90"
+      },
+      {
+        "name": "nvidia-cusparse-cu12",
+        "record_sha256": "c621d96e99b26549698cd2d8f5044245727928d7855cb20a5ef787006311f3d7",
+        "version": "12.5.8.93"
+      },
+      {
+        "name": "nvidia-cusparselt-cu12",
+        "record_sha256": "a0d0794ea5e6fbf009a350cd345b93b49c5ce40a57270eecbf0c96233bac8ee0",
+        "version": "0.7.1"
+      },
+      {
+        "name": "nvidia-libnvcomp-cu12",
+        "record_sha256": "e0bc17dc50fd3264d3888825244417cf2d8f168a968ddca410d55d01b0178f29",
+        "version": "5.1.0.21"
+      },
+      {
+        "name": "nvidia-ml-py",
+        "record_sha256": "650b0cba015c7755bb72d336011a4554c45361daa568ae0feedd65323dd1552e",
+        "version": "13.595.45"
+      },
+      {
+        "name": "nvidia-nccl-cu12",
+        "record_sha256": "11536e10ae6812b21398f820cb8db26cc9ebf08fa73e97f353fc53c50ebf7440",
+        "version": "2.27.5"
+      },
+      {
+        "name": "nvidia-nvimgcodec-cu12",
+        "record_sha256": "11d54fb034c14360611c23f8416073c177bcaa1056f82f2184fe3c652feac9c4",
+        "version": "0.7.0.11"
+      },
+      {
+        "name": "nvidia-nvjitlink-cu12",
+        "record_sha256": "778c44b7415819751cfe4c68919ac4e7db9f384c80db22f2cadd6cd9d6a5cc1a",
+        "version": "12.8.93"
+      },
+      {
+        "name": "nvidia-nvshmem-cu12",
+        "record_sha256": "7a627d8939071037225418f0cc848ee8dbb149d82f5fb33d74e1900649cbd0eb",
+        "version": "3.4.5"
+      },
+      {
+        "name": "nvidia-nvtx-cu12",
+        "record_sha256": "1c4cae5ca6bd6c1f87f1e2e91215412ca30626e4b552896dc8317c85f0659257",
+        "version": "12.8.90"
+      },
+      {
+        "name": "nvtx",
+        "record_sha256": "6b842cbb84556c89a5ca411fe0f5558b5a029a812bd3bc13e8fee097cf8f9b58",
+        "version": "0.2.15"
+      },
+      {
+        "name": "nx-cugraph-cu12",
+        "record_sha256": "159d555f3536729d5e27f64608847402522d005553bfbe63dbdfa3495b50c1b2",
+        "version": "26.2.0"
+      },
+      {
+        "name": "oauth2client",
+        "record_sha256": "f2ea6dd7618da6808b84ba06455047b277d24019e2c40f50a4429a44ef3dfead",
+        "version": "4.1.3"
+      },
+      {
+        "name": "oauthlib",
+        "record_sha256": "UNRESOLVED",
+        "version": "3.2.0"
+      },
+      {
+        "name": "oauthlib",
+        "record_sha256": "f65bc2d691838c976e29e68a7819dcfe279cfbb4b3ebd6e90c1bc3a8a897b4e3",
+        "version": "3.3.1"
+      },
+      {
+        "name": "odfpy",
+        "record_sha256": "a07da918ef1e4f4d532eb4473f8b4402aa356290ce3ab6a308d35c26f26a9733",
+        "version": "1.4.1"
+      },
+      {
+        "name": "olefile",
+        "record_sha256": "f9e00021178adc8f57585687a248700e8c02917672e6b2cf120b250233f8252d",
+        "version": "0.47"
+      },
+      {
+        "name": "omegaconf",
+        "record_sha256": "35b8f9051e9326b2cbc7d9cb7ca1b8e7f55504a4404a4937d1d7872063b85e72",
+        "version": "2.3.0"
+      },
+      {
+        "name": "onemkl-license",
+        "record_sha256": "a626a96b2eaf3ffa6bf8411b466f0cbb66f5512aa4ef1c8e9ffc5afd125199a0",
+        "version": "2025.3.1"
+      },
+      {
+        "name": "onnx",
+        "record_sha256": "a2701062f9332ebf509364b66cc93f176f5cfd983957c8ea22ec009ce5d6b598",
+        "version": "1.22.0"
+      },
+      {
+        "name": "open-spiel",
+        "record_sha256": "9683d38835f4b6781a26fff58afca3017337fa71c7007dcc72776ade3d7c433f",
+        "version": "1.6.15"
+      },
+      {
+        "name": "openai",
+        "record_sha256": "0a21ac99026b80e5a22e1fab7f253d22338da4689790d0fcbce09f32cc1ef5bb",
+        "version": "2.32.0"
+      },
+      {
+        "name": "opencv-contrib-python",
+        "record_sha256": "16bf1749b2dabb32572e8bb705b834f3b2e8097eee84e992aad82cf86330a11a",
+        "version": "4.13.0.92"
+      },
+      {
+        "name": "opencv-python",
+        "record_sha256": "05d92005461842eeb587de00daebd654f503b6c5da4cb1b07714eaafaf642168",
+        "version": "4.13.0.92"
+      },
+      {
+        "name": "opencv-python-headless",
+        "record_sha256": "2ecb8fca5019359f840df3cafb489bac8e15aefadad8b6f724657e64795ead2e",
+        "version": "4.13.0.92"
+      },
+      {
+        "name": "openpyxl",
+        "record_sha256": "89fb27b7b9ef96f6871e5f400b8aedf1f569856ac2594f0cf48ff0fbcd04ece0",
+        "version": "3.1.5"
+      },
+      {
+        "name": "openslide-bin",
+        "record_sha256": "80d4fc5d3b9bcc56c8229d184abebc68e7e57f866a1fc2b732666ed77fd39f29",
+        "version": "4.0.1.2"
+      },
+      {
+        "name": "openslide-python",
+        "record_sha256": "a428f1bf902613c8d34777735ed74f41e95e27fb3880132d078fab4694cd6a65",
+        "version": "1.4.6"
+      },
+      {
+        "name": "opentelemetry-api",
+        "record_sha256": "da0d4871e8bfbad39ad30c5d8e6a43c7e3ebfd017925c7fff6ed69b1d68272a4",
+        "version": "1.38.0"
+      },
+      {
+        "name": "opentelemetry-exporter-gcp-logging",
+        "record_sha256": "cb3ba015106ca39a90212ab8c5ab0a844acf3fee527b3494b1920dd08cff73ad",
+        "version": "1.11.0a0"
+      },
+      {
+        "name": "opentelemetry-exporter-gcp-monitoring",
+        "record_sha256": "6ed6df9ea86fddffc82be59a89443b8724d957ff501216002e28cff38f0cd75f",
+        "version": "1.11.0a0"
+      },
+      {
+        "name": "opentelemetry-exporter-gcp-trace",
+        "record_sha256": "b89b3c1b3827361f460d5da017fa0b78b12e89170eafaa68ac7ca4b49e46e2c7",
+        "version": "1.11.0"
+      },
+      {
+        "name": "opentelemetry-exporter-otlp-proto-common",
+        "record_sha256": "1e11b1db6cd4fb286a1969f490b37484ed2c46866accd0647bd5fbb199a0ac66",
+        "version": "1.38.0"
+      },
+      {
+        "name": "opentelemetry-exporter-otlp-proto-http",
+        "record_sha256": "d2236c7935f23b96d1d440d090e29cc3f4f3203c7ff9f84aab27274c4b670107",
+        "version": "1.38.0"
+      },
+      {
+        "name": "opentelemetry-proto",
+        "record_sha256": "2d0e696ba516730e4dbd9994d313e072c4852feb18fd31d5f2421d772a59923c",
+        "version": "1.38.0"
+      },
+      {
+        "name": "opentelemetry-resourcedetector-gcp",
+        "record_sha256": "b58c8335822b5e93821b616501e79a07505f47f9796aa322a8b89320b885a5d8",
+        "version": "1.11.0a0"
+      },
+      {
+        "name": "opentelemetry-sdk",
+        "record_sha256": "72fafe71c652a21a5622390e48a18f4b503b450004716bc9aab614b58c2a12a1",
+        "version": "1.38.0"
+      },
+      {
+        "name": "opentelemetry-semantic-conventions",
+        "record_sha256": "d1dcb778bbef6f13c573067df84de33821293e71837cacb6bb31c16a4022b185",
+        "version": "0.59b0"
+      },
+      {
+        "name": "opt_einsum",
+        "record_sha256": "c431fe9ffaab9d65aa05b655877de9c19bb485e1f02b0a1950c6626fd2523ac0",
+        "version": "3.4.0"
+      },
+      {
+        "name": "optax",
+        "record_sha256": "d197040cffbd94463548d3bfc79640c2e95e62be5ee2ec989478d76abe8b1de1",
+        "version": "0.2.8"
+      },
+      {
+        "name": "optree",
+        "record_sha256": "223a19eaee779ad45c5de84fabbb6d728c6aa5bd0b2bbd69a278e420bf5d80ad",
+        "version": "0.19.0"
+      },
+      {
+        "name": "optuna",
+        "record_sha256": "ed7c751ac572752b0183f2864211622a4de0b1aa67866dc03aedd394fab33bbc",
+        "version": "4.9.0"
+      },
+      {
+        "name": "orbax-checkpoint",
+        "record_sha256": "d3e1b4a0061e3de82e9fe3ff5614fb459e81545c50bd147d9a2070f220a183bd",
+        "version": "0.11.36"
+      },
+      {
+        "name": "orderly-set",
+        "record_sha256": "5e906807598c285424802e548dedea3773eaf0275cd9b09f16ae169310be039e",
+        "version": "5.5.0"
+      },
+      {
+        "name": "orjson",
+        "record_sha256": "99915c187a7ab3fc39db47ec9ae30799fe15287695837c6ad63745f3e624e7cc",
+        "version": "3.11.8"
+      },
+      {
+        "name": "ormsgpack",
+        "record_sha256": "9a39a124522a9fcdb436306abeb156c28415ade6989f4574104e8760748fa4af",
+        "version": "1.12.2"
+      },
+      {
+        "name": "osqp",
+        "record_sha256": "a2631817cb206d9e86633e6f2f599102030869292772ac0c63f86557e5877606",
+        "version": "1.1.1"
+      },
+      {
+        "name": "overrides",
+        "record_sha256": "8ea51fc00b98386aa2a6fbec3f48bf5526f7ae8f719befc68fc3d9c742f8f029",
+        "version": "7.7.0"
+      },
+      {
+        "name": "packaging",
+        "record_sha256": "5f373f2532f19bdf1c4485c52f4049c8609259f6d2d657c1a0a3a4b801d7f5ac",
+        "version": "26.1"
+      },
+      {
+        "name": "pandas",
+        "record_sha256": "463fbfdd9c961005ef1f069c04a006858f829a981edfad1313b886e418a7e887",
+        "version": "2.3.3"
+      },
+      {
+        "name": "pandas-datareader",
+        "record_sha256": "018c0d16f75a1323a59fecdc4c723c01c428177b00d0cbe6e8b57e77d88e99ca",
+        "version": "0.10.0"
+      },
+      {
+        "name": "pandas-gbq",
+        "record_sha256": "44d7747c9feced21ebe2ed204d83c3e657d228ed39059016e52adb4e95669dd7",
+        "version": "0.30.0"
+      },
+      {
+        "name": "pandas-profiling",
+        "record_sha256": "aa935262d3cdb7306f77f845b10947dbede530ae54f911904ccb3670fc41bc0f",
+        "version": "3.6.6"
+      },
+      {
+        "name": "pandas-stubs",
+        "record_sha256": "ba8d5257b6ff8f7d01b9370ba1a6c60b6b19150fbeecfbf59f864b2220b0850f",
+        "version": "2.2.2.240909"
+      },
+      {
+        "name": "pandasql",
+        "record_sha256": "5b6643b17d33c4edd82bdee3d2beea6e5c4e53390128cb4e6af5d1c103a0fc60",
+        "version": "0.7.3"
+      },
+      {
+        "name": "pandocfilters",
+        "record_sha256": "afdfd1e629a5f4f664e8aa1f59fe69710581b91bf254ec03d86ce54d4a15cb50",
+        "version": "1.5.1"
+      },
+      {
+        "name": "panel",
+        "record_sha256": "086c7b078f157c046cb5da12c8628eb988c9fa88dacd002f4607e9c508fbe1f3",
+        "version": "1.8.10"
+      },
+      {
+        "name": "papermill",
+        "record_sha256": "21315b62a053d5c8481c72ed7eaafeb1470261af18b73e6a39c0281090524531",
+        "version": "2.7.0"
+      },
+      {
+        "name": "param",
+        "record_sha256": "4bfa5071131c956f699e79af7a83acfb525a67f66f421980afa1a51a93ee5357",
+        "version": "2.3.3"
+      },
+      {
+        "name": "parso",
+        "record_sha256": "53a6a68b8ad9c678052c0df967300532db4541b519542e2c2b6f3fddba74586b",
+        "version": "0.8.6"
+      },
+      {
+        "name": "parsy",
+        "record_sha256": "4677234a2bb2aef32f775743f5a45285bdb02f415a87331f44803cd1c28b2220",
+        "version": "2.2"
+      },
+      {
+        "name": "partd",
+        "record_sha256": "5c853745ab303595a07edf266ddb64a2b8a6d701a23e5ec89930823efbb03438",
+        "version": "1.4.2"
+      },
+      {
+        "name": "path",
+        "record_sha256": "5f58007662bbb51e32b0f28e96376865cb1cbeea826c2c411f0c2ae4fe1fd36f",
+        "version": "17.1.1"
+      },
+      {
+        "name": "path.py",
+        "record_sha256": "e4bb76ce8ded0b8bad8edffbff857a2c9576687271f6b58e93e8390e6266dc2f",
+        "version": "12.5.0"
+      },
+      {
+        "name": "pathos",
+        "record_sha256": "5477ba85cc01fcc3cc06bd273c8bcd83f140a3a03847090850a00d68b1a6b30e",
+        "version": "0.3.2"
+      },
+      {
+        "name": "pathspec",
+        "record_sha256": "f9531bc29d0c741f02f975537a1bcc4c0aa091c2b1a7d2cbf4bcb31a6316eaf4",
+        "version": "1.1.1"
+      },
+      {
+        "name": "patsy",
+        "record_sha256": "52fe5e119973ee0ec77c4994b43a387a4af2d02e2e718a41c859a05772d35da2",
+        "version": "1.0.2"
+      },
+      {
+        "name": "pdf2image",
+        "record_sha256": "17fb1e5d1447729ea324a6cc3122f12ac51bf04d945970f70b7ac3b79f2ffc15",
+        "version": "1.17.0"
+      },
+      {
+        "name": "peewee",
+        "record_sha256": "4860f9469b6b2bf77b5f73fe508a65f186517aff899547ce9b11e9913f4dc394",
+        "version": "4.0.5"
+      },
+      {
+        "name": "peft",
+        "record_sha256": "da7f7bdcec42655bb9c17611ed06c2da090305b9f3a9e923b9aa84d89d73a2df",
+        "version": "0.19.1"
+      },
+      {
+        "name": "pettingzoo",
+        "record_sha256": "1e6ce4ebecafe8318f5e32227b07a6d10bc16fc07138f45a77ebc5fa736f2e6e",
+        "version": "1.24.0"
+      },
+      {
+        "name": "pexpect",
+        "record_sha256": "18d1ff314a7a49821e1907a870b096a1aa90c0e726f99858d0da77043343a3ac",
+        "version": "4.9.0"
+      },
+      {
+        "name": "phik",
+        "record_sha256": "f2e3bb0c4f1d4f143e59a9ed679e9d0d030f274469d52df8096568afdd7689d3",
+        "version": "0.12.5"
+      },
+      {
+        "name": "pickleshare",
+        "record_sha256": "2d3ce0af1583a4387a507dbaf5ad429e7e8175683ffe03469dd924cf197198f1",
+        "version": "0.7.5"
+      },
+      {
+        "name": "pillow",
+        "record_sha256": "5950f5575759239d32ed1b7e67f3706febe5dee3fb365fcd5f35327c5b83c936",
+        "version": "11.3.0"
+      },
+      {
+        "name": "pip",
+        "record_sha256": "98adb44af1a6d6311be3350086e3e69c2c74ea72ba7dd24cff466efed97c9af9",
+        "version": "24.1.2"
+      },
+      {
+        "name": "platformdirs",
+        "record_sha256": "2066c8e57815d4124568be7af2b199cae5e2b31694e15cf925cf7017c598368a",
+        "version": "4.9.6"
+      },
+      {
+        "name": "plotly",
+        "record_sha256": "d4de02510b09e8e58e55f22c3d56f55a81821f4e509ab96314c7ab85850a1109",
+        "version": "5.24.1"
+      },
+      {
+        "name": "plotly-express",
+        "record_sha256": "1b061d6001e2b3e9917a441d3840cfbe54bb0b97d704e00e0c326263e6c97a06",
+        "version": "0.4.1"
+      },
+      {
+        "name": "plotnine",
+        "record_sha256": "09a2e0e9d6bde5aed397a935a97d79efad3f1032daf5d7afa70b4ab497af7879",
+        "version": "0.14.5"
+      },
+      {
+        "name": "pluggy",
+        "record_sha256": "a42a63bcba12ddb7e7db19158c8d05d8fc41d51f48686b411ad3a0213fbd7721",
+        "version": "1.6.0"
+      },
+      {
+        "name": "plum-dispatch",
+        "record_sha256": "9684fcc685543eeeae263554b3aa6c5703869a0aff1061a0edef9a6eee4f7f09",
+        "version": "2.8.0"
+      },
+      {
+        "name": "pointpats",
+        "record_sha256": "319cc4186088fa00bade0e7cc326a4a77f48961096af0af0ba4383973adbe4e7",
+        "version": "2.5.5"
+      },
+      {
+        "name": "pokerkit",
+        "record_sha256": "48a2234b1cf3e632d4de1682e6012d8b96bda80af5099d983b64ba471671437e",
+        "version": "0.6.3"
+      },
+      {
+        "name": "polars",
+        "record_sha256": "d175ac3103ee519987ce75cac2a55968d79257a9f420be39fc5a3600a7535247",
+        "version": "1.35.2"
+      },
+      {
+        "name": "polars-runtime-32",
+        "record_sha256": "0f4012fcc25be4a3011d3eeefad3ccd3b2d77196d05745a774dfd826ef25b36d",
+        "version": "1.35.2"
+      },
+      {
+        "name": "pooch",
+        "record_sha256": "7baabed9c89c1bebdd4a629b1784759faa0937e96930cb8f4dcec2b5271a2f4d",
+        "version": "1.9.0"
+      },
+      {
+        "name": "portpicker",
+        "record_sha256": "3d065d74070e4cc0aaeb9bfe4244b17ec89e67d4fc90985571e4c9d304c3689b",
+        "version": "1.5.2"
+      },
+      {
+        "name": "POT",
+        "record_sha256": "6bd918d9d3d46947a186a36cba32c8e97080eb00f04879ac3758654b26e1e4f2",
+        "version": "0.9.6.post1"
+      },
+      {
+        "name": "pox",
+        "record_sha256": "c2817385fe6eb654d84102b275c018e2c51b765e507d55fd9ceca4ba1caff898",
+        "version": "0.3.7"
+      },
+      {
+        "name": "ppft",
+        "record_sha256": "e7419015788e66064efb3bd0db477a88f08ce5cd6a3c72684b9b28d0f509dec1",
+        "version": "1.7.8"
+      },
+      {
+        "name": "preshed",
+        "record_sha256": "c684510c9429b6b23e864301792aa53bcb9de93dde755f24bf175008ad422d8c",
+        "version": "3.0.13"
+      },
+      {
+        "name": "prettytable",
+        "record_sha256": "4e27673eaf58fc79db9304479522075ee708036ed24c5f3ce5476c16e027bbbb",
+        "version": "3.17.0"
+      },
+      {
+        "name": "proglog",
+        "record_sha256": "a43df1c00210c22ac895e76808ac5f5e85b5f4f8c79baf358788b7de1c9ce897",
+        "version": "0.1.12"
+      },
+      {
+        "name": "progressbar2",
+        "record_sha256": "e30a0eb5134258505d77d3145b6b6cf213d811891ed6df2d92c9c96d012faa6e",
+        "version": "4.5.0"
+      },
+      {
+        "name": "prometheus_client",
+        "record_sha256": "e1715b2e4ba71d1df7e91051f533712f9f2f44f3a6bc68d71ed4f0e11b52b766",
+        "version": "0.25.0"
+      },
+      {
+        "name": "promise",
+        "record_sha256": "f1d2d03d183a0840733a00ceef31fdcc5315f57d24f2790db70ce2e3c159e7ee",
+        "version": "2.3"
+      },
+      {
+        "name": "prompt_toolkit",
+        "record_sha256": "d9763ce59edf45150a60528745aec92b9c608eb7422df445ae8c1a6f5cf2aec0",
+        "version": "3.0.52"
+      },
+      {
+        "name": "propcache",
+        "record_sha256": "a4d294dec27d73b8a8f36eb3ac05dd05e65139e32eab058d745443a33b5bfd7d",
+        "version": "0.4.1"
+      },
+      {
+        "name": "prophet",
+        "record_sha256": "25dfd4852e33fee2215d359af53ef8e7cc991593ec7de8752959fb956437360f",
+        "version": "1.3.0"
+      },
+      {
+        "name": "proto-plus",
+        "record_sha256": "2271e4784448b3fb6615918b4c0e6e3e7b03b6d1958be97e60db0741976db5a6",
+        "version": "1.27.2"
+      },
+      {
+        "name": "protobuf",
+        "record_sha256": "d6b0cad882431fa67f71d6b908cf6c771b5f26b5096291adccfd23a95e9bb7c6",
+        "version": "5.29.5"
+      },
+      {
+        "name": "psutil",
+        "record_sha256": "c507319fb3ddf9192f0f06a4756d9eef31879edd7273513c7c8b81aeef32547b",
+        "version": "5.9.5"
+      },
+      {
+        "name": "psycopg2",
+        "record_sha256": "c52afd79a0b8eadcda243461b24ec9de7aeea634690bde8750ae7f7f6cbf97cf",
+        "version": "2.9.12"
+      },
+      {
+        "name": "psygnal",
+        "record_sha256": "b2d23db4683459ef7d68d3d4717b9e90605a06665118c409a650db0410489564",
+        "version": "0.15.1"
+      },
+      {
+        "name": "ptyprocess",
+        "record_sha256": "c4033a1a5bbd4f0aabc0b7f57aae33d735a97680c439581546f0a952654f1947",
+        "version": "0.7.0"
+      },
+      {
+        "name": "pudb",
+        "record_sha256": "9458b266edfef32f6a8d089052509b24f9cbc00f53feb2dff4cb12f50781a3bc",
+        "version": "2025.1.5"
+      },
+      {
+        "name": "PuLP",
+        "record_sha256": "9c0317cee8bc984a305fd82feebd47e64fb8545fa2948fd288847b03c4e15ce8",
+        "version": "3.3.0"
+      },
+      {
+        "name": "puremagic",
+        "record_sha256": "e756a6a1cf5d2e31b8317ba14d913e6de798052ada9925b0f5b32de5c0576d56",
+        "version": "2.2.0"
+      },
+      {
+        "name": "py-cpuinfo",
+        "record_sha256": "2b0022e621fdd6c3b757126785294a7dfd13031c7125a2a27a11e635ec679020",
+        "version": "9.0.0"
+      },
+      {
+        "name": "py4j",
+        "record_sha256": "99b0def413a689bf7afe20455f9aa642b814f88d853f5241dfd95d9273a9aab8",
+        "version": "0.10.9.9"
+      },
+      {
+        "name": "pyaml",
+        "record_sha256": "963fcc71365a23bcb043c422919c58191b07c46b604a984e6fcd3fcc34bd70d9",
+        "version": "26.2.1"
+      },
+      {
+        "name": "PyArabic",
+        "record_sha256": "ebe03b8f066076c9d031af67e15cc5107459260dc6104069a95a234a9ae7ff6e",
+        "version": "0.6.15"
+      },
+      {
+        "name": "pyarrow",
+        "record_sha256": "7e982ea2264aba2d121dea3d7490812d8408092aa14955e006b2a067f6070eb2",
+        "version": "24.0.0"
+      },
+      {
+        "name": "pyasn1",
+        "record_sha256": "8624c1705e08c57b59607aec380b778bde695e5bc70295c3bba5e384c93f2cb5",
+        "version": "0.6.3"
+      },
+      {
+        "name": "pyasn1_modules",
+        "record_sha256": "6645737688eada1bc4448276028ef35d5a1132cf61f292667af044f0d8703b24",
+        "version": "0.4.2"
+      },
+      {
+        "name": "pybind11",
+        "record_sha256": "726158c727e036ace6553544b5b653278086eda1d73b0123cacc7960887f18fe",
+        "version": "3.0.4"
+      },
+      {
+        "name": "pycairo",
+        "record_sha256": "1a3f915ffa20ed5e216dc9b13dd5a3737647a943a77e31f8b40cc0d457a9dd51",
+        "version": "1.29.0"
+      },
+      {
+        "name": "pyclipper",
+        "record_sha256": "c9acc4e5454de8d4b61a96b291993e11e64367ba4951d9c2b8b46dc272545b8b",
+        "version": "1.4.0"
+      },
+      {
+        "name": "pycocotools",
+        "record_sha256": "9e00accf8412da2b43c321e991ea6b112006ec3749307b1952677fd42dbb0475",
+        "version": "2.0.11"
+      },
+      {
+        "name": "pycparser",
+        "record_sha256": "e752c5c64ce06f508a80e0edeef0c165df849587b829cb9a7b7bb22ac43b0c7e",
+        "version": "3.0"
+      },
+      {
+        "name": "pycryptodome",
+        "record_sha256": "56fa05cd571fc45ef933c9af4b88604cab46aef8ef2bf1ef5c9a1c17e5550994",
+        "version": "3.23.0"
+      },
+      {
+        "name": "pycryptodomex",
+        "record_sha256": "0383a0f4179548fd2686fe9a76e261757c77a86591602d5d8cfd50c77e01390e",
+        "version": "3.23.0"
+      },
+      {
+        "name": "pycuda",
+        "record_sha256": "75b5ce046ef51d61138476490f8f6141773d17d567bd7becd5088233a8741b54",
+        "version": "2026.1"
+      },
+      {
+        "name": "pydantic",
+        "record_sha256": "94ec1c7180ee297eda49bcb0e1aee710015c73ecbe9fada8ade97f90a69ec90e",
+        "version": "2.12.3"
+      },
+      {
+        "name": "pydantic-settings",
+        "record_sha256": "27dfb324445a890bcd77d7457899ba040b52020f91c915e18152f14b7cae94a9",
+        "version": "2.14.0"
+      },
+      {
+        "name": "pydantic_core",
+        "record_sha256": "2b18cc229259b0cd6a6b6a82e7b03b3064419550f724d7e49b2fc54f71b60c03",
+        "version": "2.41.4"
+      },
+      {
+        "name": "pydata-google-auth",
+        "record_sha256": "0858ea4c949cc2180e9df0671e1e7410d3434cb0e3301986f8518599d8c6110b",
+        "version": "1.9.1"
+      },
+      {
+        "name": "pydicom",
+        "record_sha256": "fd9e5d683548435603d6f0cb4d8b5ea86a1383518494bb06ce00dec483d02a18",
+        "version": "3.0.2"
+      },
+      {
+        "name": "pydot",
+        "record_sha256": "ed33ceb81e57886da4448a3da8539c62df9c8dce7c0ed2ed2a272d3d3c99b7e9",
+        "version": "4.0.1"
+      },
+      {
+        "name": "pydotplus",
+        "record_sha256": "45ed3edbe9791cc31b0bebe56467a5880236d09ba2429cdebf4d6d0fb26beddc",
+        "version": "2.0.2"
+      },
+      {
+        "name": "PyDrive2",
+        "record_sha256": "90bf91b5adce8ec08a0c7e59fdd8b7533e822193e2f0e84950d9752c15a5e245",
+        "version": "1.21.3"
+      },
+      {
+        "name": "pydub",
+        "record_sha256": "856b671f74b1dc5f2224a63d7d2d3eae5593292c29fea39ac2b34ebfc4b93d87",
+        "version": "0.25.1"
+      },
+      {
+        "name": "pyemd",
+        "record_sha256": "159ee79689f3714aef7c8c657e425244ebdc4c85048e98b9c47e5ea5d18066b5",
+        "version": "2.0.0"
+      },
+      {
+        "name": "pyerfa",
+        "record_sha256": "9c84440904dfdffb2f0f4e31342a9a7b8d61dddbefcf7567b321759e1877bb28",
+        "version": "2.0.1.5"
+      },
+      {
+        "name": "pyexcel-io",
+        "record_sha256": "1ffc559d71cfca523ee942c6b68e915c16937259df5bf68243e7d3c54d9ca01a",
+        "version": "0.6.8"
+      },
+      {
+        "name": "pyexcel-ods",
+        "record_sha256": "5abc88ff45b8f297ad6b87894065966033458ddc7d69108a73f67fb9e81f00bb",
+        "version": "0.6.0"
+      },
+      {
+        "name": "pygame",
+        "record_sha256": "f3c7b15538b2f59e727a24fbf7b514edfa49ba3fdefee2df6837b4c1a79d47f6",
+        "version": "2.6.1"
+      },
+      {
+        "name": "pygit2",
+        "record_sha256": "520fc7b633aff5aff6f8b511133bff9882b041e0e4e903d32655277d7ffe811c",
+        "version": "1.19.2"
+      },
+      {
+        "name": "pygltflib",
+        "record_sha256": "33c7244912df5f7d9484a0e4500777a6b126e3aed1b6c7a78409bb29e85c323b",
+        "version": "1.16.5"
+      },
+      {
+        "name": "Pygments",
+        "record_sha256": "be472e903583dbe408cac961e95de47b38dee4aa7f93041fb572595f4cff7a17",
+        "version": "2.20.0"
+      },
+      {
+        "name": "PyGObject",
+        "record_sha256": "UNRESOLVED",
+        "version": "3.42.1"
+      },
+      {
+        "name": "PyGObject",
+        "record_sha256": "6d99d4b9d448df0686b8436e802e6aaca3eb637be9310dd4c9b63bb55e036029",
+        "version": "3.48.2"
+      },
+      {
+        "name": "pyiceberg",
+        "record_sha256": "c21b4a7cef3f4fd4f981f607b57be19600b397a2174944c8e8e9b18b438b8b2e",
+        "version": "0.11.1"
+      },
+      {
+        "name": "pyjson5",
+        "record_sha256": "ccdcd1ac950f52355e1908a05d437eb866baf01d8d097a716b95ff900f3f4564",
+        "version": "2.0.1"
+      },
+      {
+        "name": "PyJWT",
+        "record_sha256": "5aabfd81e827fb8b4f7f41650736e05eb2841e915ea4e74c563558de4de8a34c",
+        "version": "2.12.1"
+      },
+      {
+        "name": "PyJWT",
+        "record_sha256": "UNRESOLVED",
+        "version": "2.3.0"
+      },
+      {
+        "name": "pyLDAvis",
+        "record_sha256": "6a90b8b14b46e72349b04d636f90fbfbbcca7358f205624b5b4836088ad09e41",
+        "version": "3.4.1"
+      },
+      {
+        "name": "pylibcudf-cu12",
+        "record_sha256": "f8a128610c21dc2c7de5142e7c27c6a14102ba5e2e3fc8797609b0b85a8aa33b",
+        "version": "26.2.1"
+      },
+      {
+        "name": "pylibcugraph-cu12",
+        "record_sha256": "82fa626e3604918c7e680b39bd713ca16bbbc6f93069ae67f664c54e03008957",
+        "version": "26.2.0"
+      },
+      {
+        "name": "pylibraft-cu12",
+        "record_sha256": "92a949d61e61995ba74ded91bdeac1d3963dd1797ee37471d6f5be639917d36e",
+        "version": "26.2.0"
+      },
+      {
+        "name": "pymc",
+        "record_sha256": "f7a684f7ebb5662343437d6ca172e5131ef6b424a1823abe019478415d8fd739",
+        "version": "5.28.4"
+      },
+      {
+        "name": "pymongo",
+        "record_sha256": "70f0c68064c61cb56c61044e68b1a276e6e72e493545eafc715448a86a9cf854",
+        "version": "4.17.0"
+      },
+      {
+        "name": "Pympler",
+        "record_sha256": "816472d83f84c888cf0fb6f0dfafa940013cd4c1ea683be7072575855abf7795",
+        "version": "1.1"
+      },
+      {
+        "name": "pynndescent",
+        "record_sha256": "2018d3997453bc6d178e1e559c6efb01edfe92a181c02e40e32b07dcdb65c795",
+        "version": "0.6.0"
+      },
+      {
+        "name": "pynput",
+        "record_sha256": "f43e5aec9d73ac61c42fd5d123849a924559a846e0a26fec5642b1086b49328f",
+        "version": "1.8.2"
+      },
+      {
+        "name": "pyogrio",
+        "record_sha256": "577665e3de00c44fe294516e82b2620e5effec920d47e97652d327aeae5d0367",
+        "version": "0.12.1"
+      },
+      {
+        "name": "pyomo",
+        "record_sha256": "2cc4546cb7a8ef89e9de52152fb8a065525626489023899680994d48ac988ed4",
+        "version": "6.10.0"
+      },
+      {
+        "name": "PyOpenGL",
+        "record_sha256": "272d2da2b0e48fc99572459d394b1731c210dd956f3e39a934f3bc289f8794df",
+        "version": "3.1.10"
+      },
+      {
+        "name": "pyOpenSSL",
+        "record_sha256": "a46d7e7b003659b430cce0afbe4d44b6276a83c8b09a4845158faa918392737e",
+        "version": "24.2.1"
+      },
+      {
+        "name": "pyparsing",
+        "record_sha256": "UNRESOLVED",
+        "version": "2.4.7"
+      },
+      {
+        "name": "pyparsing",
+        "record_sha256": "239325f438cc3542c4d936b77d4539132f7db3b83d55bf9b811db76cce83f0ee",
+        "version": "3.3.2"
+      },
+      {
+        "name": "pypdf",
+        "record_sha256": "a232851fb6ec67b54ec1fc3ea42a7b4f4015f164aee34f69c561084c5a834096",
+        "version": "6.14.2"
+      },
+      {
+        "name": "pyperclip",
+        "record_sha256": "7b0a2d465f402fd6aa0faec55ac0491fac4bd5cec4e978e8335364f0fa783c66",
+        "version": "1.11.0"
+      },
+      {
+        "name": "pyproj",
+        "record_sha256": "dd599503053542beb9b35de586258427945701561b39e6d4d49ef157ab76ec4a",
+        "version": "3.7.2"
+      },
+      {
+        "name": "pyproject_hooks",
+        "record_sha256": "7b1fb02762f4de63b6ce076322e21cb10fda00bdae8808d46f1257f69b3f96a2",
+        "version": "1.2.0"
+      },
+      {
+        "name": "pyroaring",
+        "record_sha256": "6063b8b258262ebb6040efaed5e275742841f361fff83d5bb68c915f9c1e36ee",
+        "version": "1.0.4"
+      },
+      {
+        "name": "pysal",
+        "record_sha256": "1f9c020476bb0686c747485dc8d78429494f7fa9ee692f10326ee429f6a7ffda",
+        "version": "25.7"
+      },
+      {
+        "name": "pyshp",
+        "record_sha256": "019132e39e45d37d87615e497eea44e2ab944c3ea8a25eaa17b3bf6f6fa2b709",
+        "version": "3.0.3"
+      },
+      {
+        "name": "PySocks",
+        "record_sha256": "3077ec12b047b3979b7087f5c8659222914123945974170fe053889f986c90b6",
+        "version": "1.7.1"
+      },
+      {
+        "name": "pyspark",
+        "record_sha256": "0aef9b813d127a2b5e541583999de748563b52fa6013e067df6d7f653d8d24bd",
+        "version": "4.0.2"
+      },
+      {
+        "name": "pytensor",
+        "record_sha256": "706665e49e00e483e4c308fb44ac56f40dc1d7cf8a21f2afd6a9acb7cd559b8b",
+        "version": "2.38.2"
+      },
+      {
+        "name": "pytesseract",
+        "record_sha256": "d870e0cbdf44c0aa989d0ac1505228fdc4b15d41f3b846c365e6f2e7bf2fdf87",
+        "version": "0.3.13"
+      },
+      {
+        "name": "pytest",
+        "record_sha256": "5fea637a333b1020af2e21d9c2de93e7b799cd4426b614489eb1a88a9b9d366c",
+        "version": "8.4.2"
+      },
+      {
+        "name": "python-apt",
+        "record_sha256": "UNRESOLVED",
+        "version": "0.0.0"
+      },
+      {
+        "name": "python-apt",
+        "record_sha256": "UNRESOLVED",
+        "version": "2.4.0+ubuntu4.1"
+      },
+      {
+        "name": "python-bidi",
+        "record_sha256": "194c7b47ebaa315946f1a96f401880f3a1543d40323e5efcd788d43815ca1f39",
+        "version": "0.6.10"
+      },
+      {
+        "name": "python-box",
+        "record_sha256": "82aff2b2f0d36c1f03b1d061ba4f1f484c992a7433f3644aa9880d60491e85fc",
+        "version": "7.4.1"
+      },
+      {
+        "name": "python-dateutil",
+        "record_sha256": "e15e868a50b9c4e71df17b31369843617780146ac5adb1bbfdcced0ebe501824",
+        "version": "2.9.0.post0"
+      },
+      {
+        "name": "python-dotenv",
+        "record_sha256": "1c7ab5280bfe9f684959af3df575969922ac89d29318ec913f2676ad11125274",
+        "version": "1.2.2"
+      },
+      {
+        "name": "python-fasthtml",
+        "record_sha256": "12995e6c568326e2c9d25b734a1d20856e934522dd89768406413924fdff26b9",
+        "version": "0.12.50"
+      },
+      {
+        "name": "python-json-logger",
+        "record_sha256": "a635b68ada7ff0a7025b56fe6c46bb6c106dc7a45416888ad61b2b8110ba2e75",
+        "version": "4.1.0"
+      },
+      {
+        "name": "python-louvain",
+        "record_sha256": "48f6005814ef0e2295658330c55947b524cc7d34ed6dadf19f9a17c25fa875ab",
+        "version": "0.16"
+      },
+      {
+        "name": "python-lsp-jsonrpc",
+        "record_sha256": "7b80e5356ae5fb7703cf61884b929e455321a7cd29f544b51ff0ea093ec8163c",
+        "version": "1.1.2"
+      },
+      {
+        "name": "python-lsp-server",
+        "record_sha256": "57fe855874ef6432595b8480495daf1fa0e0c960e7517572251d048d9b2d4282",
+        "version": "1.14.0"
+      },
+      {
+        "name": "python-multipart",
+        "record_sha256": "c2a15b70a44f4089596164258f6023c1c6d72b0da75db17ebb8d8d286f5690bc",
+        "version": "0.0.26"
+      },
+      {
+        "name": "python-slugify",
+        "record_sha256": "f561494ff503d1dea8c8cc62fb83c23688969f1972e5529a9b5d4a06d24a6eae",
+        "version": "8.0.4"
+      },
+      {
+        "name": "python-snappy",
+        "record_sha256": "1e7c6864534a54a70baa4a3f72454ac3c2995c2af5c518ad51bb878df231ba56",
+        "version": "0.7.3"
+      },
+      {
+        "name": "python-utils",
+        "record_sha256": "5dde05ee1cd87d7265d48e91071b1266be68db3206456099c29209e6921fa491",
+        "version": "3.9.1"
+      },
+      {
+        "name": "python-xlib",
+        "record_sha256": "223cf0937496f88e4313eeb995d5c3567d2b3486c04505f7c95863e60bd123ef",
+        "version": "0.33"
+      },
+      {
+        "name": "pytokens",
+        "record_sha256": "a879bc68248096ad0abeae51017d50f4ce958c147cf24e23f0d06f7718980076",
+        "version": "0.4.1"
+      },
+      {
+        "name": "pytools",
+        "record_sha256": "3945fe27fb13c4d4cf747395434fc9943f61c5ac28a9b67665d64be29cb0edbc",
+        "version": "2026.1.1"
+      },
+      {
+        "name": "pytorch-ignite",
+        "record_sha256": "bb2bb465cbf925d1dd1ef9a625966cad79100704dabc1303085b81d7647599a4",
+        "version": "0.5.4"
+      },
+      {
+        "name": "pytorch-lightning",
+        "record_sha256": "36a02def333c0f04298478cc067dd5bd3c3813e4d7abed4918334df3ad112beb",
+        "version": "2.6.5"
+      },
+      {
+        "name": "pytz",
+        "record_sha256": "d625b2a6f2c0e67b1fe611774fb156285d3da6773aa7d7876639dcc51f902c04",
+        "version": "2025.2"
+      },
+      {
+        "name": "PyUpSet",
+        "record_sha256": "d5819eff640f24bbeb2025f174d98e2129052a89e9ef2fe98fa3f7873e31f7b3",
+        "version": "0.1.1.post7"
+      },
+      {
+        "name": "pyviz_comms",
+        "record_sha256": "177e9388f94b52d1d5e0ac8a8894bd01d3a4c983aa58407c3fd0ea195caa1416",
+        "version": "3.0.6"
+      },
+      {
+        "name": "PyWavelets",
+        "record_sha256": "dc85a1a1b8fe51942db946bbaa1a2a2d4773d29dd5fbb7936fc0de5a2368721a",
+        "version": "1.9.0"
+      },
+      {
+        "name": "PyYAML",
+        "record_sha256": "7d0856221a182f5b25fde9bb976af79b4883090f54680d86a42b35fc8d6735a2",
+        "version": "6.0.3"
+      },
+      {
+        "name": "pyzmq",
+        "record_sha256": "12e43286ef6e9615770d64e4561bb6c3f41ecd7abeea0a499f4952b910f05c99",
+        "version": "26.2.1"
+      },
+      {
+        "name": "qgrid",
+        "record_sha256": "60107ff187c309803628c536fe1d607fcec596c386d231b5dfd16bb0bda8880e",
+        "version": "1.3.1"
+      },
+      {
+        "name": "qpsolvers",
+        "record_sha256": "d1fc5fa082a4bb98eccdf9aa1488b6241b77486a4267be23efaa52f0d00c24be",
+        "version": "4.13.0"
+      },
+      {
+        "name": "qtconsole",
+        "record_sha256": "89e20f1f1ea091564e1e098d392b98567da0c38300456616996ac7bdcb8175ec",
+        "version": "5.7.2"
+      },
+      {
+        "name": "QtPy",
+        "record_sha256": "65febf4471acf05c7f283a74fd440b6c2f449b4a6d33f37fd8c44848802b2aa2",
+        "version": "2.4.3"
+      },
+      {
+        "name": "quantecon",
+        "record_sha256": "476a6efbbc49034ed63a5fa6c3d5af3b7b0e48914219916d1cf938da1b3af668",
+        "version": "0.11.2"
+      },
+      {
+        "name": "raft-dask-cu12",
+        "record_sha256": "818cb6319e70e403427a7673505da202caf8a79c31aaa29b0a8fe147c43aee3c",
+        "version": "26.2.0"
+      },
+      {
+        "name": "rapids-dask-dependency",
+        "record_sha256": "1db6765d3162ded551cb970aaf6c7e0f173058ac61ff0c5386158267b503de6a",
+        "version": "26.2.0"
+      },
+      {
+        "name": "rapids-logger",
+        "record_sha256": "5ddf95e63bf3d8129cb141fed1d846a9aeb833b2d8f059eb885b1ae9412bdfaa",
+        "version": "0.2.3"
+      },
+      {
+        "name": "rasterio",
+        "record_sha256": "594ad242892de14a14cf655b1ba054a665139a4d7454b8040d476591c46d8e2f",
+        "version": "1.5.0"
+      },
+      {
+        "name": "rasterstats",
+        "record_sha256": "7e84b2bbce45f78540ca6bcb6fb710dcdec82d0f3853943d2a6840eb190cf6d3",
+        "version": "0.20.0"
+      },
+      {
+        "name": "ratelim",
+        "record_sha256": "8370602c2c2d53587c30913b5b7fc3da6288c4860c891c1a516a2c71120ee8a0",
+        "version": "0.1.6"
+      },
+      {
+        "name": "ray",
+        "record_sha256": "8023d7b2b5ad188d898c4a5a37b631d03b1ffe8619fd12da8bdab004b689aa5f",
+        "version": "2.55.1"
+      },
+      {
+        "name": "referencing",
+        "record_sha256": "d7ecf9906a4a4ea4837d16e324e344f9f00b328570cf695a96a8de46b8766982",
+        "version": "0.37.0"
+      },
+      {
+        "name": "regex",
+        "record_sha256": "27bef56aa916f232157af08c359b48d8b21ad0aa6552e756e45c5b7fa9c92572",
+        "version": "2025.11.3"
+      },
+      {
+        "name": "requests",
+        "record_sha256": "69305fce009317cd351d57ab9f37e120d74f9705d98802a26033f5a90cfd61b9",
+        "version": "2.32.4"
+      },
+      {
+        "name": "requests-oauthlib",
+        "record_sha256": "ca1d388d1b582c0a13e860d8be6ccb0b69ed3153034de649926cb175584ce5b0",
+        "version": "2.0.0"
+      },
+      {
+        "name": "requests-toolbelt",
+        "record_sha256": "fed817b8bd98101990c9bf46cb01dc5ab2771dc039d5581f510fc8aacf415c21",
+        "version": "1.0.0"
+      },
+      {
+        "name": "requirements-parser",
+        "record_sha256": "3df6650045114bcd229f76c06562de4ef0884a05f61b03391c9817b0640d07d0",
+        "version": "0.9.0"
+      },
+      {
+        "name": "rfc3161-client",
+        "record_sha256": "e17c7ccf4313b6c7c52ab53da80d157bda66f6af0e9d8925864c4f44e6b0a260",
+        "version": "1.0.6"
+      },
+      {
+        "name": "rfc3339-validator",
+        "record_sha256": "f1af86ba48d8731f1ec42c92be12bd591cfa2b7504ee245893fc34a8462964b6",
+        "version": "0.1.4"
+      },
+      {
+        "name": "rfc3986-validator",
+        "record_sha256": "8ed859cee09002e904307c508a744efe18db9f80b9693d4c101103d9a480bb41",
+        "version": "0.1.1"
+      },
+      {
+        "name": "rfc3987-syntax",
+        "record_sha256": "9e4193c47e0b1b009023a33d7cda57b493043c9c1d6688eb3c20eb9fbf847c20",
+        "version": "1.1.0"
+      },
+      {
+        "name": "rfc8785",
+        "record_sha256": "eb8ca47c895858175cefe0fc65c4f8b0ef85e5263c61fb59fcd0f3b29afad097",
+        "version": "0.1.4"
+      },
+      {
+        "name": "rgf-python",
+        "record_sha256": "d78a98e592349090e70ef7fb0bc026be61f79fa91d8584fd0f0e70aeb14d5a0d",
+        "version": "3.12.0"
+      },
+      {
+        "name": "rich",
+        "record_sha256": "ed31d6149cc5f1c77d3c149a4de1e8de93cfe216505f1973376d1225a8ed4eca",
+        "version": "13.9.4"
+      },
+      {
+        "name": "rmm-cu12",
+        "record_sha256": "37122b6bb8210b9372fa332419ed3019da76b369022e5ecb7ca8dacd3b344a3d",
+        "version": "26.2.0"
+      },
+      {
+        "name": "robomimic",
+        "record_sha256": "b029473c3d46bf807c05b24fb30ba050ed70ec5e162945ad66623193cf6cc037",
+        "version": "0.4.0"
+      },
+      {
+        "name": "robosuite",
+        "record_sha256": "0be8a24054a3226015b3e337517ea1ae0e50cadae1bf30d7cffbcfc0cf5d4b82",
+        "version": "1.5.1"
+      },
+      {
+        "name": "roman-numerals",
+        "record_sha256": "daa8920248a19df6828bda0c7dbc0b0a56a331594ec68e41e4b3bc361eb80137",
+        "version": "4.1.0"
+      },
+      {
+        "name": "roman-numerals-py",
+        "record_sha256": "5fe57c2a594f455c6c802aaa1d94ed50aea6321da0cd309f186ffc8e30349e01",
+        "version": "4.1.0"
+      },
+      {
+        "name": "rouge_score",
+        "record_sha256": "b6cd915b11aea6907fcc3eb0c69be642953c950e2f49388e72a76c0d6f2d53ef",
+        "version": "0.1.2"
+      },
+      {
+        "name": "rpds-py",
+        "record_sha256": "04a350e56746e262b9dc62b1de89868bba93e542d9d191f3b8dc05a70914e5b5",
+        "version": "0.30.0"
+      },
+      {
+        "name": "rpy2",
+        "record_sha256": "621305afe0d683547d59614c57174c01d8219fbaa86a2b567e553aa1c7f79f57",
+        "version": "3.5.17"
+      },
+      {
+        "name": "rsa",
+        "record_sha256": "1b41e81d808c5d450057007a8d835eedf4289e6ca7c5149c275c836d9eb020fa",
+        "version": "4.9.1"
+      },
+      {
+        "name": "rtree",
+        "record_sha256": "4f403d1bc1ece611674a80978e1df3e4e7763f8b8e0e4d129f71b7d31df9e8f9",
+        "version": "1.4.1"
+      },
+      {
+        "name": "ruamel.yaml",
+        "record_sha256": "a6c5029dfc9e421e9c078c8ca35f1f89fb71a3eef3dbcebbd1c5b2eb6a7ef616",
+        "version": "0.19.1"
+      },
+      {
+        "name": "ruff",
+        "record_sha256": "c22f7dfe219ad65ddc0d3b1f6cc974e8b5681a2e3c1fb0665b198ab965f55a7e",
+        "version": "0.15.11"
+      },
+      {
+        "name": "s3fs",
+        "record_sha256": "588133f4d2ca0b38f8a4ea48e090fc57001b95ff67a428b68cca2217f6734f8a",
+        "version": "0.4.2"
+      },
+      {
+        "name": "s3transfer",
+        "record_sha256": "0cca977725f44e1e80ab21561baa7cb191a3c3cad2cbeb72ccc1e49f870d0d5d",
+        "version": "0.19.0"
+      },
+      {
+        "name": "safehttpx",
+        "record_sha256": "78b3ed95482d1e80ec219da1c4eb1dafb9fcdac4ee4d7ab251ad12a554fd62c8",
+        "version": "0.1.7"
+      },
+      {
+        "name": "safetensors",
+        "record_sha256": "da85a5433ac272f868757deeea3cd77ea6e2e52e7346581f6253c5ace966435d",
+        "version": "0.7.0"
+      },
+      {
+        "name": "scikit-image",
+        "record_sha256": "e69b6f255d0b537c070a111a8a130322c1526a2a9453ee3ece2846d9236fcf2b",
+        "version": "0.25.2"
+      },
+      {
+        "name": "scikit-learn",
+        "record_sha256": "3a8df9e5902315f8e7cdee68be4c332e7f704ed5986d679cde00db395ce8e726",
+        "version": "1.6.1"
+      },
+      {
+        "name": "scikit-multilearn",
+        "record_sha256": "50150fcd652d107b77a7287c0e9de89cb34ce33ced7ae9d0266c07b326bd3cd2",
+        "version": "0.2.0"
+      },
+      {
+        "name": "scikit-optimize",
+        "record_sha256": "0f1574013b5948508cc5b7d2e44dd513f70c15eb6ce3b3bb42b0b0693ab53d58",
+        "version": "0.10.2"
+      },
+      {
+        "name": "scikit-plot",
+        "record_sha256": "eb2f69ee9a28e4d784584b1a3d605f5756b7da2734d242e952081edc0b6751d3",
+        "version": "0.3.7"
+      },
+      {
+        "name": "scikit-surprise",
+        "record_sha256": "f18f8aee611308132298211379ff73e057191e5f7f49678d8bd5bbd07c49e61e",
+        "version": "1.1.5"
+      },
+      {
+        "name": "scipy",
+        "record_sha256": "dac1de1cdae09434cf30e2de9a3ef8679cc5ad5d64100036c0cd6b17b9a6df6d",
+        "version": "1.16.3"
+      },
+      {
+        "name": "scooby",
+        "record_sha256": "cc0efcd98e88d72e04919961bcb9e73fab5d7b4601fd8677f6cbcadbe50e47c2",
+        "version": "0.11.2"
+      },
+      {
+        "name": "scs",
+        "record_sha256": "2ec78fd1c7ddecf72a7363a117270ca3dfad5ae00e1e90be09fd92960b13b5a0",
+        "version": "3.2.11"
+      },
+      {
+        "name": "seaborn",
+        "record_sha256": "28cc11a75b9a326c2f28947db88e83b1215702c219ca61a9470cbc7439d447cd",
+        "version": "0.13.2"
+      },
+      {
+        "name": "SecretStorage",
+        "record_sha256": "UNRESOLVED",
+        "version": "3.3.1"
+      },
+      {
+        "name": "SecretStorage",
+        "record_sha256": "9173f57a8941d2708069911d16a3e3e49da95c40f06daf845a318c3fed62ba5f",
+        "version": "3.5.0"
+      },
+      {
+        "name": "securesystemslib",
+        "record_sha256": "5c15f708b2674b52e830e0ab9a3ea936100334d86b3fa6a63aa54447c82d618f",
+        "version": "1.4.0"
+      },
+      {
+        "name": "segment_anything",
+        "record_sha256": "5522eb150e1b9fa1931c5734ad38428682ab2bab3390c6390825f2b0cd1864c8",
+        "version": "1.0"
+      },
+      {
+        "name": "segregation",
+        "record_sha256": "27a78e1aee6325e448a39cad3c9fe8e155d0817860a632f170be900012e49499",
+        "version": "2.5.4"
+      },
+      {
+        "name": "semantic-version",
+        "record_sha256": "1deeb884c98b50d5617bceb45f89bb5344ad90d3fc2a64a2bf9aa41b1a17e90d",
+        "version": "2.10.0"
+      },
+      {
+        "name": "Send2Trash",
+        "record_sha256": "f4a650bcc6aa60444641bb9ef04341d74ea2d82b84a1a8f9e2812c18110fa73d",
+        "version": "2.1.0"
+      },
+      {
+        "name": "sentence-transformers",
+        "record_sha256": "8559b411aba9cf9528ec0e52f149a8b0029cc1cd3f8e862d453d95726d9e2430",
+        "version": "5.4.1"
+      },
+      {
+        "name": "sentencepiece",
+        "record_sha256": "6bab3af32eb7c7a7b3b394c1b8e5ea33aedcfc8697862f8ded8625a2431db7fc",
+        "version": "0.2.1"
+      },
+      {
+        "name": "sentry-sdk",
+        "record_sha256": "3fdedcdcca212803ca019997f9e279e0f7eb32c8065e8688cacba86858ebf43d",
+        "version": "2.58.0"
+      },
+      {
+        "name": "setuptools",
+        "record_sha256": "4e3509e7d32802228e4217bac52f22eb1b4b361c9eaba63f7ab04e110dda09b5",
+        "version": "81.0.0"
+      },
+      {
+        "name": "shap",
+        "record_sha256": "47a468fe8aca64462bc2cfdae4f83d01e484e491a460e14c38999a884159333a",
+        "version": "0.51.0"
+      },
+      {
+        "name": "shapely",
+        "record_sha256": "94b33e64450bbc4764586891a30d1364994a06a518a79ebf99fd12c0cd109a3c",
+        "version": "2.1.2"
+      },
+      {
+        "name": "shellingham",
+        "record_sha256": "2a878ed08ec32adc6b08a9b6a83754cd7c30ffb8a67e26527292456da9ff2fee",
+        "version": "1.5.4"
+      },
+      {
+        "name": "Shimmy",
+        "record_sha256": "42523b507b273c5e0c28c4b7a98e6b84225f51bb51bf6d69ba307be2a6066353",
+        "version": "2.0.1"
+      },
+      {
+        "name": "sigstore",
+        "record_sha256": "d8e88c6329c3e0203b193bc2cd45ffb9130e2599b22dccbb50a6ae6b57adafaa",
+        "version": "4.3.0"
+      },
+      {
+        "name": "sigstore-models",
+        "record_sha256": "2b22cdb271bcc595ddcfbd591eaa60090af5650b9b9bf063d397a2b33c80dbbf",
+        "version": "0.0.6"
+      },
+      {
+        "name": "sigstore-rekor-types",
+        "record_sha256": "ff460095140a68b91aa457e1d070c46bd66def1634e7d3fe4d4b10df0a641a5d",
+        "version": "0.0.18"
+      },
+      {
+        "name": "simpervisor",
+        "record_sha256": "7bcee2494b6be92dc40bea224f3d54f448bd8b621cfcf5ac05cbef1a557a1200",
+        "version": "1.0.0"
+      },
+      {
+        "name": "simple-parsing",
+        "record_sha256": "96e31b44c66136cda3741f2f784874ebf615ccbe61e22944ca2b4732d6c74d57",
+        "version": "0.1.8"
+      },
+      {
+        "name": "simpleitk",
+        "record_sha256": "3d34d9a51f9c34aca1f65978ef996aa5b6f64b64d07a1ce67872158b5a496563",
+        "version": "2.5.5"
+      },
+      {
+        "name": "simplejson",
+        "record_sha256": "f1061c3039d73474725590fbc45971d11d82b4e60ea4d33ca01cb5f4b71df3ec",
+        "version": "4.1.0"
+      },
+      {
+        "name": "simsimd",
+        "record_sha256": "3a922a1b51a1e9f975ed1aca9f380a1ffdec182ba937e3fc5a0abf481795a723",
+        "version": "6.5.16"
+      },
+      {
+        "name": "siphash24",
+        "record_sha256": "f817907880e95ad1827f397ec711c6fc8166490fa2e3452fe2d03b5e7400c398",
+        "version": "1.8"
+      },
+      {
+        "name": "six",
+        "record_sha256": "UNRESOLVED",
+        "version": "1.16.0"
+      },
+      {
+        "name": "six",
+        "record_sha256": "d16e50f347969b1e1919fb0c88bac4b9c644f5305bcfcfb00f72b646dbd4065d",
+        "version": "1.17.0"
+      },
+      {
+        "name": "sklearn-compat",
+        "record_sha256": "3a68a435bb5ac7c37f94c659574130506142c8a933902416532641607d2ed6a0",
+        "version": "0.1.5"
+      },
+      {
+        "name": "sklearn-pandas",
+        "record_sha256": "c27f81d0b66aafd29370ff2c9ab058f05c7a0020147a494272eb9af27c573718",
+        "version": "2.2.0"
+      },
+      {
+        "name": "slicer",
+        "record_sha256": "8716db22880033e296f33d9dd75753be75c91cacd430f2421eec74c0e8e367a2",
+        "version": "0.0.8"
+      },
+      {
+        "name": "smart_open",
+        "record_sha256": "24396a431ce49697cfec504b796bfed6b97c5cb4a4c8361623db25bd8e126f22",
+        "version": "7.6.0"
+      },
+      {
+        "name": "smmap",
+        "record_sha256": "e0be5b36472d7e88192f32c26612bf97eb4162bb1e7f76fc7feb8cc671817358",
+        "version": "5.0.3"
+      },
+      {
+        "name": "sniffio",
+        "record_sha256": "e6c97953661def7ab6dac78f83c86f31e622bee38ff55ea508cb04e1a604d4ff",
+        "version": "1.3.1"
+      },
+      {
+        "name": "snowballstemmer",
+        "record_sha256": "db4be2368c7a0f400f1ce7526a245c5ca5372ac8e0942cbda0c0945caeb9cdb3",
+        "version": "3.0.1"
+      },
+      {
+        "name": "sortedcontainers",
+        "record_sha256": "2e764b15bb6fc2e19a0a795409c5da3eae994032a5d9173a4dadc7ef238cab52",
+        "version": "2.4.0"
+      },
+      {
+        "name": "soundfile",
+        "record_sha256": "6015d6270af683128d81fe54bd306015fded4b15dda34c25aa745d0abbc78d68",
+        "version": "0.13.1"
+      },
+      {
+        "name": "soupsieve",
+        "record_sha256": "62df835339d82998b8d53f7786076de88b2172b5dd0e637db63b368cb7dd08d0",
+        "version": "2.8.3"
+      },
+      {
+        "name": "soxr",
+        "record_sha256": "acc70466c8dfb9759deddd2ccd3d267c661f54d9b8831ad36c5eea95402d5ed0",
+        "version": "1.0.0"
+      },
+      {
+        "name": "spacy",
+        "record_sha256": "a0f6c65e432655e44a212c5f23043c5c1aff0ea0e62e2a68e1d5809b2402aaa6",
+        "version": "3.8.14"
+      },
+      {
+        "name": "spacy-legacy",
+        "record_sha256": "696044524822d04c852c725a82ffb42896608d822c8e95e90fd3d32643fe2d31",
+        "version": "3.0.12"
+      },
+      {
+        "name": "spacy-loggers",
+        "record_sha256": "02c1f272521cf7f5da049d989ec3cc63dccff03e65298dd0dd7eafb293d8072e",
+        "version": "1.0.5"
+      },
+      {
+        "name": "spaghetti",
+        "record_sha256": "4ef7f68707f940a3c62916b2573b02b63298ffcac8b6db7f3cf56531080f4707",
+        "version": "1.7.6"
+      },
+      {
+        "name": "spanner-graph-notebook",
+        "record_sha256": "71bdbbc5aa5c2025145952d0bf0d62cf9dd8b100a5df35e662a76f3775dad1e7",
+        "version": "1.1.10"
+      },
+      {
+        "name": "spglm",
+        "record_sha256": "105be5e2b84c8bfd917087791dfd64f442229c9e8fee2fcede8d9fbc1460af5c",
+        "version": "1.1.0"
+      },
+      {
+        "name": "Sphinx",
+        "record_sha256": "55d09a3b2a78235d8899dc2a60569003e4de46794f5cef78d347a7c8dce2f1cc",
+        "version": "8.2.3"
+      },
+      {
+        "name": "sphinxcontrib-applehelp",
+        "record_sha256": "5f7117b6a616d4c016731872557ea804fad8a337b7273dcf79fef04bd1b0c25d",
+        "version": "2.0.0"
+      },
+      {
+        "name": "sphinxcontrib-devhelp",
+        "record_sha256": "a70bb9384d9a232338a1c0e66c71cdcb7754e64f780a7317dcd4b089181e1e15",
+        "version": "2.0.0"
+      },
+      {
+        "name": "sphinxcontrib-htmlhelp",
+        "record_sha256": "1125e791d1a4692d9008eb7560cdb7628031d5fc1f3059ca8181f3f156814f03",
+        "version": "2.1.0"
+      },
+      {
+        "name": "sphinxcontrib-jsmath",
+        "record_sha256": "c3c18c7f13c136ecd08042dd4c458f095fccba99da1373ae648b824d27f36f3e",
+        "version": "1.0.1"
+      },
+      {
+        "name": "sphinxcontrib-qthelp",
+        "record_sha256": "9e404234e21ec299ebf1dd129e10bc57ded14d9eb3c7e8ed104d41f26f61895e",
+        "version": "2.0.0"
+      },
+      {
+        "name": "sphinxcontrib-serializinghtml",
+        "record_sha256": "109e15841630a82815700060ab3d09ec26b86efe74dd06b031bd15e305297fa8",
+        "version": "2.0.0"
+      },
+      {
+        "name": "spint",
+        "record_sha256": "d7d26f00bee353571a01d4d13bb31ed753520b6139f7789c3375e79c800a0dca",
+        "version": "1.0.7"
+      },
+      {
+        "name": "splot",
+        "record_sha256": "c16b0f4656205348034162739c9749a5923c36117528a0ec29c3637b2ed5746a",
+        "version": "1.1.7"
+      },
+      {
+        "name": "spopt",
+        "record_sha256": "9dc878a9ccfe7f4cffd6ba030dd97a894ebf66c26db6f08af79084612f5c5958",
+        "version": "0.7.0"
+      },
+      {
+        "name": "spreg",
+        "record_sha256": "0d485f85bf45c574968c6a54349b253ab152847387e2dc04426963bf28d13a13",
+        "version": "1.9.0"
+      },
+      {
+        "name": "SQLAlchemy",
+        "record_sha256": "f87736fcacb92b2f9269093de2618a7a838124515f5af97657bf78b94e9baf7c",
+        "version": "2.0.49"
+      },
+      {
+        "name": "sqlalchemy-spanner",
+        "record_sha256": "94318433bab42a1fa27e7912dd72bd8168570048149ca7d4bd96ed5c0a4974c5",
+        "version": "1.17.3"
+      },
+      {
+        "name": "sqlglot",
+        "record_sha256": "9d9e9a11cf084f2c8a5110294dec2b3f50565d3fc6df8793bdfb96a78f04456c",
+        "version": "25.20.2"
+      },
+      {
+        "name": "sqlparse",
+        "record_sha256": "57de28754fc7e541ad31d80745b7fd243c4aadac94fadca552859deb87f5b2a3",
+        "version": "0.5.5"
+      },
+      {
+        "name": "squarify",
+        "record_sha256": "80c75b62422c66132faf33043e1380548d58396c40404ae00006b48922528a81",
+        "version": "0.4.4"
+      },
+      {
+        "name": "srsly",
+        "record_sha256": "896f371b5b95e0e48d2bd1c807bf758af003c26684e539b1bd3c3363b7e32c9a",
+        "version": "2.5.3"
+      },
+      {
+        "name": "sse-starlette",
+        "record_sha256": "9bdc0a0e3d0115b26b58c9174cde46145c11ef85a4eb057923ee53ba3b1e06b5",
+        "version": "3.3.4"
+      },
+      {
+        "name": "stanio",
+        "record_sha256": "16efd82f43a051f1771667e6ef3d8694b35dc620f9805b419528d7e479d672c9",
+        "version": "0.5.1"
+      },
+      {
+        "name": "starlette",
+        "record_sha256": "68bb7068db052bec9db9123ec06e7d72aa5733fc6f13693324b929a63fc9acf5",
+        "version": "0.52.1"
+      },
+      {
+        "name": "statsmodels",
+        "record_sha256": "f9da96afdacc43e64d1db222963efca0db3a4a99529403724202ea7a655b0cb8",
+        "version": "0.14.6"
+      },
+      {
+        "name": "stopit",
+        "record_sha256": "6df1bcfdd88111bad17a4ab42a8b83ded3143e6f5200b0345b207f754dccb52f",
+        "version": "1.1.2"
+      },
+      {
+        "name": "strictyaml",
+        "record_sha256": "1e7de2276d98e5da69fc709ade4f3956172096bc476beacf01de8768037a7b64",
+        "version": "1.7.3"
+      },
+      {
+        "name": "stringzilla",
+        "record_sha256": "714ce2260a9f26f129394610a3013025a37b1145f7f8ffe6a37c3fe216b3691e",
+        "version": "4.6.0"
+      },
+      {
+        "name": "stumpy",
+        "record_sha256": "e129e9c3ae445e0ccf9bee520da1db9812e9f5674c986c2f5f323cb596f25085",
+        "version": "1.13.0"
+      },
+      {
+        "name": "sympy",
+        "record_sha256": "a97f0958392c4e9c63c517d96da08bacd1e7614bf141a3de9a7a2b15a272a5d1",
+        "version": "1.14.0"
+      },
+      {
+        "name": "tables",
+        "record_sha256": "3aa0cffb9eeade8085a0ce42c6673aaf65b6f571fae6dc8bd7ff99807e4e08c3",
+        "version": "3.10.2"
+      },
+      {
+        "name": "tabulate",
+        "record_sha256": "32b08885ccf4580fe4cd6ffde0b24fbbd40d08bac643c9f2b6d4c42ee17592a3",
+        "version": "0.9.0"
+      },
+      {
+        "name": "tbb",
+        "record_sha256": "99a1078c9938dbb6be4e849114a612d44c8e713cbe7cb1168fac9752b2b3eaa4",
+        "version": "2022.3.1"
+      },
+      {
+        "name": "tblib",
+        "record_sha256": "8d281e5f029952af175bd3bdf900fc4a05d422d8dc04947a19aa6e917f194719",
+        "version": "3.2.2"
+      },
+      {
+        "name": "tcmlib",
+        "record_sha256": "c47f3651eda9be2ee4513fbdb69ce1e08d46db2cf3a514b82bbb578460b6c7d6",
+        "version": "1.4.1"
+      },
+      {
+        "name": "tenacity",
+        "record_sha256": "910933cf24972e4ba48ee34bc3e6cee75a847b752109cbc1e0e646ed21e449bb",
+        "version": "9.1.4"
+      },
+      {
+        "name": "tensorboard",
+        "record_sha256": "da6baa42b476288fd5bab2f93be85458b49d5198ac379007d24bdc88b12ba27e",
+        "version": "2.20.0"
+      },
+      {
+        "name": "tensorboard-data-server",
+        "record_sha256": "2c232bf5de4864bb6165c1aee3e9bd2e7c0beec36d4288d994082f4d50ef2070",
+        "version": "0.7.2"
+      },
+      {
+        "name": "tensorboardX",
+        "record_sha256": "44ded8b1a686bc732363d19ea5b0ceb5cbb8b5faba97efc1500f1d6aff31b11f",
+        "version": "2.6.5"
+      },
+      {
+        "name": "tensorflow",
+        "record_sha256": "a2f70b77a7053af7eec97c3e9a8a00f1b6aed4672c5a3332a5960d48ce50ab4a",
+        "version": "2.20.0"
+      },
+      {
+        "name": "tensorflow-datasets",
+        "record_sha256": "5360cb7f4b6bb637b25dad16c65449187b29a6ccb3b24b2f69dd755ceae5a765",
+        "version": "4.9.9"
+      },
+      {
+        "name": "tensorflow-hub",
+        "record_sha256": "a51278189710fd55a83a1c173a261e57bd1dd4626ee104ac208ae447096b919f",
+        "version": "0.16.1"
+      },
+      {
+        "name": "tensorflow-io",
+        "record_sha256": "48664c76080cb69484c12e7d1ff95ee08aa8355aac2e4f63a4dec98c8610c134",
+        "version": "0.37.1"
+      },
+      {
+        "name": "tensorflow-io-gcs-filesystem",
+        "record_sha256": "c7c2375d8935ea3663eec587e80b76b0d0bdc1c76a2e0c9d98ed2d736baef8c9",
+        "version": "0.37.1"
+      },
+      {
+        "name": "tensorflow-metadata",
+        "record_sha256": "f363a4ae45f8c039b25736f683a79dd98b80ab1d46b2a60c22d06084bff25eb3",
+        "version": "1.17.3"
+      },
+      {
+        "name": "tensorflow-probability",
+        "record_sha256": "956f213b817cee20380a4bbe2d9285122422faab546fefe25790bcd4080ba907",
+        "version": "0.25.0"
+      },
+      {
+        "name": "tensorflow-text",
+        "record_sha256": "02e439e9d307e2bce03f8796700ab8c33a50f19b3d689746c4115e6781aa87ec",
+        "version": "2.20.1"
+      },
+      {
+        "name": "tensorstore",
+        "record_sha256": "022422e0a33d675995c125857cf2f557fa9328ec192fb4ec9acbefd6f8e62c0b",
+        "version": "0.1.82"
+      },
+      {
+        "name": "termcolor",
+        "record_sha256": "37e14730fcdfd0c6b874f854ca5d0e086fb0b0fba96068ee80ab01d2269b30f0",
+        "version": "3.3.0"
+      },
+      {
+        "name": "terminado",
+        "record_sha256": "234bfc694bb98042dc74b16ce8a5c3bac77a62c86f7e4abec718262471d9d69f",
+        "version": "0.18.1"
+      },
+      {
+        "name": "testpath",
+        "record_sha256": "26385e0f9b909af25b5a0954a3a4d2161617ad1ac68ecc1127ccb7ce026dd89a",
+        "version": "0.6.0"
+      },
+      {
+        "name": "text-unidecode",
+        "record_sha256": "31459b079c3dab63102419899470109f053dd066ea86559e14a41026be55e145",
+        "version": "1.3"
+      },
+      {
+        "name": "textblob",
+        "record_sha256": "5366bbf536a3fc7bbce09c66d7c91890a282aef3967336548786639cb084137d",
+        "version": "0.19.0"
+      },
+      {
+        "name": "texttable",
+        "record_sha256": "7e8b70374df2de7f21222e81141a6f891bef7422f2a614f5bb0dd424bf44d23a",
+        "version": "1.7.0"
+      },
+      {
+        "name": "tf-slim",
+        "record_sha256": "5389a491cfadbe93aaf11778dba59cfb71634588eb7c706265e97410f7022f73",
+        "version": "1.1.0"
+      },
+      {
+        "name": "tf_keras",
+        "record_sha256": "8389e9bb7daec162040bc23f5c9905cb4ba4aae45fb87484b8f5fae3563b5643",
+        "version": "2.20.0"
+      },
+      {
+        "name": "thinc",
+        "record_sha256": "bd375236d161f841e3091e203fa812f6cd1ceca68f59d8bfb3afe205fd311dfe",
+        "version": "8.3.13"
+      },
+      {
+        "name": "threadpoolctl",
+        "record_sha256": "21fd60a7b59ad0785db0d87b7f45a58b9c6961097749168c577efa5b1619e95e",
+        "version": "3.6.0"
+      },
+      {
+        "name": "tifffile",
+        "record_sha256": "0d2f344fc7c7920b200692586a1a88b1c411cf78a4ab6ef0e6bbf043f73a45bb",
+        "version": "2026.4.11"
+      },
+      {
+        "name": "tiktoken",
+        "record_sha256": "a46e890ec326be11506e81815c3fa3c4e20aab27edf4490598c0eefb797f40ee",
+        "version": "0.12.0"
+      },
+      {
+        "name": "timm",
+        "record_sha256": "386bb7ac16938c27a1f646ec8b20f6d0d315984ebd4ab6c07493a035b87825ba",
+        "version": "1.0.26"
+      },
+      {
+        "name": "tinycss2",
+        "record_sha256": "430b23eed06b880b787a2308d6fee5d1345963462ad5ef7e910dfa5c808051f3",
+        "version": "1.4.0"
+      },
+      {
+        "name": "tobler",
+        "record_sha256": "5a572efa179289d4952bcdfe1b6e9df002eba4e39f365ead425be78d8c4f2b6c",
+        "version": "0.14.0"
+      },
+      {
+        "name": "tokenizers",
+        "record_sha256": "f6cf016a34d1eb2dbf38bb6b0896b18f1d81651c97ddf514674a42ec3e958bc7",
+        "version": "0.22.2"
+      },
+      {
+        "name": "toml",
+        "record_sha256": "a19cbd4c019b3ba4ecd931e230565a8067a6c1e8ad6a9bce0c9483019f63d2c8",
+        "version": "0.10.2"
+      },
+      {
+        "name": "tomlkit",
+        "record_sha256": "c2276e83afc7b1600cc43ab5ba03276c596702d25b202eac308e0fc5fa4808d7",
+        "version": "0.13.3"
+      },
+      {
+        "name": "toolz",
+        "record_sha256": "163d4a7e372337864e8053c328acaa6983a5032a0685aafd962d14bd3de5b9b0",
+        "version": "0.12.1"
+      },
+      {
+        "name": "torch",
+        "record_sha256": "2d6c7e25126f295125773402b6ba8e15bae36454a4ee56b412ee97ebdd5baf9f",
+        "version": "2.10.0+cu128"
+      },
+      {
+        "name": "torchao",
+        "record_sha256": "2be86f9264b81050e6892a322af52254c76079d5becf1146d77fcb3aafbb1a17",
+        "version": "0.10.0"
+      },
+      {
+        "name": "torchaudio",
+        "record_sha256": "635f96bd222ac0506704933b9a7d2ce0adb37ad35722a0ffeb80af305cb1b45a",
+        "version": "2.10.0+cu128"
+      },
+      {
+        "name": "torchcodec",
+        "record_sha256": "c40b9df5edec3ada16f3a50d5586bee9b4dc345deb66e916391d995863aff540",
+        "version": "0.10.0+cu128"
+      },
+      {
+        "name": "torchdata",
+        "record_sha256": "28a87d15e7830be3d66e4eae9bedf806bfde95fc614ff88c1c7958de35ffe3e4",
+        "version": "0.11.0"
+      },
+      {
+        "name": "torchinfo",
+        "record_sha256": "66c152d4ccd5b767815f4bed7276061eb51ba11986624cdfd302ac5da0b8ba3c",
+        "version": "1.8.0"
+      },
+      {
+        "name": "torchmetrics",
+        "record_sha256": "4836042b205b8ca1a5068d3b089acffc1ea67dd048e1be3a882d6a865ca90499",
+        "version": "1.9.0"
+      },
+      {
+        "name": "torchsummary",
+        "record_sha256": "876c137720d3d1edad43be3785592278731dcc28e4cfc03bef6b74d182bc3ce5",
+        "version": "1.5.1"
+      },
+      {
+        "name": "torchtune",
+        "record_sha256": "8a25207c4d3162eca15d7df4aaccd022d52a377d66ca2f0ecc25cc2b29b0ea6f",
+        "version": "0.6.1"
+      },
+      {
+        "name": "torchvision",
+        "record_sha256": "f13ca022b6bedea957472cfafaf8709189e79f3ce0ba42bdf6d9e5d7b1723c07",
+        "version": "0.25.0+cu128"
+      },
+      {
+        "name": "tornado",
+        "record_sha256": "a171a7e3a85290cf3239397c76605c6da3a915f96fd9c0328295adab3ed95a75",
+        "version": "6.5.1"
+      },
+      {
+        "name": "TPOT",
+        "record_sha256": "7c4993306e365b286f1cdf20bcaa43371c9d46471bb01a7b2c9b528407bdc23a",
+        "version": "1.1.0"
+      },
+      {
+        "name": "tqdm",
+        "record_sha256": "6801ebbc0cd0e34f9d52f92348221740af1dde66311ff272403df02cb47eec37",
+        "version": "4.67.3"
+      },
+      {
+        "name": "traitlets",
+        "record_sha256": "6ed5692039740148b0145c8171d3ca7016249a2943cfda7a6406663b36fa7b81",
+        "version": "5.15.1"
+      },
+      {
+        "name": "traittypes",
+        "record_sha256": "ba07dc3f6530dcb01ef1e65bbeb6baf2f742302d5c611718eb256c76d4328de7",
+        "version": "0.2.3"
+      },
+      {
+        "name": "transformers",
+        "record_sha256": "dc3796e088a084fcad72210818b66b354dc1b943171bc435169ec84a31f7ca8b",
+        "version": "5.0.0"
+      },
+      {
+        "name": "treelite",
+        "record_sha256": "f395df03f00c90609c3e505d00c72ac058efe0eccc7b7cce03260593a542fb85",
+        "version": "4.7.0"
+      },
+      {
+        "name": "treescope",
+        "record_sha256": "35b226252b1a9f9ed422fac3f2d7477fbd33ccf5f87cc98deeb0f7478b3c665c",
+        "version": "0.1.10"
+      },
+      {
+        "name": "triton",
+        "record_sha256": "6096e92fb41f4ab973d3092b757bb83dccf256486b3af75ee8220cf2eab935eb",
+        "version": "3.6.0"
+      },
+      {
+        "name": "trx-python",
+        "record_sha256": "54e0e7770d679fc3a6c6f6d537afe8f612097a0bfdadb9761b60f591662d9959",
+        "version": "0.4.0"
+      },
+      {
+        "name": "tsfresh",
+        "record_sha256": "0ba964a70ed1870cfefb8fbcd983514c5f720f6a9c749af6e630af80e9e78b69",
+        "version": "0.21.1"
+      },
+      {
+        "name": "tuf",
+        "record_sha256": "49556f274a078b8716383b365b060650293eb0fab99ce60627a9d60098a89d72",
+        "version": "7.0.0"
+      },
+      {
+        "name": "tweepy",
+        "record_sha256": "c556662a6053f5918f98d6f341e5d6b85cc061898e8f48385acd8f9fd6ca877d",
+        "version": "4.16.0"
+      },
+      {
+        "name": "typeguard",
+        "record_sha256": "ffccaae5d348ad3e6d455078f7db8de8fbe0facc93a6a46aad5ef1465fdde344",
+        "version": "4.5.1"
+      },
+      {
+        "name": "typer",
+        "record_sha256": "6a7c0a80ad838018226393783183499c1858206532950f48d873a49892d80e8d",
+        "version": "0.24.2"
+      },
+      {
+        "name": "typer-slim",
+        "record_sha256": "1e99526e6534ff0aab686d1b93b9f6465cade628519f7686f320679bf70a8032",
+        "version": "0.24.0"
+      },
+      {
+        "name": "types-pytz",
+        "record_sha256": "663e41e1d9e0ae3e2b427ab7dcd33e7679a1cc54152bf45aeb8d538be5d5da5d",
+        "version": "2026.1.1.20260408"
+      },
+      {
+        "name": "types-setuptools",
+        "record_sha256": "9b6d70e440afd1039a8a5d1acead31a858b2a8ee79af65cb4a775927920ea40c",
+        "version": "82.0.0.20260508"
+      },
+      {
+        "name": "typing-inspect",
+        "record_sha256": "1ca026790596e68932dbc97101cdff844e40c70d9e68c1a522b7172ee2cebdc2",
+        "version": "0.9.0"
+      },
+      {
+        "name": "typing-inspection",
+        "record_sha256": "96edfd27f64244b308dd9b63a60613ad2a04e5012066fdbd1aeebe85b348ba29",
+        "version": "0.4.2"
+      },
+      {
+        "name": "typing_extensions",
+        "record_sha256": "c42db5851c3a20efb41dbe1a0d03c18db577a5449c7e685f6b139df34b98e62f",
+        "version": "4.15.0"
+      },
+      {
+        "name": "tzdata",
+        "record_sha256": "7b27e2f981041b783d4d728a5ff44d1b04f3f077d53a6106ba2fd1bd87956c63",
+        "version": "2026.1"
+      },
+      {
+        "name": "tzlocal",
+        "record_sha256": "f6ff18c2699e858ee984c05e14980dd85d92387a5fed8311b4ce2cb9367e7289",
+        "version": "5.3.1"
+      },
+      {
+        "name": "uc-micro-py",
+        "record_sha256": "5b1e1c4c011e70170e984d0a5153b4cbda067daa2b50a535fe8d1ebb2e8fe6a3",
+        "version": "2.0.0"
+      },
+      {
+        "name": "ucxx-cu12",
+        "record_sha256": "9890dd501ed0bc680aee35113d194351d221e6c3e421d6a43d1681a7b6bebf82",
+        "version": "0.48.0"
+      },
+      {
+        "name": "ujson",
+        "record_sha256": "f62ae53e8d1d41999fcd5c5f700b635b3ab5c97821f9fe1ce2bbc4fd03e6414d",
+        "version": "5.13.0"
+      },
+      {
+        "name": "umap-learn",
+        "record_sha256": "62ed6871afba5e0d015ed200fc8f3b260cf142e29022cdfdae26257b1a7e90b7",
+        "version": "0.5.12"
+      },
+      {
+        "name": "umf",
+        "record_sha256": "cc3e44993af5fc290e8d4727967253cd20c86ef053af4572e1440ee0308a526c",
+        "version": "1.0.3"
+      },
+      {
+        "name": "update_checker",
+        "record_sha256": "dd912da6657da664dba65245b871ba550fe8f64bb60a24c1ff10187a3fdc1d3a",
+        "version": "1.0.0"
+      },
+      {
+        "name": "uri-template",
+        "record_sha256": "e2b2ec1d4a766630c1f4877f77ac33d88014b620ace99cc3e614c95df3c215aa",
+        "version": "1.3.0"
+      },
+      {
+        "name": "uritemplate",
+        "record_sha256": "b06d84680bc9ed70b2a79703745de7129784a2309ab11c4e588da9452d635b63",
+        "version": "4.2.0"
+      },
+      {
+        "name": "urllib3",
+        "record_sha256": "9e812564c2da4d899d57c8f81318b26f108fd7d0b4aa19cdd84a22388509d694",
+        "version": "2.5.0"
+      },
+      {
+        "name": "urwid",
+        "record_sha256": "2f1eb4c4aed2083c1aff3fdec63bebd19127ecde1c59fd1f736521dceb7b82a1",
+        "version": "4.0.3"
+      },
+      {
+        "name": "urwid_readline",
+        "record_sha256": "998f9a553823389b52f47121431b79eb23b1c5ff7ae503b99c498d5645ef60c4",
+        "version": "0.15.1"
+      },
+      {
+        "name": "uuid_utils",
+        "record_sha256": "717560dba16fc633e5425eb1fc2e23ff43e8f859f604c3af6674781d68b9cf00",
+        "version": "0.14.1"
+      },
+      {
+        "name": "uvicorn",
+        "record_sha256": "25181cb2796155d112efd9f9e6cfea3499bc4be50704ec82885b4157704559c0",
+        "version": "0.46.0"
+      },
+      {
+        "name": "uvloop",
+        "record_sha256": "562769559d99609e53bed0deaf383980bf14b495e0c1e65f8c03a979d80308a2",
+        "version": "0.22.1"
+      },
+      {
+        "name": "vega-datasets",
+        "record_sha256": "3e8c221626c9bc0ca104d51147b3d3c3126bebddeaa5bf63c647f56bf436b0ed",
+        "version": "0.9.0"
+      },
+      {
+        "name": "visions",
+        "record_sha256": "9d8b3146c3706bd48a493f0896c842c6a9706a0b4b2180708fa37aab05923a6c",
+        "version": "0.8.1"
+      },
+      {
+        "name": "vtk",
+        "record_sha256": "1fe4618fc224363d354853a0aace766140bd6a22a2d8461e6a3e9b8d66e6f873",
+        "version": "9.3.1"
+      },
+      {
+        "name": "wadllib",
+        "record_sha256": "UNRESOLVED",
+        "version": "1.3.6"
+      },
+      {
+        "name": "Wand",
+        "record_sha256": "2f167881cbe05c9aae6ed7ea3d5b2a6e54f15999f45c7cf7a45bd3e340cbc3bf",
+        "version": "0.7.2"
+      },
+      {
+        "name": "wandb",
+        "record_sha256": "aa578101768b1b842a751d8be720698e5c016249232f11d431adca4f1d3ec621",
+        "version": "0.26.1"
+      },
+      {
+        "name": "wasabi",
+        "record_sha256": "c7d1f572c81e4e666ae61e2d052ef8f5e9c8e4cb6d54823cc8286eea62e10d1e",
+        "version": "1.1.3"
+      },
+      {
+        "name": "watchdog",
+        "record_sha256": "a52a6eca3f66152ff36ec636583dc0df316fcb9c02018adfe2954cc221376161",
+        "version": "6.0.0"
+      },
+      {
+        "name": "watchfiles",
+        "record_sha256": "2ee02537c50ac33c26ac3acad4e281a2be3ee85b2176e2bf3d0e1ee590332b37",
+        "version": "1.1.1"
+      },
+      {
+        "name": "wavio",
+        "record_sha256": "9dd07ef33d4ac56d596ddf83a7b6f371595628fa54d3181a7b9c0ecdf9829f46",
+        "version": "0.0.9"
+      },
+      {
+        "name": "wcwidth",
+        "record_sha256": "f79efd3f553c2d6feac8c4110a69def3af750edd482c67cd7aa46b9a13652d75",
+        "version": "0.6.0"
+      },
+      {
+        "name": "weasel",
+        "record_sha256": "f11e953483fc08ef8f637c7fd97244d317a227f88dbb2433a0acfbd035a5b832",
+        "version": "1.0.0"
+      },
+      {
+        "name": "webcolors",
+        "record_sha256": "705fde2617424e75ba088962d7b1adb89c5860fb58745bd1f163a1102e561ad9",
+        "version": "25.10.0"
+      },
+      {
+        "name": "webencodings",
+        "record_sha256": "a08b718df958d1a8334ab84db4117c07d756a0bbadb1435a851336b13bc9ce14",
+        "version": "0.5.1"
+      },
+      {
+        "name": "websocket-client",
+        "record_sha256": "ff42ed9f399418d163e97f101e9b32bdc64e89f50f27b3df18c25b81b78bd3e4",
+        "version": "1.9.0"
+      },
+      {
+        "name": "websockets",
+        "record_sha256": "9a1756a6ccaeb3d00761ba2fa0f305f246b68664381f85ce49ab043ec5a710eb",
+        "version": "15.0.1"
+      },
+      {
+        "name": "Werkzeug",
+        "record_sha256": "0022a422ab84e4efee96e3033a3218c0695199662f29d10ea28b52267fad8961",
+        "version": "3.1.8"
+      },
+      {
+        "name": "wheel",
+        "record_sha256": "ec42cf6593381270fa8953b4ec182242628d9d2e5e05905e0eb0d0d9cfbbfa3c",
+        "version": "0.47.0"
+      },
+      {
+        "name": "widgetsnbextension",
+        "record_sha256": "0b234a42f18e9a22f07b4baf654a370b690a23582a732159725f511bf2fe3a22",
+        "version": "4.0.15"
+      },
+      {
+        "name": "woodwork",
+        "record_sha256": "a50b5e29b5e62b45551b85b1409e7585fb6cad906f80babac6f2af6747cb802d",
+        "version": "0.31.0"
+      },
+      {
+        "name": "wordcloud",
+        "record_sha256": "0e89063447224a4e3da0ce793888789a4f30d97277f1f27fa9cae421e44318ae",
+        "version": "1.9.6"
+      },
+      {
+        "name": "wrapt",
+        "record_sha256": "a7e8217d8b9b3546f8c7c69f0dcd5a8f41563b160cb70a0879d6141d1658b1e6",
+        "version": "2.1.2"
+      },
+      {
+        "name": "xarray",
+        "record_sha256": "1a19bb8b2b6d5d469b5e7f0297aa79ac324743d904cd590efd9ffff2d0632d8c",
+        "version": "2025.12.0"
+      },
+      {
+        "name": "xarray-einstats",
+        "record_sha256": "847323807065a45fb56fe134a5c042f474af3e28092525eacfb1fe16cc8ac24b",
+        "version": "0.10.0"
+      },
+      {
+        "name": "xgboost",
+        "record_sha256": "15301dd6d4d1354a1bd53845d865452be2276548582ebb995c92fa3e01530816",
+        "version": "3.2.0"
+      },
+      {
+        "name": "xlrd",
+        "record_sha256": "903577640005fdd33a99b4634c174442aea404f9e4df0a3975157a967283c325",
+        "version": "2.0.2"
+      },
+      {
+        "name": "xvfbwrapper",
+        "record_sha256": "bb78aa9f39f08efcdf65a7f44060ef60eee4387634412eea54f4d84512b9cca7",
+        "version": "0.2.23"
+      },
+      {
+        "name": "xxhash",
+        "record_sha256": "cb626a666a914dfdba63c7255ef00a93d9415928576ca5419faddbf27bd4bbad",
+        "version": "3.6.0"
+      },
+      {
+        "name": "xyzservices",
+        "record_sha256": "e3ff8e9cc786f390ec4bba2b184e5cd524574163e15977d3d7776a2092f22f8b",
+        "version": "2026.3.0"
+      },
+      {
+        "name": "y-py",
+        "record_sha256": "fd56cae06e8e594114385a8140b23c6969695fcb3f4f1e3bd7eb4d1be466e03d",
+        "version": "0.6.2"
+      },
+      {
+        "name": "yarl",
+        "record_sha256": "8997d508810026545d9ca518d0230ac5c1753e16c00cf35e28cf02a5663a01b7",
+        "version": "1.23.0"
+      },
+      {
+        "name": "ydata-profiling",
+        "record_sha256": "ec2e476bd928cb0c24c7fe56751be77d80238640bc2b7bc6bb36569c596342a3",
+        "version": "4.18.4"
+      },
+      {
+        "name": "ydf",
+        "record_sha256": "c6b4a3de168d4c57748119b542e45dab924985491c77d300f9b39c9a30297253",
+        "version": "0.15.0"
+      },
+      {
+        "name": "ydf_tf",
+        "record_sha256": "b45e35414bf45bc2102451af5892fe4222d1b78c782ef71b0a7642ecff02b118",
+        "version": "2.20.0"
+      },
+      {
+        "name": "yellowbrick",
+        "record_sha256": "fcf92607f74f1b22bc2dd58645f82633f0da63f8b0f75ec2fbf1a9a6bf3e74c3",
+        "version": "1.5"
+      },
+      {
+        "name": "yfinance",
+        "record_sha256": "eecea7e4e8a948e4e3a3bf0f449de2f1fec8ff76eb9e5952568306e500ebd2d6",
+        "version": "0.2.66"
+      },
+      {
+        "name": "ypy-websocket",
+        "record_sha256": "3af624f3e6ced94328e565f059bd53850b632658e6fe4284c88c686a1e379e17",
+        "version": "0.8.4"
+      },
+      {
+        "name": "zict",
+        "record_sha256": "513a8def6147832bff05f3847f13cf8c04fbada85a2e3c5918a719c1666f3ee7",
+        "version": "3.0.0"
+      },
+      {
+        "name": "zipp",
+        "record_sha256": "UNRESOLVED",
+        "version": "1.0.0"
+      },
+      {
+        "name": "zipp",
+        "record_sha256": "c0e4f1511e59f08a11f7cee08371c7eb4fe77b4f9051088cd07536aefb9976b6",
+        "version": "3.23.1"
+      },
+      {
+        "name": "zstandard",
+        "record_sha256": "fb9caf2d2342f45f75aed7ee9a8d17b2d2245339fc6da1c9c1c059ec770d96c6",
+        "version": "0.25.0"
+      }
+    ],
+    "platform": "Linux-6.12.90+-x86_64-with-glibc2.35",
+    "python": "3.12.13 (main, Mar  4 2026, 09:23:07) [GCC 11.4.0]",
+    "source_commits": {
+      "robomimic": "7c66e7a41b5d9dcc905b1a68346bfee1b49b79c9",
+      "robosuite": "51cc01785bab80ffeed20da15e67d7dd4140e76a"
+    }
+  },
+  "environment_digest": "7c52497f242cf933e1178ab94613d3b1c3bd47d84d99e9c287653f9058df9ec4",
+  "gpu": {
+    "cuda_runtime": "12.8",
+    "cudnn": 91002,
+    "gpu_count": 2,
+    "gpu_models": [
+      "Tesla T4",
+      "Tesla T4"
+    ],
+    "torch": "2.10.0+cu128"
+  },
+  "historical_v4_comparison": {
+    "ambient_package_records_added": 2,
+    "ambient_package_records_removed": 2,
+    "ambient_package_records_shared": 964,
+    "classification": "LOCKED_RUNTIME_ATTESTED_WITH_AMBIENT_CAPTURE_DRIFT",
+    "current_complete_capture_hash": "7c52497f242cf933e1178ab94613d3b1c3bd47d84d99e9c287653f9058df9ec4",
+    "current_runtime_hash": "b3391c8eec6b5db93e2088d2f9b729d26f7b2a4579fdef9478ea7c9992469dc1",
+    "historical_complete_capture_hash": "434b69e7a96c9e1656a8080313c99953da63c8ad89bdcf212cc12efc80d4d3e2",
+    "historical_runtime_hash": "ae9db7535685b1b41249958c09e48d914e408d353dca8f80629d258cd03e1f9d",
+    "locked_runtime_checks": "passed by attest_runtime before this comparison",
+    "scientific_evidence": false,
+    "scientific_parity_claim_permitted": false
+  },
+  "packages": {
+    "h5py": "3.16.0",
+    "mujoco": "3.2.3",
+    "numpy": "2.0.2",
+    "robomimic": "0.4.0",
+    "robosuite": "1.5.1",
+    "scipy": "1.16.3",
+    "torch": "2.10.0+cu128"
+  },
+  "platform": "Linux-6.12.90+-x86_64-with-glibc2.35",
+  "python": "3.12.13",
+  "runtime_hash": "b3391c8eec6b5db93e2088d2f9b729d26f7b2a4579fdef9478ea7c9992469dc1",
+  "schema_version": "route-b-runtime-attestation/v1",
+  "scientific_evidence": false,
+  "source_commits": {
+    "robomimic": "7c66e7a41b5d9dcc905b1a68346bfee1b49b79c9",
+    "robosuite": "51cc01785bab80ffeed20da15e67d7dd4140e76a"
+  }
+}

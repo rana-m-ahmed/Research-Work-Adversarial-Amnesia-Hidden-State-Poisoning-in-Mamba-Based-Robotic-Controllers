@@ -1,0 +1,57 @@
+{
+  "complete": false,
+  "fields": [
+    {
+      "captured": true,
+      "name": "qpos",
+      "status": "CAPTURED"
+    },
+    {
+      "captured": true,
+      "name": "qvel",
+      "status": "CAPTURED"
+    },
+    {
+      "captured": false,
+      "name": "act",
+      "status": "UNRESOLVED"
+    },
+    {
+      "captured": false,
+      "name": "simulation_time",
+      "status": "UNRESOLVED"
+    },
+    {
+      "captured": false,
+      "name": "warm_start_acceleration",
+      "status": "UNRESOLVED"
+    },
+    {
+      "captured": false,
+      "name": "controller_state",
+      "status": "UNRESOLVED"
+    },
+    {
+      "captured": false,
+      "name": "interpolator_state",
+      "status": "UNRESOLVED"
+    },
+    {
+      "captured": false,
+      "name": "robot_caches",
+      "status": "UNRESOLVED"
+    },
+    {
+      "captured": false,
+      "name": "reset_rng_state",
+      "status": "UNRESOLVED"
+    },
+    {
+      "captured": true,
+      "name": "model_xml",
+      "status": "CAPTURED"
+    }
+  ],
+  "schema_version": "collector-simulator-restoration/v1",
+  "scientific_evidence": false
+}
