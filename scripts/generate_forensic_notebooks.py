@@ -191,6 +191,7 @@ else:
         code("CANARY = exact_file('determinism_canary.hdf5', '7fb96b9011524909a3b56266d87028c8ba3564efef61715155031fc992ac188f')"),
         code("PRIVATE_STATES = exact_file('qualification_states.json', '3e5d7813f537200cc753e8f346cae91fd5a7e2f53b8cfcb5654817b51b25181f')"),
         code(command_cell("'simulator-forensics', '--canary-bundle', str(CANARY), '--collector-bundle', str(COLLECTOR_BUNDLE), '--private-states', str(PRIVATE_STATES)")),
+        code("os.environ['ALLOW_FORENSIC_PUSH'] = '1'\nprint('F02 forensic delivery is enabled; it will use GITHUB_TOKEN only for the verified allowlisted push.')"),
         code(DELIVERY),
     ],
     "KAGGLE_F03_HYBRID_DATASET_AND_LOSS_AUDIT.ipynb": [
