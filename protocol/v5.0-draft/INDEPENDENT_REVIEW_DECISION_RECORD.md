@@ -1,6 +1,6 @@
 # V5 Draft Independent Review Decision Record
 
-Status: `UNREVIEWED`  
+Status: `UNREVIEWED`<br>
 Permitted decision values: `APPROVE_FOR_PROSPECTIVE_LOCK`, `RETURN_FOR_REVISION`, `REJECT`.
 
 ## Required inputs
@@ -28,9 +28,9 @@ Permitted decision values: `APPROVE_FOR_PROSPECTIVE_LOCK`, `RETURN_FOR_REVISION`
 
 ## Decision
 
-Independent reviewer: `NOT ASSIGNED`  
-Review date (UTC): `NOT RECORDED`  
-Decision: `UNREVIEWED`  
+Independent reviewer: `NOT ASSIGNED`<br>
+Review date (UTC): `NOT RECORDED`<br>
+Decision: `UNREVIEWED`<br>
 Rationale: `NOT RECORDED`
 
 An approval for prospective lock must be an explicit later governance action. It must not be inferred from this template, a candidate intake, or a successful local audit.

@@ -1,6 +1,6 @@
 # V5 Draft Candidate Cohort Review Record
 
-Status: `DRAFT_UNAUTHORIZED`  
+Status: `DRAFT_UNAUTHORIZED`<br>
 Decision: `NOT_READY_FOR_LOCK`
 
 ## Candidate identity
