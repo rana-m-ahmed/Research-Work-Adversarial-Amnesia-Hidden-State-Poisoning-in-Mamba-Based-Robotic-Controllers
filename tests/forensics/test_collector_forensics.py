@@ -461,6 +461,11 @@ def test_v5_draft_is_explicitly_unauthorized_and_hashable() -> None:
     assert all(len(value) == 64 for value in hashes.values())
 
 
+def test_prospective_intake_result_has_the_required_cli_decision() -> None:
+    from hispa.forensics import prospective
+    assert '"decision": "DRAFT_INTAKE_COMPLETE_UNAUTHORIZED"' in inspect.getsource(prospective.intake)
+
+
 def test_prospective_intake_notebook_is_output_free_and_has_no_delivery_path() -> None:
     path = ROOT / "notebooks/prospective/KAGGLE_V5_DRAFT_COHORT_INTAKE.ipynb"
     payload = json.loads(path.read_text(encoding="utf-8"))

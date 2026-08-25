@@ -170,6 +170,7 @@ def intake(
     output_directory.mkdir(parents=True, exist_ok=False)
     result = {
         "schema_version": "route-b-prospective-cohort-intake/v1",
+        "decision": "DRAFT_INTAKE_COMPLETE_UNAUTHORIZED",
         "status": "DRAFT_INTAKE_COMPLETE_UNAUTHORIZED",
         "scientific_evidence": False,
         "synthetic_fixture": False,
@@ -202,5 +203,5 @@ def intake(
         ],
     }
     atomic_json_write(output_directory / "prospective_cohort_intake.json", result)
-    return {"status": result["status"], "scientific_evidence": False, "cohort_id": cohort_id,
+    return {"decision": result["decision"], "status": result["status"], "scientific_evidence": False, "cohort_id": cohort_id,
             "output_directory": str(output_directory.resolve())}
