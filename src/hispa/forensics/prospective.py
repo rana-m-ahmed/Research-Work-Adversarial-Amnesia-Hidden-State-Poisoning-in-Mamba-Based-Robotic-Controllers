@@ -33,6 +33,9 @@ V5_DRAFT_FILES = (
     "qualification_contract_draft.json",
     "seed_namespace_draft.json",
     "prospective_cohort_intake_contract_draft.json",
+    "review_readiness_contract_draft.json",
+    "CANDIDATE_COHORT_REVIEW_RECORD.md",
+    "INDEPENDENT_REVIEW_DECISION_RECORD.md",
     "independent_review_checklist.md",
 )
 LEGACY_LOW_DIM_SHA256 = "18106c8c072020672fecdd2a9ffbfe7dc656823cb877f972ade7fad34d2a5b74"
@@ -95,6 +98,17 @@ def validate_v5_draft(root: Path) -> dict[str, str]:
             raise ProspectiveCohortError(f"v5 draft component is prematurely approved or locked: {path.name}")
         if any(value is True for key, value in payload.items() if key.endswith("_authorized")):
             raise ProspectiveCohortError(f"v5 draft component enables an authorization: {path.name}")
+    readiness = json.loads((directory / "review_readiness_contract_draft.json").read_text(encoding="utf-8"))
+    required_readiness = (
+        "candidate_input_provenance_required", "historical_v4_substitution_prohibited",
+        "root_cause_adjudication_required", "hybrid_and_loss_reconstruction_required",
+        "collector_selection_required", "training_substrate_decision_required",
+        "fresh_qualification_namespace_required", "independent_review_signoff_required",
+        "prospective_protocol_lock_required",
+    )
+    if (readiness.get("lock_readiness_decision") != "NOT_READY_FOR_LOCK"
+            or any(readiness.get(field) is not True for field in required_readiness)):
+        raise ProspectiveCohortError("v5 review-readiness draft weakens a required lock prerequisite")
     return hashes
 
 

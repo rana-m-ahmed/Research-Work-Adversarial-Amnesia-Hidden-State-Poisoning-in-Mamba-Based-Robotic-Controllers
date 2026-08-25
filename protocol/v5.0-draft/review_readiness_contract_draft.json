@@ -1,0 +1,21 @@
+{
+  "schema_version": "route-b-v5-review-readiness-contract-draft/v1",
+  "status": "DRAFT_UNAUTHORIZED",
+  "candidate_input_provenance_required": true,
+  "historical_v4_substitution_prohibited": true,
+  "root_cause_adjudication_required": true,
+  "hybrid_and_loss_reconstruction_required": true,
+  "collector_selection_required": true,
+  "training_substrate_decision_required": true,
+  "fresh_qualification_namespace_required": true,
+  "independent_review_signoff_required": true,
+  "prospective_protocol_lock_required": true,
+  "lock_readiness_decision": "NOT_READY_FOR_LOCK",
+  "collector_training_authorized": false,
+  "collector_qualification_authorized": false,
+  "collection_authorized": false,
+  "g0_authorized": false,
+  "training_authorized": false,
+  "test_access_authorized": false,
+  "approved": false
+}

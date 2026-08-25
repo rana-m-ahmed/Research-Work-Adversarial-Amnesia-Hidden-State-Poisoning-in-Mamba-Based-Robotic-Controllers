@@ -15,6 +15,8 @@
 - [ ] No evaluator clipping or post-result tuning is permitted.
 - [ ] Failure retention and immutable artifact hashing are required.
 - [ ] Authorization transitions remain false until separately approved.
+- [ ] The candidate cohort record was treated only as a new, non-scientific input record.
+- [ ] The review-readiness audit returns `NOT_READY_FOR_LOCK` until every listed prerequisite is independently evidenced.
 
 Review outcome: `UNREVIEWED`
 

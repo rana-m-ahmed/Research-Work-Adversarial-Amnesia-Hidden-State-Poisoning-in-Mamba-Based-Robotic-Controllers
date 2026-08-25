@@ -19,4 +19,10 @@ Run it only in a clean private Kaggle T4 x2 session with the two private candida
 
 `DRAFT_INTAKE_COMPLETE_UNAUTHORIZED` means the candidate files are internally consistent. It does not mean that the historical v4 forensic result was recreated, that F01/F02 may run on this bundle, that root cause is complete, or that any scientific activity is authorized.
 
+The governance-only review audit may be run locally against the retained intake metadata. It deliberately returns exit code `2` and `NOT_READY_FOR_LOCK` while any independent-review prerequisite remains unresolved:
+
+```text
+python -m hispa.cli.v5_review audit --intake-json <prospective_cohort_intake.json>
+```
+
 Before a future v5 run, an independent reviewer must complete the v5 draft checklist, approve and hash-lock a separate protocol, freeze a fresh qualification namespace excluding every v4 state and identifier, and make the explicit authorization transition required by that approved protocol.

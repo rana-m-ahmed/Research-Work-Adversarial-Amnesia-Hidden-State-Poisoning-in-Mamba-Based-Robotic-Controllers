@@ -26,6 +26,7 @@ from hispa.forensics.prospective import (
     collector_bundle_hashes,
     validate_v5_draft,
 )
+from hispa.governance.v5_review import V5ReviewError, assess_lock_readiness, validate_candidate_intake
 from hispa.forensics.mitigation import (
     assert_no_post_tanh_unnormalisation, bounded_environment_action, diagnostic_clipping_counterfactual,
 )
@@ -464,6 +465,50 @@ def test_v5_draft_is_explicitly_unauthorized_and_hashable() -> None:
 def test_prospective_intake_result_has_the_required_cli_decision() -> None:
     from hispa.forensics import prospective
     assert '"decision": "DRAFT_INTAKE_COMPLETE_UNAUTHORIZED"' in inspect.getsource(prospective.intake)
+
+
+def _candidate_intake_fixture() -> dict[str, object]:
+    digest = "a" * 64
+    return {
+        "schema_version": "route-b-prospective-cohort-intake/v1",
+        "decision": "DRAFT_INTAKE_COMPLETE_UNAUTHORIZED",
+        "status": "DRAFT_INTAKE_COMPLETE_UNAUTHORIZED",
+        "scientific_evidence": False,
+        "synthetic_fixture": False,
+        "cohort_id": "candidate-unit-test",
+        "repository_commit": "b" * 40,
+        "input_hashes": {
+            "collector_bundle": {name: digest for name in EXPECTED_BUNDLE_HASHES},
+            "bootstrap_training_manifest": digest,
+            "collector_training_derived_hdf5": digest,
+            "legacy_low_dim_hdf5": "18106c8c072020672fecdd2a9ffbfe7dc656823cb877f972ade7fad34d2a5b74",
+        },
+        "v5_draft_hashes": {"draft": digest},
+        "historical_v4_substitution_prohibited": True,
+        "eligible_for_historical_forensics": False,
+        "eligible_for_v5_training": False,
+        "eligible_for_v5_qualification": False,
+        "collection_authorized": False,
+        "g0_authorized": False,
+        "required_human_actions": ["independent review"],
+    }
+
+
+def test_v5_review_returns_not_ready_without_authorizing(tmp_path: Path) -> None:
+    intake = tmp_path / "intake.json"
+    intake.write_text(json.dumps(_candidate_intake_fixture()), encoding="utf-8")
+    result = assess_lock_readiness(ROOT, intake)
+    assert result["decision"] == "NOT_READY_FOR_LOCK"
+    assert result["authorization"]["collection_authorized"] is False
+    assert result["review_gates"]["candidate_input_provenance"] == "COMPLETE"
+    assert result["review_gates"]["prospective_protocol_lock"] == "BLOCKED"
+
+
+def test_v5_review_rejects_candidate_intake_that_enables_training() -> None:
+    fixture = _candidate_intake_fixture()
+    fixture["eligible_for_v5_training"] = True
+    with pytest.raises(V5ReviewError, match="fail-closed"):
+        validate_candidate_intake(fixture)
 
 
 def test_prospective_intake_notebook_is_output_free_and_has_no_delivery_path() -> None:
