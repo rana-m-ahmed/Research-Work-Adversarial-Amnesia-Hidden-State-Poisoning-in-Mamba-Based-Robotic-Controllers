@@ -1,0 +1,10 @@
+{
+  "dynamic_attestation_required": true,
+  "episode_start": "RolloutPolicy.start_episode",
+  "eval_transition": "policy.set_eval",
+  "first_step": "BC_RNN.get_action initializes zero LSTM state when hidden is None",
+  "periodic_reset": "counter modulo horizon (10) reinitializes recurrent state",
+  "reset_transition": "BC_RNN.reset sets hidden=None and counter=0",
+  "schema_version": "collector-recurrent-lifecycle/v1",
+  "scientific_evidence": false
+}
