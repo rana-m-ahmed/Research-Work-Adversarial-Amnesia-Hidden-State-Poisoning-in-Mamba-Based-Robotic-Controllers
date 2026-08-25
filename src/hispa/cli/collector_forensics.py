@@ -26,7 +26,7 @@ from hispa.forensics.hybrid import (
     recompute_checkpoint_validation_loss, selection_curve_from_log,
 )
 from hispa.forensics.inference import first_divergence, run_fixed_sequence, stateless_repeat
-from hispa.forensics.inventory import EXPECTED_BUNDLE_HASHES, write_bootstrap_inventory
+from hispa.forensics.inventory import DIAGNOSTIC_POLICY_HASHES, EXPECTED_BUNDLE_HASHES, write_bootstrap_inventory
 from hispa.forensics.mitigation import mitigation_matrix
 from hispa.forensics.policy import (
     InstrumentedRobomimicPolicy, action_path_graph, recurrent_lifecycle, static_collector_audit,
@@ -152,14 +152,74 @@ def _write_static_outputs(directory: Path, bundle: Path, run_directory: Path,
     return audit
 
 
-def _materialize_bundle(bundle: Path, destination: Path) -> Path:
+def _bundle_file_hashes(bundle: Path) -> dict[str, str]:
+    """Read the four-file bundle without following links or trusting paths."""
+    names = set(EXPECTED_BUNDLE_HASHES)
+    if bundle.is_dir() and not bundle.is_symlink():
+        files = {path.name: path for path in bundle.iterdir() if path.is_file() and not path.is_symlink()}
+        if set(files) != names:
+            raise ForensicError("collector bundle directory is not the exact four-file bundle")
+        return {name: sha256_file(path) for name, path in files.items()}
+    if not bundle.is_file() or bundle.suffix.lower() != ".zip":
+        raise ForensicError("collector bundle must be the exact directory or zip")
+    try:
+        with zipfile.ZipFile(bundle) as archive:
+            entries = [item for item in archive.infolist() if not item.is_dir()]
+            archive_names = [Path(item.filename).name for item in entries]
+            if set(archive_names) != names or len(archive_names) != len(set(archive_names)):
+                raise ForensicError("collector zip does not contain the exact four-file bundle")
+            hashes: dict[str, str] = {}
+            import hashlib
+            for item in entries:
+                digest = hashlib.sha256()
+                with archive.open(item) as source:
+                    for block in iter(lambda: source.read(1024 * 1024), b""):
+                        digest.update(block)
+                hashes[Path(item.filename).name] = digest.hexdigest()
+            return hashes
+    except zipfile.BadZipFile as error:
+        raise ForensicError("collector bundle zip is unreadable") from error
+
+
+def _forensic_bundle_identity(bundle: Path, *, allow_policy_compatible: bool) -> dict[str, Any]:
+    """Classify an input without allowing a new training bundle to rewrite v4 history."""
+    hashes = _bundle_file_hashes(bundle)
+    mismatches = {
+        name: {"expected_sha256": expected, "actual_sha256": hashes[name]}
+        for name, expected in EXPECTED_BUNDLE_HASHES.items() if hashes[name] != expected
+    }
+    if not mismatches:
+        return {
+            "classification": "HISTORICAL_EXACT",
+            "historical_v4_substitution": False,
+            "policy_and_config_byte_identical": True,
+            "file_hashes": hashes,
+            "mismatches": {},
+        }
+    policy_compatible = all(hashes[name] == expected for name, expected in DIAGNOSTIC_POLICY_HASHES.items())
+    training_only_mismatches = set(mismatches).isdisjoint(DIAGNOSTIC_POLICY_HASHES)
+    if allow_policy_compatible and policy_compatible and training_only_mismatches:
+        return {
+            "classification": "POLICY_CONFIG_COMPATIBLE_DIAGNOSTIC_ONLY",
+            "historical_v4_substitution": True,
+            "policy_and_config_byte_identical": True,
+            "permitted_scope": ["recover-v4-inputs", "F01 inference diagnostics", "F02 simulator diagnostics"],
+            "prohibited_scope": ["historical training provenance", "historical F03 loss reconstruction", "v4 PASS", "authorization"],
+            "file_hashes": hashes,
+            "mismatches": mismatches,
+        }
+    raise ForensicError(
+        "collector bundle is neither the exact historical bundle nor a byte-compatible policy/config diagnostic bundle"
+    )
+
+
+def _materialize_bundle(bundle: Path, destination: Path, *, allow_policy_compatible: bool = False) -> Path:
+    _forensic_bundle_identity(bundle, allow_policy_compatible=allow_policy_compatible)
     if bundle.is_dir():
         source_files = {path.name: path for path in bundle.iterdir() if path.is_file()}
         if set(source_files) != set(EXPECTED_BUNDLE_HASHES):
             raise ForensicError("collector bundle directory is not the exact four-file bundle")
         for name, source in source_files.items():
-            if sha256_file(source) != EXPECTED_BUNDLE_HASHES[name]:
-                raise ForensicError(f"collector bundle hash mismatch: {name}")
             shutil.copyfile(source, destination / name)
         return destination
     if bundle.suffix.lower() != ".zip" or not bundle.is_file():
@@ -174,8 +234,6 @@ def _materialize_bundle(bundle: Path, destination: Path) -> Path:
             target = destination / name
             with archive.open(item) as source, target.open("xb") as output:
                 shutil.copyfileobj(source, output)
-            if sha256_file(target) != EXPECTED_BUNDLE_HASHES[name]:
-                raise ForensicError(f"collector bundle hash mismatch: {name}")
     return destination
 
 
@@ -221,7 +279,8 @@ def recover_v4_diagnostic_inputs(root: Path, bundle: Path, run_id: str | None) -
     canary_spec = load_locked_json(root, "determinism_canary_manifest.json")
     metadata = locked_environment_metadata(runtime_lock, controller_lock)
     with tempfile.TemporaryDirectory(prefix="hispa-forensic-recovery-bundle-") as temporary:
-        bundle_dir = _materialize_bundle(bundle, Path(temporary))
+        identity = _forensic_bundle_identity(bundle, allow_policy_compatible=True)
+        bundle_dir = _materialize_bundle(bundle, Path(temporary), allow_policy_compatible=True)
         # Loading the pinned checkpoint is used solely to obtain its
         # machine-generated observation order.  ``action`` is never invoked.
         collector = RobomimicBCRNNCollector(bundle_dir / "collector_policy.pth")
@@ -266,6 +325,7 @@ def recover_v4_diagnostic_inputs(root: Path, bundle: Path, run_id: str | None) -
         "policy_actions_or_rollouts_executed": False,
         "git_delivery_prohibited": True,
         "historical_v4_decision_changed": False,
+        "collector_bundle_identity": identity,
     }, run.directory)
     run.finalize("COMPLETE")
     return {"status": "COMPLETE", "scientific_evidence": False, "run_id": run.run_id,
@@ -288,7 +348,11 @@ def bootstrap(root: Path, destination: Path, collector_bundle: Path | None,
 def static_audit(root: Path, bundle: Path, run_id: str | None) -> dict[str, Any]:
     run = ForensicRun.create(root, run_id, "python -m hispa.cli.collector_forensics static-audit")
     directory = run.subdirectory("static_audit")
+    identity = _forensic_bundle_identity(bundle, allow_policy_compatible=True)
     _write_static_outputs(directory, bundle, run.directory)
+    write_forensic_json(directory / "collector_bundle_identity.json", {
+        "scientific_evidence": False, **identity,
+    }, run.directory)
     run.finalize("COMPLETE", ["dynamic loaded checkpoint attestation requires Kaggle"])
     return {"status": "COMPLETE", "scientific_evidence": False, "run_id": run.run_id,
             "run_directory": str(run.directory)}
@@ -298,10 +362,14 @@ def inference_forensics(root: Path, bundle: Path, private_states: Path, run_id: 
     run = ForensicRun.create(root, run_id, "python -m hispa.cli.collector_forensics inference-forensics")
     states = _load_private_states(private_states)
     with tempfile.TemporaryDirectory(prefix="hispa-forensic-bundle-") as temporary:
-        bundle_dir = _materialize_bundle(bundle, Path(temporary))
+        identity = _forensic_bundle_identity(bundle, allow_policy_compatible=True)
+        bundle_dir = _materialize_bundle(bundle, Path(temporary), allow_policy_compatible=True)
         checkpoint = bundle_dir / "collector_policy.pth"
         policy = InstrumentedRobomimicPolicy(checkpoint)
         _write_static_outputs(run.subdirectory("static_audit"), bundle, run.directory, loaded_policy=policy)
+        write_forensic_json(run.subdirectory("static_audit") / "collector_bundle_identity.json", {
+            "scientific_evidence": False, **identity,
+        }, run.directory)
         from hispa.collection.runtime_guard import locked_environment_metadata
         from hispa.environment.phase2 import RobosuiteAdapter
         from hispa.governance.repilot import load_locked_json
@@ -561,9 +629,10 @@ def simulator_forensics(root: Path, canary_bundle: Path, collector_bundle: Path,
     transitions = read_canary_bundle(canary_bundle, spec)
     metadata = locked_environment_metadata(load_locked_json(root, "runtime_lock.json"),
                                            load_locked_json(root, "controller_lock.json"))
+    identity = _forensic_bundle_identity(collector_bundle, allow_policy_compatible=True)
     audit = static_collector_audit(collector_bundle)
     with tempfile.TemporaryDirectory(prefix="hispa-forensic-config-") as temporary:
-        bundle_dir = _materialize_bundle(collector_bundle, Path(temporary))
+        bundle_dir = _materialize_bundle(collector_bundle, Path(temporary), allow_policy_compatible=True)
         frozen = json.loads((bundle_dir / "frozen_bc_rnn_config.json").read_text(encoding="utf-8"))
     keys = tuple(frozen["observation"]["modalities"]["obs"]["low_dim"])
     if audit["class_from_pinned_factory"] != "BC_RNN_GMM" or len(keys) != 11:
@@ -585,12 +654,15 @@ def simulator_forensics(root: Path, canary_bundle: Path, collector_bundle: Path,
         if not summary["identical"]:
             divergences.append({"canary_id": transition.canary_id, **summary})
     directory = run.subdirectory("simulator")
+    write_forensic_json(directory / "collector_bundle_identity.json", {
+        "scientific_evidence": False, **identity,
+    }, run.directory)
     write_flat_csv(directory / "simulator_replay_metrics.csv", rows)
     write_flat_csv(directory / "fixed_action_first_divergence.csv",
                    divergences or [{"status": "NO_FIXED_ACTION_DIVERGENCE", "scientific_evidence": False}])
     states = _load_private_states(private_states)
     with tempfile.TemporaryDirectory(prefix="hispa-forensic-simulator-policy-") as temporary:
-        materialized = _materialize_bundle(collector_bundle, Path(temporary))
+        materialized = _materialize_bundle(collector_bundle, Path(temporary), allow_policy_compatible=True)
         closed_rows, closed_divergences, closed_summary = closed_loop_replay(
             factory,
             lambda: InstrumentedRobomimicPolicy(materialized / "collector_policy.pth"),

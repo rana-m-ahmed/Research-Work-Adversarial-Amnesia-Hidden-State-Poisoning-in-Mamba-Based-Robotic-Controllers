@@ -26,7 +26,7 @@ from hispa.forensics.prospective import (
     collector_bundle_hashes,
     validate_v5_draft,
 )
-from hispa.governance.v5_review import V5ReviewError, assess_lock_readiness, validate_candidate_intake
+from hispa.governance.v5_review import V5ReviewError, assess_lock_readiness, review_disposition, validate_candidate_intake
 from hispa.forensics.mitigation import (
     assert_no_post_tanh_unnormalisation, bounded_environment_action, diagnostic_clipping_counterfactual,
 )
@@ -442,6 +442,38 @@ def test_inventory_reads_extracted_collector_directory_and_reports_hash_mismatch
     assert len(mismatches) == 4 and all(item["critical"] for item in mismatches)
 
 
+def test_policy_config_compatible_bundle_is_diagnostic_only(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """A rerun cannot restore training provenance, but may diagnose identical policy bytes."""
+    from hispa.cli import collector_forensics as command
+    from hispa.forensics import inventory
+
+    bundle = tmp_path / "candidate"; bundle.mkdir()
+    contents = {
+        "collector_policy.pth": b"historic-policy",
+        "frozen_bc_rnn_config.json": b"historic-config",
+        "collector_training.log": b"new-log",
+        "collector_training_provenance.json": b"new-provenance",
+    }
+    for name, value in contents.items():
+        (bundle / name).write_bytes(value)
+    expected = {name: hashlib.sha256(value).hexdigest() for name, value in contents.items()}
+    expected["collector_training.log"] = "1" * 64
+    expected["collector_training_provenance.json"] = "2" * 64
+    policy_hashes = {name: expected[name] for name in ("collector_policy.pth", "frozen_bc_rnn_config.json")}
+    monkeypatch.setattr(command, "EXPECTED_BUNDLE_HASHES", expected)
+    monkeypatch.setattr(command, "DIAGNOSTIC_POLICY_HASHES", policy_hashes)
+    identity = command._forensic_bundle_identity(bundle, allow_policy_compatible=True)
+    assert identity["classification"] == "POLICY_CONFIG_COMPATIBLE_DIAGNOSTIC_ONLY"
+    with pytest.raises(ForensicError, match="neither the exact historical"):
+        command._forensic_bundle_identity(bundle, allow_policy_compatible=False)
+    monkeypatch.setattr(inventory, "EXPECTED_BUNDLE_HASHES", expected)
+    monkeypatch.setattr(inventory, "DIAGNOSTIC_POLICY_HASHES", policy_hashes)
+    result = inventory.build_inventory(ROOT, bundle)
+    assert result["artifact_availability"]["bundle_classification"] == "POLICY_CONFIG_COMPATIBLE_DIAGNOSTIC_ONLY"
+    mismatches = [item for item in result["missing_primary_artifacts"]["items"] if item.get("reason", "").startswith("hash mismatch")]
+    assert len(mismatches) == 2 and not any(item["critical"] for item in mismatches)
+
+
 def test_prospective_cohort_rejects_the_historical_v4_bundle_identity() -> None:
     with pytest.raises(ProspectiveCohortError, match="historical F00-F05"):
         assert_not_historical_bundle(dict(EXPECTED_BUNDLE_HASHES))
@@ -501,7 +533,15 @@ def test_v5_review_returns_not_ready_without_authorizing(tmp_path: Path) -> None
     assert result["decision"] == "NOT_READY_FOR_LOCK"
     assert result["authorization"]["collection_authorized"] is False
     assert result["review_gates"]["candidate_input_provenance"] == "COMPLETE"
+    assert result["review_gates"]["independent_review_signoff"] == "COMPLETE_RETURN_FOR_REVISION"
     assert result["review_gates"]["prospective_protocol_lock"] == "BLOCKED"
+    assert result["next_permitted_action"] == "recover_lost_v4_diagnostic_inputs_then_execute_F01_and_F02"
+
+
+def test_return_for_revision_record_is_a_complete_non_approval() -> None:
+    result = review_disposition(ROOT)
+    assert result["decision"] == "RETURN_FOR_REVISION"
+    assert result["findings"]["Root cause directly evidenced"] == "BLOCKED"
 
 
 def test_v5_review_rejects_candidate_intake_that_enables_training() -> None:

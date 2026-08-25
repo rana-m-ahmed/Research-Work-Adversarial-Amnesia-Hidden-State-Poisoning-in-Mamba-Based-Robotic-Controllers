@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -12,6 +13,72 @@ from hispa.forensics.prospective import LEGACY_LOW_DIM_SHA256, ProspectiveCohort
 
 class V5ReviewError(RuntimeError):
     """Raised when a purported draft intake cannot enter independent review."""
+
+
+REVIEW_RECORD = "protocol/v5.0-draft/INDEPENDENT_REVIEW_DECISION_RECORD.md"
+REVIEW_FINDINGS = (
+    "v4 FAIL remains immutable",
+    "Candidate cohort is not v4 substitution",
+    "Root cause directly evidenced",
+    "Hybrid and loss reconstruction complete",
+    "Training substrate fixed before training",
+    "Fresh qualification namespace excludes v4",
+    "No evaluator clipping or post-result tuning",
+    "Contract values are complete and internally consistent",
+    "All authorization fields remain false before lock",
+)
+
+
+def review_disposition(root: Path) -> dict[str, Any]:
+    """Parse the human review record without treating a return as an approval.
+
+    A completed ``RETURN_FOR_REVISION`` is useful governance evidence: it
+    explicitly closes the ambiguity around the next allowed work.  It is still
+    not a prospective protocol lock and cannot change any authorization.
+    """
+    try:
+        text = (root / REVIEW_RECORD).read_text(encoding="utf-8")
+    except OSError as error:
+        raise V5ReviewError("independent review record is unreadable") from error
+
+    def field(name: str) -> str:
+        match = re.search(rf"^{re.escape(name)}:\s*`([^`]+)`", text, flags=re.MULTILINE)
+        if not match:
+            raise V5ReviewError(f"independent review record has no valid {name}")
+        return match.group(1).strip()
+
+    status = field("Status")
+    reviewer = field("Independent reviewer")
+    reviewed_utc = field("Review date (UTC)")
+    decision = field("Decision")
+    if status != decision or decision not in {"RETURN_FOR_REVISION", "REJECT", "APPROVE_FOR_PROSPECTIVE_LOCK"}:
+        raise V5ReviewError("independent review status and decision are inconsistent")
+    if reviewer in {"", "NOT ASSIGNED"}:
+        raise V5ReviewError("independent review has no named reviewer")
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z", reviewed_utc):
+        raise V5ReviewError("independent review UTC timestamp must be ISO-8601 with Z")
+    findings: dict[str, str] = {}
+    for criterion in REVIEW_FINDINGS:
+        match = re.search(rf"^\|\s*{re.escape(criterion)}\s*\|\s*([^|]+?)\s*\|", text, flags=re.MULTILINE)
+        if not match:
+            raise V5ReviewError(f"independent review finding is missing: {criterion}")
+        finding = match.group(1).strip()
+        if finding not in {"VERIFIED", "BLOCKED"}:
+            raise V5ReviewError(f"independent review finding is not resolved to VERIFIED or BLOCKED: {criterion}")
+        findings[criterion] = finding
+    if decision == "RETURN_FOR_REVISION" and not any(value == "BLOCKED" for value in findings.values()):
+        raise V5ReviewError("return-for-revision record has no recorded blocker")
+    # An approval requires a later, fully positive review and a separately
+    # implemented prospective lock; this function never grants either.
+    if decision == "APPROVE_FOR_PROSPECTIVE_LOCK":
+        raise V5ReviewError("approval cannot be recognized until a separate prospective lock implementation exists")
+    return {
+        "decision": decision,
+        "reviewer": reviewer,
+        "reviewed_utc": reviewed_utc,
+        "findings": findings,
+        "review_record_sha256": sha256_file(root / REVIEW_RECORD),
+    }
 
 
 def _require_hash(value: Any, field: str) -> str:
@@ -77,6 +144,7 @@ def assess_lock_readiness(root: Path, intake_json: Path) -> dict[str, Any]:
         active_draft_hashes = validate_v5_draft(root)
     except ProspectiveCohortError as error:
         raise V5ReviewError(str(error)) from error
+    disposition = review_disposition(root)
     return {
         "schema_version": "route-b-v5-review-readiness/v1",
         "decision": "NOT_READY_FOR_LOCK",
@@ -95,7 +163,7 @@ def assess_lock_readiness(root: Path, intake_json: Path) -> dict[str, Any]:
             "collector_selection": "BLOCKED",
             "training_substrate_decision": "BLOCKED",
             "fresh_qualification_namespace": "BLOCKED",
-            "independent_review_signoff": "BLOCKED",
+            "independent_review_signoff": "COMPLETE_RETURN_FOR_REVISION",
             "prospective_protocol_lock": "BLOCKED",
         },
         "authorization": {
@@ -106,5 +174,6 @@ def assess_lock_readiness(root: Path, intake_json: Path) -> dict[str, Any]:
             "training_authorized": False,
             "test_access_authorized": False,
         },
-        "next_permitted_action": "independent_review_of_unauthorized_v5_draft",
+        "review_disposition": disposition,
+        "next_permitted_action": "recover_lost_v4_diagnostic_inputs_then_execute_F01_and_F02",
     }

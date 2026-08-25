@@ -18,6 +18,17 @@ EXPECTED_BUNDLE_HASHES = {
     "collector_training_provenance.json": "0e18ded1d902f37e9348e0ad0dec9a51651b4493349a50a5815b955198f10953",
 }
 
+# A lost Notebook 01a training log or provenance record must never be treated
+# as recovered merely because a later rerun produced similarly named files.
+# For F01/F02, however, the executed policy behaviour is determined by these
+# two byte-locked inputs.  The separate diagnostic-compatible classification
+# lets recovery of *diagnostic inputs* proceed without weakening F03's
+# historical training / loss provenance requirements.
+DIAGNOSTIC_POLICY_HASHES = {
+    "collector_policy.pth": EXPECTED_BUNDLE_HASHES["collector_policy.pth"],
+    "frozen_bc_rnn_config.json": EXPECTED_BUNDLE_HASHES["frozen_bc_rnn_config.json"],
+}
+
 AUTHORITIES = (
     ("AGENTS.md", "AGENTS.md", 1, "repository instructions"),
     ("v4 protocol", "protocol/v4.0/HiSPA_Robotics_Route_B_RePilot_Protocol_v4.0.md", 2, "controlling failed re-pilot protocol"),
@@ -103,6 +114,10 @@ def build_inventory(root: Path, collector_bundle: Path | None = None,
         missing.append({"name": "v4 run 20260819T182222Z", "expected_path": ORIGINAL_RELATIVE.as_posix(), "critical": True})
 
     bundle_items = _bundle_inventory(collector_bundle) if collector_bundle else {}
+    policy_compatible = all(
+        bundle_items.get(name, {}).get("sha256") == expected
+        for name, expected in DIAGNOSTIC_POLICY_HASHES.items()
+    )
     expected_rows = []
     for name, expected in EXPECTED_BUNDLE_HASHES.items():
         actual = bundle_items.get(name, {}).get("sha256")
@@ -121,9 +136,16 @@ def build_inventory(root: Path, collector_bundle: Path | None = None,
             missing.append({"name": name, "expected_path": "collector bundle root", "critical": False,
                             "blocks": ["dynamic F1", "F2", "F4", "F7"]})
         elif actual != expected:
-            missing.append({"name": name, "expected_path": safe_external_label(collector_bundle, root),
-                            "critical": True, "blocks": ["dynamic F1", "F2", "F4", "F7"],
-                            "reason": "hash mismatch"})
+            diagnostic_only = policy_compatible and name not in DIAGNOSTIC_POLICY_HASHES
+            missing.append({
+                "name": name,
+                "expected_path": safe_external_label(collector_bundle, root),
+                "critical": not diagnostic_only,
+                "blocks": (["historical F03 loss reconstruction", "historical provenance claims"]
+                           if diagnostic_only else ["dynamic F1", "F2", "F4", "F7"]),
+                "reason": ("hash mismatch; a byte-compatible policy/config pair may be used only for "
+                           "non-scientific F01/F02 diagnostics" if diagnostic_only else "hash mismatch"),
+            })
 
     supplied_external = external_artifacts or {}
     derived_expected = None
@@ -191,7 +213,14 @@ def build_inventory(root: Path, collector_bundle: Path | None = None,
         "authority_resolution": {"schema_version": "collector-forensic-authority/v1", "ordered_sources": source_rows,
                                  "controlling_authority": "protocol/v4.0/HiSPA_Robotics_Route_B_RePilot_Protocol_v4.0.md"},
         "artifact_availability": {"schema_version": "collector-forensic-artifacts/v1", "v4_run": run_files,
-                                  "collector_bundle": expected_rows, "external_artifacts": external_rows,
+                                  "collector_bundle": expected_rows,
+                                  "bundle_classification": (
+                                      "HISTORICAL_EXACT" if bundle_items and not any(
+                                          row["hash_match"] is False for row in expected_rows
+                                      ) else ("POLICY_CONFIG_COMPATIBLE_DIAGNOSTIC_ONLY" if policy_compatible
+                                              else "NOT_DIAGNOSTIC_COMPATIBLE")
+                                  ),
+                                  "external_artifacts": external_rows,
                                   "large_private_inputs_available_locally": all(row["exists"] for row in external_rows)},
         "expected_hashes": {"schema_version": "collector-forensic-hashes/v1", "collector_bundle": EXPECTED_BUNDLE_HASHES,
                             "locked_run_identity": "20260819T182222Z"},
