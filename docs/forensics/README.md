@@ -11,3 +11,4 @@ The Route B collector programme is intentionally non-scientific and preserves th
 - [Artifact requirements](ARTIFACT_REQUIREMENTS.md)
 - [Root-cause adjudication template](ROOT_CAUSE_ADJUDICATION_TEMPLATE.md)
 - [Collector-selection template](COLLECTOR_SELECTION_DECISION_TEMPLATE.md)
+- [Prospective cohort draft handoff](PROSPECTIVE_COHORT_DRAFT_HANDOFF.md)

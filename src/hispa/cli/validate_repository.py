@@ -37,10 +37,12 @@ REQUIRED += (
     "src/hispa/forensics/inference.py", "src/hispa/forensics/simulator.py",
     "src/hispa/forensics/hybrid.py", "src/hispa/forensics/mitigation.py",
     "src/hispa/forensics/adjudication.py", "src/hispa/forensics/delivery.py",
+    "src/hispa/forensics/prospective.py", "src/hispa/cli/prospective_cohort.py",
     "docs/forensics/FORENSIC_IMPLEMENTATION_PLAN.md",
     "docs/forensics/ROOT_CAUSE_ADJUDICATION_TEMPLATE.md",
     "docs/forensics/COLLECTOR_SELECTION_DECISION_TEMPLATE.md",
     "docs/forensics/KAGGLE_EXECUTION_GUIDE.md", "docs/forensics/ARTIFACT_REQUIREMENTS.md",
+    "docs/forensics/PROSPECTIVE_COHORT_DRAFT_HANDOFF.md",
     "schemas/collector_forensics/manifest.schema.json",
     "schemas/collector_forensics/timestep.schema.json",
     "schemas/collector_forensics/adjudication.schema.json",
@@ -52,10 +54,13 @@ REQUIRED += (
     "protocol/v5.0-draft/telemetry_contract_draft.json",
     "protocol/v5.0-draft/qualification_contract_draft.json",
     "protocol/v5.0-draft/seed_namespace_draft.json",
+    "protocol/v5.0-draft/prospective_cohort_intake_contract_draft.json",
     "protocol/v5.0-draft/independent_review_checklist.md",
     "scripts/generate_forensic_notebooks.py",
+    "scripts/generate_prospective_cohort_notebook.py",
     "tests/forensics/test_collector_forensics.py",
 )
+REQUIRED += ("notebooks/prospective/KAGGLE_V5_DRAFT_COHORT_INTAKE.ipynb",)
 REQUIRED += tuple(
     f"diagnostics/collector_forensics/bootstrap/{name}.json" for name in (
         "source_inventory", "authority_resolution", "artifact_availability", "expected_hashes",
@@ -115,11 +120,13 @@ def main() -> int:
         v4_decision = json.loads((ROOT / "artifacts/collector_qualification/20260819T182222Z/collector_qualification_decision.json").read_text(encoding="utf-8"))
         if v4_decision.get("decision") != "FAIL" or v4_decision.get("collection_authorized") is not False:
             problems.append("immutable v4 collector decision is not the locked FAIL")
+        from hispa.forensics.prospective import validate_v5_draft
         draft = json.loads((ROOT / "protocol/v5.0-draft/authorization_state_draft.json").read_text(encoding="utf-8"))
         if draft.get("status") != "DRAFT_UNAUTHORIZED" or any(
             value is True for key, value in draft.items() if key.endswith("_authorized")
         ):
             problems.append("v5 draft is not explicitly unauthorized and fail-closed")
+        validate_v5_draft(ROOT)
     except Exception as error:
         problems.append(f"invalid collector forensic firewall: {error}")
     for path in (ROOT / "notebooks").rglob("*.ipynb"):

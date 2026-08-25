@@ -6,6 +6,8 @@ This package is a prospective template only. It is not approved, not locked, not
 
 Independent review must first accept a completed collector root-cause adjudication. All v5 JSON contracts must then be finalized and hash-locked in one prospective protocol commit before any new training or qualification state is generated.
 
+A newly rerun 01a bundle may be retained through the prospective-cohort intake only. It is a candidate input record, not a replacement for the immutable v4 collector bundle and not a completed v5 training or qualification attempt. It cannot be supplied to the historical F00--F05 commands. Its intake hash manifest is not an approval, lock, or authorization.
+
 ## Proposed collector acquisition
 
 If the hybrid legacy/current-runtime mismatch is small and the failed collector mechanism is causally resolved, train a bounded deterministic heterogeneous BC-RNN. If mismatch is substantial, acquire same-runtime seed demonstrations from a declared scripted expert or teleoperation before training the same bounded architecture. Privileged simulator state used by a scripted expert must be disclosed.

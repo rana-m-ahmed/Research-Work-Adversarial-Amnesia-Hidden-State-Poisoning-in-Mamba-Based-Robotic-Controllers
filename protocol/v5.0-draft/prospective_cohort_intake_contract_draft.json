@@ -1,0 +1,22 @@
+{
+  "schema_version": "route-b-v5-prospective-cohort-intake-contract-draft/v1",
+  "status": "DRAFT_UNAUTHORIZED",
+  "purpose": "non_scientific_candidate_input_preservation_only",
+  "historical_v4_substitution_prohibited": true,
+  "historical_f00_f05_execution_prohibited": true,
+  "required_inputs": [
+    "extracted four-file prospective collector bundle",
+    "collector_training_derived.hdf5",
+    "bootstrap_training_manifest.json",
+    "locked original low_dim.hdf5"
+  ],
+  "input_hashes_must_be_recorded": true,
+  "output_must_stay_outside_repository": true,
+  "collector_training_authorized": false,
+  "collector_qualification_authorized": false,
+  "collection_authorized": false,
+  "g0_authorized": false,
+  "training_authorized": false,
+  "test_access_authorized": false,
+  "approved": false
+}

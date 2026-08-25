@@ -20,6 +20,12 @@ from hispa.forensics.firewall import (
 from hispa.forensics.hybrid import legacy_transition_mismatch, reconstruct_selection_from_log
 from hispa.forensics.inference import classify_inference_divergence, first_divergence
 from hispa.forensics.inventory import EXPECTED_BUNDLE_HASHES, build_inventory
+from hispa.forensics.prospective import (
+    ProspectiveCohortError,
+    assert_not_historical_bundle,
+    collector_bundle_hashes,
+    validate_v5_draft,
+)
 from hispa.forensics.mitigation import (
     assert_no_post_tanh_unnormalisation, bounded_environment_action, diagnostic_clipping_counterfactual,
 )
@@ -433,6 +439,37 @@ def test_inventory_reads_extracted_collector_directory_and_reports_hash_mismatch
     mismatches = [item for item in result["missing_primary_artifacts"]["items"]
                   if item.get("reason") == "hash mismatch"]
     assert len(mismatches) == 4 and all(item["critical"] for item in mismatches)
+
+
+def test_prospective_cohort_rejects_the_historical_v4_bundle_identity() -> None:
+    with pytest.raises(ProspectiveCohortError, match="historical F00-F05"):
+        assert_not_historical_bundle(dict(EXPECTED_BUNDLE_HASHES))
+
+
+def test_prospective_cohort_bundle_requires_exact_four_regular_files(tmp_path: Path) -> None:
+    bundle = tmp_path / "candidate"; bundle.mkdir()
+    for name in EXPECTED_BUNDLE_HASHES:
+        (bundle / name).write_bytes(name.encode())
+    (bundle / "unexpected.txt").write_text("no", encoding="utf-8")
+    with pytest.raises(ProspectiveCohortError, match="exactly four regular files"):
+        collector_bundle_hashes(bundle)
+
+
+def test_v5_draft_is_explicitly_unauthorized_and_hashable() -> None:
+    hashes = validate_v5_draft(ROOT)
+    assert "prospective_cohort_intake_contract_draft.json" in hashes
+    assert all(len(value) == 64 for value in hashes.values())
+
+
+def test_prospective_intake_notebook_is_output_free_and_has_no_delivery_path() -> None:
+    path = ROOT / "notebooks/prospective/KAGGLE_V5_DRAFT_COHORT_INTAKE.ipynb"
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    source = "".join("".join(cell["source"]) for cell in payload["cells"])
+    assert all(cell.get("outputs") == [] and cell.get("execution_count") is None
+               for cell in payload["cells"] if cell["cell_type"] == "code")
+    assert "prospective_cohort" in source
+    assert "GITHUB_TOKEN" in source
+    assert "push" not in source.lower()
 
 
 def test_notebooks_are_output_free_and_governed() -> None:
