@@ -1,0 +1,189 @@
+{
+  "asset_xml_sha256": {
+    "arenas/table_arena.xml": "855c2fbc0758c6b7cf3ff8b55a12032a9075ed0807e13ef463ccfbf1fb9d327e",
+    "grippers/panda_gripper.xml": "066fd7ae45afb11e1844869360e587646e9768210ba5389aa3cd35292cde29c1",
+    "robots/panda/robot.xml": "67f62e98681d2ae0d5c50352105492b0041bcc9b9502e83fed02823195338c90"
+  },
+  "captured_contract": {
+    "actuator_control_limits": [
+      [
+        -80.0,
+        80.0
+      ],
+      [
+        -80.0,
+        80.0
+      ],
+      [
+        -80.0,
+        80.0
+      ],
+      [
+        -80.0,
+        80.0
+      ],
+      [
+        -80.0,
+        80.0
+      ],
+      [
+        -12.0,
+        12.0
+      ],
+      [
+        -12.0,
+        12.0
+      ],
+      [
+        0.0,
+        0.04
+      ],
+      [
+        -0.04,
+        0.0
+      ]
+    ],
+    "composite_type": "BASIC",
+    "control_frequency": 20,
+    "control_timestep": 0.05,
+    "gripper_rotation_offset": [
+      0.0,
+      0.0,
+      -0.7071070075035095,
+      0.7071070075035095
+    ],
+    "gripper_speed": 0.2,
+    "hard_reset": true,
+    "legacy_control_delta": true,
+    "model_timestep": 0.002,
+    "policy_action_high": [
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "policy_action_low": [
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0
+    ],
+    "reset_initial_joint_position": [
+      0.0,
+      0.19634954084936207,
+      0.0,
+      -2.617993877991494,
+      0.0,
+      2.941592653589793,
+      0.7853981633974483
+    ],
+    "right_controller": {
+      "control_delta": true,
+      "damping": 1,
+      "damping_limits": [
+        0,
+        10
+      ],
+      "gripper": {
+        "type": "GRIP"
+      },
+      "impedance_mode": "fixed",
+      "input_max": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "input_min": [
+        -1.0,
+        -1.0,
+        -1.0,
+        -1.0,
+        -1.0,
+        -1.0
+      ],
+      "input_ref_frame": "world",
+      "input_type": "delta",
+      "interpolation": null,
+      "kp": 150,
+      "kp_limits": [
+        0,
+        300
+      ],
+      "orientation_limits": null,
+      "output_max": [
+        0.05,
+        0.05,
+        0.05,
+        0.5,
+        0.5,
+        0.5
+      ],
+      "output_min": [
+        -0.05,
+        -0.05,
+        -0.05,
+        -0.5,
+        -0.5,
+        -0.5
+      ],
+      "position_limits": null,
+      "ramp_ratio": 0.2,
+      "type": "OSC_POSE",
+      "uncouple_pos_ori": true
+    },
+    "right_controller_field_sources": {
+      "input_max": "instantiated_right_arm_controller",
+      "input_min": "instantiated_right_arm_controller",
+      "input_ref_frame": "instantiated_right_arm_controller",
+      "input_type": "instantiated_right_arm_controller",
+      "output_max": "instantiated_right_arm_controller",
+      "output_min": "instantiated_right_arm_controller",
+      "type": "declared_and_instantiated"
+    },
+    "source_hashes": {
+      "robosuite.controllers.composite.composite_controller.CompositeController": "335147a75b4a7fca6b79456037723bfab953536a9fef60086532af20f6ce695e",
+      "robosuite.environments.manipulation.lift.Lift": "8f7c422af47d4cabf3043ed5060b1a3c47ff87b0e3474ef722d1f685c39530eb",
+      "robosuite.models.grippers.panda_gripper.PandaGripper": "df0449a9b003e9a019fad4ef59b435ae2b9accd2705026da041165dd99faab8d",
+      "robosuite.models.objects.primitive.box.BoxObject": "b824899f0afa8ff6fa10a31264536bd4fb85a276c67b53c4bde3188fb6b9c0a6",
+      "robosuite.models.robots.manipulators.panda_robot.Panda": "326cf4f4fb8b06dcc8345139d0f21eb62128bd8ca18fb5fc80bdc852636c6e1e",
+      "robosuite.robots.fixed_base_robot.FixedBaseRobot": "82b974f85bbbe01b69d3cf0dfa4e0e7243aab3e952fd3ab78296458a7257c27e"
+    },
+    "state_layout": {
+      "flattened_dimension": 32,
+      "nq": 16,
+      "nv": 15
+    },
+    "success_detector": "robosuite.environments.manipulation.lift.Lift._check_success"
+  },
+  "comparisons": {
+    "control_delta": true,
+    "control_frequency": true,
+    "gripper_speed": true,
+    "input_max": true,
+    "input_min": true,
+    "input_ref_frame": true,
+    "input_type": true,
+    "interpolation": true,
+    "model_timestep": true,
+    "output_max": true,
+    "output_min": true,
+    "ramp_ratio": true,
+    "state_dimension": true,
+    "type": true
+  },
+  "constructed_model_xml_sha256": "77be8880f678c69081ddd76fe7572ebd9137048df8db025901c0e8f8ffd94a58",
+  "controller_hash": "9b4dc7406a11fc45acc31e6d32b73795a1531f76e469284251e5a335624cd9fa",
+  "schema_version": "route-b-controller-attestation/v1",
+  "scientific_evidence": false,
+  "success_detector": "robosuite.environments.manipulation.lift.Lift._check_success",
+  "success_detector_source_sha256": "9bdec9d40ca1401559ec22327b47a0bb6cf2db8e84b6c19068f0e92ee5464efe"
+}

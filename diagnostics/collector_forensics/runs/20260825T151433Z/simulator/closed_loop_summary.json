@@ -1,0 +1,12 @@
+{
+  "divergent_state_count": 50,
+  "invalid_rollouts_per_repetition": [
+    14,
+    10
+  ],
+  "repeat_count": 2,
+  "schema_version": "collector-closed-loop-forensics/v1",
+  "scientific_evidence": false,
+  "state_count": 50,
+  "success_label_disagreements": 16
+}
