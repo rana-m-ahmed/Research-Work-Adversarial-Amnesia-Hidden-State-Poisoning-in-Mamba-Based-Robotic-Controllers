@@ -1,0 +1,5 @@
+condition,environment_step_count,horizon,identical_action_trace_count,invalid_raw_action_count,nonfinite_raw_action_count,range_invalid_raw_action_count,repetitions,scientific_evidence,state_count,success_label_agreement_count
+original_production_sampling,4467,400,0,25,0,25,2,False,50,33
+production_sampling_restored_rng,4386,400,50,26,0,26,2,False,50,50
+highest_probability_component_mean,5116,400,50,0,0,0,2,False,50,50
+tanh_wrapped_sample,6006,400,0,45,0,45,2,False,50,48

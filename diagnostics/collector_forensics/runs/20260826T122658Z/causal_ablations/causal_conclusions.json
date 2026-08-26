@@ -1,0 +1,15 @@
+{
+  "authorizes_collection": false,
+  "causal_evidence_valid": true,
+  "cuda_repeat_mechanism_excluded": true,
+  "gmm_sampling_confirmed": true,
+  "modifies_v4_decision": false,
+  "offline_counterfactual_count": 96,
+  "offline_counterfactual_stepped": false,
+  "post_network_transformation_excluded": true,
+  "recurrent_reset_excluded": true,
+  "rng_lifecycle_confirmed": true,
+  "rng_snapshot_count": 400,
+  "schema_version": "route-b-f04-causal-conclusions/v1",
+  "scientific_evidence": false
+}
