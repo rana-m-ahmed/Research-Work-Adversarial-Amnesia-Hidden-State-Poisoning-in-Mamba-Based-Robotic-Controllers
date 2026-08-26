@@ -297,6 +297,23 @@ def test_v5_delivery_is_exact_allowlisted_and_fast_forward_only(
     assert network and all(has_header for _, has_header in network)
 
 
+def test_delivery_git_preserves_first_porcelain_status_column(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
+) -> None:
+    monkeypatch.setattr(
+        v5_delivery.subprocess,
+        "run",
+        lambda *args, **kwargs: SimpleNamespace(
+            returncode=0,
+            stdout=" M config/route_b/v5_authorization_state.json\n",
+            stderr="",
+        ),
+    )
+    status = v5_delivery._git(tmp_path, ["status", "--porcelain=v1"])
+    assert status == " M config/route_b/v5_authorization_state.json"
+    assert v5_delivery._dirty_paths(status) == {"config/route_b/v5_authorization_state.json"}
+
+
 def test_protocol_lock_notebook_is_output_free_self_contained_and_stops_before_training() -> None:
     root = Path(__file__).resolve().parents[2]
     path = root / "notebooks/prospective/KAGGLE_V5_PROTOCOL_LOCK.ipynb"

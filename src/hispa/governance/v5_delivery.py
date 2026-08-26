@@ -41,7 +41,8 @@ def _git(root: Path, arguments: list[str], *, header: str | None = None) -> str:
     if result.returncode:
         message = (result.stderr or result.stdout).replace(header or "", "[REDACTED]")
         raise V5ProtocolError(message[-1500:].strip())
-    return result.stdout.strip()
+    # Porcelain status encodes its first status column as leading whitespace; never strip it.
+    return result.stdout.rstrip()
 
 
 def _authorization_header(token: str) -> str:
