@@ -573,22 +573,22 @@ def _candidate_intake_fixture() -> dict[str, object]:
     }
 
 
-def test_v5_review_returns_not_ready_without_authorizing(tmp_path: Path) -> None:
+def test_v5_review_approval_requires_runtime_capture_without_authorizing(tmp_path: Path) -> None:
     intake = tmp_path / "intake.json"
     intake.write_text(json.dumps(_candidate_intake_fixture()), encoding="utf-8")
     result = assess_lock_readiness(ROOT, intake)
-    assert result["decision"] == "NOT_READY_FOR_LOCK"
+    assert result["decision"] == "REVIEW_APPROVED_PENDING_RUNTIME_CAPTURE"
     assert result["authorization"]["collection_authorized"] is False
     assert result["review_gates"]["candidate_input_provenance"] == "COMPLETE"
-    assert result["review_gates"]["independent_review_signoff"] == "COMPLETE_RETURN_FOR_REVISION"
-    assert result["review_gates"]["prospective_protocol_lock"] == "BLOCKED"
-    assert result["next_permitted_action"] == "execute_candidate_F03_then_causal_F04_and_revised_F05"
+    assert result["review_gates"]["independent_review_signoff"] == "COMPLETE_APPROVED"
+    assert result["review_gates"]["prospective_protocol_lock"] == "PENDING_RUNTIME_CAPTURE_AND_AUDIT"
+    assert result["next_permitted_action"] == "capture_prospective_runtime_then_audit_protocol_lock"
 
 
-def test_return_for_revision_record_is_a_complete_non_approval() -> None:
+def test_approved_review_record_has_every_finding_verified_without_authorizing() -> None:
     result = review_disposition(ROOT)
-    assert result["decision"] == "RETURN_FOR_REVISION"
-    assert result["findings"]["Root cause directly evidenced"] == "BLOCKED"
+    assert result["decision"] == "APPROVE_FOR_PROSPECTIVE_LOCK"
+    assert all(value == "VERIFIED" for value in result["findings"].values())
 
 
 def test_v5_review_rejects_candidate_intake_that_enables_training() -> None:

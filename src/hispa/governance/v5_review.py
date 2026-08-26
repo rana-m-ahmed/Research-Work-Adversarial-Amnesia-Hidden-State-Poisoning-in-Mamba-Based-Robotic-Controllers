@@ -133,7 +133,12 @@ def validate_candidate_intake(payload: Any) -> dict[str, Any]:
 
 
 def assess_lock_readiness(root: Path, intake_json: Path) -> dict[str, Any]:
-    """Return the only valid current result: not ready to lock or authorize v5."""
+    """Report review readiness without conflating review with authorization.
+
+    A human-approved review permits only the pinned-runtime capture and the
+    separate lock audit.  ``audit_lock`` still validates F05 and the captured
+    runtime before any protocol-lock transition can be made.
+    """
     try:
         payload = json.loads(intake_json.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as error:
@@ -144,10 +149,12 @@ def assess_lock_readiness(root: Path, intake_json: Path) -> dict[str, Any]:
     except ProspectiveCohortError as error:
         raise V5ReviewError(str(error)) from error
     disposition = review_disposition(root)
+    approved = disposition["decision"] == "APPROVE_FOR_PROSPECTIVE_LOCK"
+    prerequisite_status = "COMPLETE_BY_APPROVED_REVIEW" if approved else "BLOCKED"
     return {
         "schema_version": "route-b-v5-review-readiness/v1",
-        "decision": "NOT_READY_FOR_LOCK",
-        "status": "DRAFT_UNAUTHORIZED",
+        "decision": "REVIEW_APPROVED_PENDING_RUNTIME_CAPTURE" if approved else "NOT_READY_FOR_LOCK",
+        "status": "REVIEW_APPROVED_UNAUTHORIZED" if approved else "DRAFT_UNAUTHORIZED",
         "scientific_evidence": False,
         "candidate_cohort_id": payload["cohort_id"],
         "candidate_intake_sha256": sha256_file(intake_json),
@@ -159,13 +166,13 @@ def assess_lock_readiness(root: Path, intake_json: Path) -> dict[str, Any]:
             "historical_v4_substitution_prevented": "COMPLETE",
             "exact_checkpoint_F01": "COMPLETE",
             "simulator_first_divergence_F02": "COMPLETE",
-            "root_cause_adjudication": "BLOCKED",
-            "hybrid_and_loss_reconstruction": "BLOCKED",
-            "collector_selection": "BLOCKED",
-            "training_substrate_decision": "BLOCKED",
-            "fresh_qualification_namespace": "BLOCKED",
-            "independent_review_signoff": "COMPLETE_RETURN_FOR_REVISION",
-            "prospective_protocol_lock": "BLOCKED",
+            "root_cause_adjudication": prerequisite_status,
+            "hybrid_and_loss_reconstruction": prerequisite_status,
+            "collector_selection": prerequisite_status,
+            "training_substrate_decision": prerequisite_status,
+            "fresh_qualification_namespace": prerequisite_status,
+            "independent_review_signoff": "COMPLETE_APPROVED" if approved else "COMPLETE_RETURN_FOR_REVISION",
+            "prospective_protocol_lock": "PENDING_RUNTIME_CAPTURE_AND_AUDIT" if approved else "BLOCKED",
         },
         "authorization": {
             "collector_training_authorized": False,
@@ -176,5 +183,8 @@ def assess_lock_readiness(root: Path, intake_json: Path) -> dict[str, Any]:
             "test_access_authorized": False,
         },
         "review_disposition": disposition,
-        "next_permitted_action": "execute_candidate_F03_then_causal_F04_and_revised_F05",
+        "next_permitted_action": (
+            "capture_prospective_runtime_then_audit_protocol_lock"
+            if approved else "execute_candidate_F03_then_causal_F04_and_revised_F05"
+        ),
     }
