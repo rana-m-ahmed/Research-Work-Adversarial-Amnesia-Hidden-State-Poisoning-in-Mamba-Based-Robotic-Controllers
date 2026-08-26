@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import hashlib
 from pathlib import Path
 from typing import Any, Callable, Iterable, Protocol
 
@@ -13,6 +14,90 @@ class TransitionAdapter(Protocol):
     def step(self, action: np.ndarray) -> Any: ...
     def sim_state(self) -> np.ndarray: ...
     def close(self) -> None: ...
+
+
+_MODEL_GRAPH_INCOMPATIBILITY = 'No "geom" with name'
+
+
+def assess_recorded_model_xml_restore(
+    legacy: Path, adapter_factory: Callable[[], TransitionAdapter], *, trajectory_ids: Iterable[str],
+) -> dict[str, Any]:
+    """Test the recorded XML restore contract before transition replay.
+
+    Robosuite v1.5.1 maintains robot-model geometry identifiers in Python.  An
+    older serialized XML can reference a model graph with a different naming
+    convention even after all asset files are available.  This assessment
+    probes every unique selected XML with its first selected state.  It permits
+    the current-runtime, state-only diagnostic only when *all* selected XMLs
+    exhibit that exact known graph incompatibility; any other or mixed outcome
+    is an invalid run rather than an implicit rescue.
+    """
+    import h5py
+
+    selected: list[str]
+    rows: list[dict[str, Any]] = []
+    by_hash: dict[str, dict[str, Any]] = {}
+    with h5py.File(legacy, "r") as handle:
+        data = handle.get("data")
+        if not isinstance(data, h5py.Group):
+            raise ValueError("legacy dataset has no /data group")
+        selected = _selected_ids(data, trajectory_ids)
+        if not selected:
+            raise ValueError("recorded-model XML assessment selection is empty")
+        for trajectory_id in selected:
+            demo = data[trajectory_id]
+            states = np.asarray(demo.get("states"), dtype=np.float64)
+            if states.ndim != 2 or not len(states) or not np.isfinite(states[0]).all():
+                raise ValueError(f"{trajectory_id} has no finite initial state for XML assessment")
+            model_xml = demo.attrs.get("model_file")
+            if isinstance(model_xml, bytes):
+                model_xml = model_xml.decode("utf-8")
+            if not isinstance(model_xml, str) or not model_xml:
+                raise ValueError(f"{trajectory_id} has no model XML")
+            digest = hashlib.sha256(model_xml.encode("utf-8")).hexdigest()
+            outcome = by_hash.get(digest)
+            if outcome is None:
+                adapter = adapter_factory()
+                try:
+                    adapter.restore(states[0], model_xml)
+                    value = np.asarray(adapter.sim_state(), dtype=np.float64)
+                    if value.shape != states[0].shape or not np.isfinite(value).all():
+                        raise ValueError("recorded XML restore returned an invalid simulator state")
+                    outcome = {"status": "COMPATIBLE", "error": None}
+                except Exception as error:
+                    message = str(error)
+                    outcome = {
+                        "status": "MODEL_GRAPH_INCOMPATIBLE" if _MODEL_GRAPH_INCOMPATIBILITY in message else "OTHER_FAILURE",
+                        "error": message,
+                    }
+                finally:
+                    adapter.close()
+                by_hash[digest] = outcome
+            rows.append({"trajectory_id": trajectory_id, "model_xml_sha256": digest, **outcome})
+    statuses = {str(row["status"]) for row in rows}
+    if statuses == {"COMPATIBLE"}:
+        mode = "RECORDED_XML"
+        allowed = True
+    elif statuses == {"MODEL_GRAPH_INCOMPATIBLE"}:
+        mode = "CURRENT_RUNTIME_STATE_ONLY"
+        allowed = True
+    else:
+        mode = "INVALID"
+        allowed = False
+    return {
+        "schema_version": "collector-recorded-model-xml-restore-assessment/v1",
+        "scientific_evidence": False,
+        "trajectory_count": len(selected), "trajectory_ids": selected,
+        "unique_model_xml_count": len(by_hash), "rows": rows,
+        "transition_restore_mode": mode,
+        "state_only_diagnostic_permitted": mode == "CURRENT_RUNTIME_STATE_ONLY",
+        "assessment_passed": allowed,
+        "locked_test_values_accessed": False,
+        "interpretation": (
+            "state-only mode is a non-scientific current-runtime diagnostic; it does not establish recorded-XML parity"
+            if mode == "CURRENT_RUNTIME_STATE_ONLY" else "recorded XML restore compatibility was assessed before replay"
+        ),
+    }
 
 
 def classify_candidate_mismatch(summary: dict[str, Any], *, minimum_transitions: int = 1000) -> dict[str, Any]:
@@ -143,7 +228,7 @@ def observation_shift_rows(legacy: Path, derived: Path, keys: Iterable[str],
 
 def legacy_transition_mismatch(
     legacy: Path, adapter_factory: Callable[[], TransitionAdapter], *, repetitions: int = 3,
-    trajectory_ids: Iterable[str] | None = None,
+    trajectory_ids: Iterable[str] | None = None, recorded_model_xml_mode: str = "RECORDED_XML",
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """Replay every usable legacy transition in the current runtime.
 
@@ -154,6 +239,8 @@ def legacy_transition_mismatch(
 
     if repetitions < 3:
         raise ValueError("transition mismatch requires three same-runtime replicas")
+    if recorded_model_xml_mode not in {"RECORDED_XML", "CURRENT_RUNTIME_STATE_ONLY"}:
+        raise ValueError("transition mismatch has an invalid recorded-model XML restore mode")
     adapters = [adapter_factory() for _ in range(repetitions)]
     rows: list[dict[str, Any]] = []
     legacy_linf: list[float] = []
@@ -184,7 +271,9 @@ def legacy_transition_mismatch(
                 for timestep in range(usable):
                     predicted = []
                     for repetition, adapter in enumerate(adapters):
-                        adapter.restore(states[timestep], model if timestep == 0 else None)
+                        adapter.restore(states[timestep], model if (
+                            recorded_model_xml_mode == "RECORDED_XML" and timestep == 0
+                        ) else None)
                         adapter.step(actions[timestep])
                         value = np.asarray(adapter.sim_state(), dtype=np.float64)
                         if value.shape != states[timestep + 1].shape or not np.isfinite(value).all():
@@ -234,6 +323,8 @@ def legacy_transition_mismatch(
         "scientific_evidence": False,
         "transition_count": len(rows), "same_runtime_repetitions": repetitions,
         "trajectory_count": len(selected), "trajectory_ids": selected,
+        "recorded_model_xml_restore_mode": recorded_model_xml_mode,
+        "recorded_model_xml_loaded_during_transition_replay": recorded_model_xml_mode == "RECORDED_XML",
         "legacy_candidate_linf": distribution_summary(np.asarray(legacy_linf)),
         "same_runtime_self_linf": distribution_summary(np.asarray(self_linf)),
         "recorded_model_xml_resolutions": list(unique_resolutions.values()),

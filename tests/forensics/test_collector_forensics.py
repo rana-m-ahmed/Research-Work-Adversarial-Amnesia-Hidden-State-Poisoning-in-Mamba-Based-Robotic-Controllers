@@ -17,7 +17,11 @@ from hispa.forensics.delivery import _assert_index_matches_ledger, push_forensic
 from hispa.forensics.firewall import (
     FORENSIC_FLAGS, ForensicError, assert_manifest_non_scientific, audit_hash_ledger,
 )
-from hispa.forensics.hybrid import legacy_transition_mismatch, reconstruct_selection_from_log
+from hispa.forensics.hybrid import (
+    assess_recorded_model_xml_restore,
+    legacy_transition_mismatch,
+    reconstruct_selection_from_log,
+)
 from hispa.forensics.inference import classify_inference_divergence, first_divergence
 from hispa.forensics.inventory import EXPECTED_BUNDLE_HASHES, build_inventory
 from hispa.forensics.prospective import (
@@ -420,6 +424,49 @@ def test_legacy_transition_mismatch_separates_candidate_and_self_replay(tmp_path
     assert len(rows) == 2 and summary["transition_count"] == 2
     assert summary["legacy_candidate_linf"]["maximum"] == 0.0
     assert summary["same_runtime_self_linf"]["maximum"] == 0.0
+
+
+def test_legacy_transition_state_only_mode_is_explicit_and_does_not_load_xml(tmp_path: Path) -> None:
+    h5py = pytest.importorskip("h5py")
+    dataset = tmp_path / "legacy.hdf5"
+    with h5py.File(dataset, "w") as handle:
+        demo = handle.create_group("data/demo_0")
+        demo.create_dataset("states", data=np.array([[0.0, 0.0], [1.0, 0.0]]))
+        demo.create_dataset("actions", data=np.array([[1.0, 0, 0, 0, 0, 0, 1.0]]))
+        demo.attrs["model_file"] = "<mujoco/>"
+
+    class FakeAdapter:
+        def __init__(self) -> None: self.state = np.zeros(2); self.models = []
+        def restore(self, state, model_xml): self.state = np.asarray(state).copy(); self.models.append(model_xml)
+        def step(self, action): self.state[0] += action[0]
+        def sim_state(self): return self.state.copy()
+        def close(self): pass
+
+    rows, summary = legacy_transition_mismatch(
+        dataset, FakeAdapter, repetitions=3, recorded_model_xml_mode="CURRENT_RUNTIME_STATE_ONLY",
+    )
+    assert len(rows) == 1
+    assert summary["recorded_model_xml_restore_mode"] == "CURRENT_RUNTIME_STATE_ONLY"
+    assert summary["recorded_model_xml_loaded_during_transition_replay"] is False
+
+
+def test_recorded_xml_assessment_allows_state_only_only_for_known_model_graph_failure(tmp_path: Path) -> None:
+    h5py = pytest.importorskip("h5py")
+    dataset = tmp_path / "legacy.hdf5"
+    with h5py.File(dataset, "w") as handle:
+        demo = handle.create_group("data/demo_0")
+        demo.create_dataset("states", data=np.array([[0.0, 0.0], [1.0, 0.0]]))
+        demo.attrs["model_file"] = "<mujoco/>"
+
+    class KnownIncompatibility:
+        def restore(self, state, model_xml): raise ValueError('No "geom" with name robot0_g0_vis exists')
+        def step(self, action): pass
+        def sim_state(self): return np.zeros(2)
+        def close(self): pass
+
+    result = assess_recorded_model_xml_restore(dataset, KnownIncompatibility, trajectory_ids=("demo_0",))
+    assert result["assessment_passed"] is True
+    assert result["transition_restore_mode"] == "CURRENT_RUNTIME_STATE_ONLY"
 
 
 def test_inventory_verifies_tracked_v4_run_and_records_missing_private_inputs() -> None:

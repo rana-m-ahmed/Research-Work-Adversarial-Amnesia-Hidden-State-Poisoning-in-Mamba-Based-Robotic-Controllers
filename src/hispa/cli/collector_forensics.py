@@ -22,7 +22,7 @@ from hispa.forensics.firewall import (
     ForensicError, ForensicRun, audit_hash_ledger, atomic_gzip_text, atomic_text, write_forensic_json,
 )
 from hispa.forensics.hybrid import (
-    action_target_support, classify_candidate_mismatch, legacy_transition_mismatch, observation_shift_rows, reconstruct_selection_from_log,
+    action_target_support, assess_recorded_model_xml_restore, classify_candidate_mismatch, legacy_transition_mismatch, observation_shift_rows, reconstruct_selection_from_log,
     recompute_checkpoint_validation_loss, selection_curve_from_log,
 )
 from hispa.forensics.inference import first_divergence, run_fixed_sequence, stateless_repeat
@@ -692,12 +692,20 @@ def candidate_hybrid_audit(root: Path, legacy: Path, derived: Path, bootstrap_ma
             print("FORENSIC_PROGRESS stage=recorded_model_xml_assets_preflight_validated", flush=True)
         finally:
             probe.close()
-        transition_rows, transition_summary = legacy_transition_mismatch(
-            paths["legacy_hdf5"],
-            lambda: RobosuiteAdapter.build(
+        adapter_factory = lambda: RobosuiteAdapter.build(
                 metadata, observation_keys=tuple(keys), enable_legacy_panda_xml_assets=True,
-            ),
+            )
+        restore_assessment = assess_recorded_model_xml_restore(
+            paths["legacy_hdf5"], adapter_factory, trajectory_ids=split["validation"],
+        )
+        write_forensic_json(directory / "recorded_model_xml_restore_assessment.json", restore_assessment, run.directory)
+        if not restore_assessment["assessment_passed"]:
+            raise ForensicError("candidate F03 recorded model XML has mixed or unknown restore incompatibilities")
+        print("FORENSIC_PROGRESS stage=recorded_model_xml_restore_mode_validated", flush=True)
+        transition_rows, transition_summary = legacy_transition_mismatch(
+            paths["legacy_hdf5"], adapter_factory,
             repetitions=int(lock["same_runtime_replicas"]), trajectory_ids=split["validation"],
+            recorded_model_xml_mode=str(restore_assessment["transition_restore_mode"]),
         )
         assert_validation_rows(transition_rows, split["validation"])
         mismatch = classify_candidate_mismatch(
@@ -705,7 +713,11 @@ def candidate_hybrid_audit(root: Path, legacy: Path, derived: Path, bootstrap_ma
         )
         write_flat_csv(directory / "validation_transition_mismatch.csv", transition_rows)
         write_forensic_json(directory / "validation_transition_summary.json",
-                            transition_summary | {"candidate_classification": mismatch}, run.directory)
+                            transition_summary | {"candidate_classification": mismatch,
+                                                  "recorded_model_xml_restore_assessment": {
+                                                      "transition_restore_mode": restore_assessment["transition_restore_mode"],
+                                                      "assessment_passed": restore_assessment["assessment_passed"],
+                                                  }}, run.directory)
         print("FORENSIC_PROGRESS stage=three_replica_validation_transitions_complete", flush=True)
         validation = run.subdirectory("candidate_validation_loss")
         loss_rows, loss = recompute_checkpoint_validation_loss(
@@ -736,6 +748,8 @@ def candidate_hybrid_audit(root: Path, legacy: Path, derived: Path, bootstrap_ma
             "loss_reconstruction": "PASS" if loss["reconstruction_passed"] else "MISMATCH",
             "candidate_valid": (mismatch["classification"] in {"SMALL", "SUBSTANTIAL"}
                                 and loss["reconstruction_passed"]),
+            "recorded_model_xml_transition_restore_mode": restore_assessment["transition_restore_mode"],
+            "recorded_model_xml_parity_claim_permitted": restore_assessment["transition_restore_mode"] == "RECORDED_XML",
             "observation_shift_used_for_route_decision": False, "locked_test_values_accessed": False,
             "historical_v4_modified": False, "authorizes_collection": False,
         }
