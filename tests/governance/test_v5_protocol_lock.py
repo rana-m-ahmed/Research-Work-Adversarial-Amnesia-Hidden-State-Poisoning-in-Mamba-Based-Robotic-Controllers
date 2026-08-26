@@ -93,6 +93,8 @@ def test_runtime_identity_hash_excludes_capture_time_but_detects_runtime_drift(t
         "os": "Linux",
         "packages": [{"name": "mujoco", "version": "3.2.3"}],
         "package_hashes": {"mujoco": "a" * 64},
+        "package_inventory_scope": "resolved_transitive_closure_of_runtime_roots",
+        "runtime_root_distributions": list(v5_protocol.RUNTIME_ROOT_DISTRIBUTIONS),
         "project_source_binding": {
             "distribution": "hispa-robotics",
             "version": "3.1.0",
@@ -128,7 +130,7 @@ def test_runtime_inventory_allows_repository_editable_metadata_duplicates_only(t
 
     class Distribution:
         def __init__(self, name: str, version: str, files: tuple[Path, ...] | None) -> None:
-            self.metadata = {"Name": name}; self.version = version; self.files = files
+            self.metadata = {"Name": name}; self.version = version; self.files = files; self.requires = ()
         def read_text(self, name: str) -> str | None:
             return "metadata" if name == "METADATA" else None
         def locate_file(self, relative: Path) -> Path:
@@ -138,15 +140,26 @@ def test_runtime_inventory_allows_repository_editable_metadata_duplicates_only(t
     project_two = Distribution("hispa-robotics", "3.1.0", None)
     dependency = Distribution("example-dependency", "1.0", (payload,))
     packages, hashes, revisions, binding = v5_protocol._runtime_package_inventory(
-        (project_one, project_two, dependency)
+        (project_one, project_two, dependency), roots=("example-dependency",)
     )
     assert packages == [{"name": "example-dependency", "version": "1.0"}]
     assert set(hashes) == {"example-dependency"} and revisions == {}
     assert binding["metadata_record_count"] == 2
-    with pytest.raises(v5_protocol.V5ProtocolError, match="duplicate third-party"):
-        v5_protocol._runtime_package_inventory((project_one, dependency, dependency))
+    # Ambient Kaggle collisions must not broaden the scientific runtime identity.
+    ambient_duplicate = Distribution("PyGObject", "3.0", (payload,))
+    packages, _, _, _ = v5_protocol._runtime_package_inventory(
+        (project_one, project_two, dependency, ambient_duplicate, ambient_duplicate),
+        roots=("example-dependency",),
+    )
+    assert packages == [{"name": "example-dependency", "version": "1.0"}]
+    with pytest.raises(v5_protocol.V5ProtocolError, match="ambiguous duplicate"):
+        v5_protocol._runtime_package_inventory(
+            (project_one, dependency, dependency), roots=("example-dependency",)
+        )
     with pytest.raises(v5_protocol.V5ProtocolError, match="locked project version"):
-        v5_protocol._runtime_package_inventory((Distribution("hispa-robotics", "0.1", None), dependency))
+        v5_protocol._runtime_package_inventory(
+            (Distribution("hispa-robotics", "0.1", None), dependency), roots=("example-dependency",)
+        )
 
 
 def test_protocol_lock_rejects_wrong_or_preexisting_audit_path(

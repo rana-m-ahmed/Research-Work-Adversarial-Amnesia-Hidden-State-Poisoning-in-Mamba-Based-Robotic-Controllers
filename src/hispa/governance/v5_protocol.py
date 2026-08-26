@@ -11,6 +11,9 @@ import datetime as dt
 from pathlib import Path
 from typing import Any
 
+from packaging.requirements import Requirement
+from packaging.utils import canonicalize_name
+
 from hispa.artifacts.records import atomic_json_write, canonical_json_hash, sha256_file
 from hispa.forensics.firewall import ForensicError, audit_hash_ledger
 from hispa.forensics.prospective import validate_v5_draft
@@ -30,6 +33,7 @@ EXPECTED_GPU_MODEL = "Tesla T4"
 EXPECTED_GPU_COUNT = 2
 PROJECT_DISTRIBUTION = "hispa-robotics"
 PROJECT_VERSION = "3.1.0"
+RUNTIME_ROOT_DISTRIBUTIONS = ("robosuite", "robomimic", "mujoco", "torch", "numpy", "h5py")
 _RUNTIME_HASH_EXCLUDED = frozenset({"runtime_hash", "captured_utc"})
 
 
@@ -89,26 +93,65 @@ def _project_metadata_hash(distribution: importlib.metadata.Distribution) -> str
     return digest.hexdigest()
 
 
+def _distribution_name(distribution: importlib.metadata.Distribution) -> str | None:
+    raw_name = str(distribution.metadata.get("Name") or "").strip()
+    return canonicalize_name(raw_name) if raw_name else None
+
+
+def _runtime_distribution_closure(
+    distributions: Any, *, roots: tuple[str, ...] = RUNTIME_ROOT_DISTRIBUTIONS,
+) -> dict[str, importlib.metadata.Distribution]:
+    """Resolve only the installed transitive closure needed by the locked runtime."""
+    by_name: dict[str, list[importlib.metadata.Distribution]] = {}
+    for distribution in distributions:
+        name = _distribution_name(distribution)
+        if name is not None:
+            by_name.setdefault(name, []).append(distribution)
+    selected: dict[str, importlib.metadata.Distribution] = {}
+    pending = list(roots)
+    while pending:
+        name = pending.pop()
+        if name in selected:
+            continue
+        candidates = by_name.get(name, [])
+        if not candidates:
+            raise V5ProtocolError(f"runtime dependency is not installed: {name}")
+        if len(candidates) != 1:
+            raise V5ProtocolError(f"runtime dependency has ambiguous duplicate metadata: {name}")
+        distribution = candidates[0]
+        selected[name] = distribution
+        for raw_requirement in distribution.requires or ():
+            try:
+                requirement = Requirement(raw_requirement)
+            except Exception as error:
+                raise V5ProtocolError(f"runtime dependency metadata is malformed: {name}") from error
+            if requirement.marker is not None and not requirement.marker.evaluate({"extra": ""}):
+                continue
+            pending.append(canonicalize_name(requirement.name))
+    return selected
+
+
 def _runtime_package_inventory(
-    distributions: Any,
+    distributions: Any, *, roots: tuple[str, ...] = RUNTIME_ROOT_DISTRIBUTIONS,
 ) -> tuple[list[dict[str, str]], dict[str, str], dict[str, str | None], dict[str, Any]]:
-    """Hash third-party distributions while binding project code through Git and import precedence."""
+    """Hash the actual runtime dependency closure and bind project code through Git."""
     packages: list[dict[str, str]] = []
     package_hashes: dict[str, str] = {}
     direct_revisions: dict[str, str | None] = {}
     project_metadata_hashes: list[str] = []
-    for distribution in distributions:
-        name = str(distribution.metadata.get("Name") or "").strip().lower().replace("_", "-")
-        if not name:
-            raise V5ProtocolError("installed distribution has no canonical package name")
+    all_distributions = tuple(distributions)
+    for distribution in all_distributions:
+        name = _distribution_name(distribution)
+        if name is None:
+            continue
         version = str(distribution.version)
         if name == PROJECT_DISTRIBUTION:
             if version != PROJECT_VERSION:
                 raise V5ProtocolError("repository package metadata does not match the locked project version")
             project_metadata_hashes.append(_project_metadata_hash(distribution))
-            continue
-        if name in package_hashes:
-            raise V5ProtocolError(f"duplicate third-party distribution identity: {name}")
+    closure = _runtime_distribution_closure(all_distributions, roots=roots)
+    for name, distribution in closure.items():
+        version = str(distribution.version)
         files = distribution.files
         if files is None:
             raise V5ProtocolError(f"installed distribution has no hashable file inventory: {name}")
@@ -166,6 +209,9 @@ def validate_runtime_manifest(path: Path) -> dict[str, Any]:
         raise V5ProtocolError("prospective runtime package inventory is empty")
     if not isinstance(value["package_hashes"], dict) or not value["package_hashes"]:
         raise V5ProtocolError("prospective runtime package hashes are empty")
+    if (value.get("package_inventory_scope") != "resolved_transitive_closure_of_runtime_roots"
+            or value.get("runtime_root_distributions") != list(RUNTIME_ROOT_DISTRIBUTIONS)):
+        raise V5ProtocolError("prospective runtime package inventory scope is not the locked dependency closure")
     project = value.get("project_source_binding")
     if (not isinstance(project, dict)
             or project.get("distribution") != PROJECT_DISTRIBUTION
@@ -234,6 +280,8 @@ def capture_runtime_manifest(destination: Path) -> dict[str, Any]:
         "os": platform.platform(),
         "packages": sorted(packages, key=lambda item: item["name"]),
         "package_hashes": dict(sorted(package_hashes.items())),
+        "package_inventory_scope": "resolved_transitive_closure_of_runtime_roots",
+        "runtime_root_distributions": list(RUNTIME_ROOT_DISTRIBUTIONS),
         "source_revisions": direct_revisions,
         "project_source_binding": project_binding,
     }
