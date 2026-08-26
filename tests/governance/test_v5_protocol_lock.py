@@ -157,12 +157,22 @@ def test_runtime_inventory_allows_repository_editable_metadata_duplicates_only(t
         (project_one, dependency, dependency), roots=("example-dependency",)
     )
     assert packages == [{"name": "example-dependency", "version": "1.0"}]
+    # Kaggle can also expose a metadata-only record beside the installed payload.
+    packages, _, _, _ = v5_protocol._runtime_package_inventory(
+        (project_one, dependency, Distribution("example-dependency", "1.0", None)),
+        roots=("example-dependency",),
+    )
+    assert packages == [{"name": "example-dependency", "version": "1.0"}]
     conflicting_payload = tmp_path / "conflicting_dependency.py"
     conflicting_payload.write_text("x = 2\n", encoding="utf-8")
     with pytest.raises(v5_protocol.V5ProtocolError, match="ambiguous duplicate"):
         v5_protocol._runtime_package_inventory(
             (project_one, dependency, Distribution("example-dependency", "1.0", (conflicting_payload,))),
             roots=("example-dependency",),
+        )
+    with pytest.raises(v5_protocol.V5ProtocolError, match="no hashable file inventory"):
+        v5_protocol._runtime_package_inventory(
+            (project_one, Distribution("example-dependency", "1.0", None)), roots=("example-dependency",)
         )
     with pytest.raises(v5_protocol.V5ProtocolError, match="locked project version"):
         v5_protocol._runtime_package_inventory(

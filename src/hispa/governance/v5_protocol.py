@@ -122,12 +122,19 @@ def _hash_distribution_files(
     return digest.hexdigest()
 
 
-def _runtime_payload_fingerprint(distribution: importlib.metadata.Distribution, name: str) -> str:
-    """Identify executable dependency content independently of duplicate dist-info records."""
+def _runtime_metadata_fingerprint(distribution: importlib.metadata.Distribution) -> str:
+    """Compare the dependency declaration in a dist-info record."""
     return canonical_json_hash({
         "version": str(distribution.version),
         "requirements": sorted(str(item) for item in (distribution.requires or ())),
         "direct_url": distribution.read_text("direct_url.json") or "UNRESOLVED",
+    })
+
+
+def _runtime_payload_fingerprint(distribution: importlib.metadata.Distribution, name: str) -> str:
+    """Identify executable dependency content independently of duplicate dist-info records."""
+    return canonical_json_hash({
+        "metadata": _runtime_metadata_fingerprint(distribution),
         "payload_hash": _hash_distribution_files(distribution, name, include_metadata=False),
     })
 
@@ -138,11 +145,17 @@ def _select_runtime_distribution(
     """Accept duplicate dist-info only when it describes one byte-identical runtime payload."""
     if len(candidates) == 1:
         return candidates[0]
-    fingerprints = {_runtime_payload_fingerprint(candidate, name) for candidate in candidates}
+    hashable = [candidate for candidate in candidates if candidate.files is not None]
+    if not hashable:
+        raise V5ProtocolError(f"runtime dependency has no hashable installed payload: {name}")
+    metadata = {_runtime_metadata_fingerprint(candidate) for candidate in candidates}
+    if len(metadata) != 1:
+        raise V5ProtocolError(f"runtime dependency has ambiguous duplicate metadata: {name}")
+    fingerprints = {_runtime_payload_fingerprint(candidate, name) for candidate in hashable}
     if len(fingerprints) != 1:
         raise V5ProtocolError(f"runtime dependency has ambiguous duplicate metadata: {name}")
-    # Dist-info duplicates are ambient installer residue; choose a stable record for the ledger.
-    return min(candidates, key=lambda candidate: _hash_distribution_files(candidate, name, include_metadata=True))
+    # Metadata-only duplicates are ambient installer residue; keep the complete payload record.
+    return min(hashable, key=lambda candidate: _hash_distribution_files(candidate, name, include_metadata=True))
 
 
 def _runtime_distribution_closure(
