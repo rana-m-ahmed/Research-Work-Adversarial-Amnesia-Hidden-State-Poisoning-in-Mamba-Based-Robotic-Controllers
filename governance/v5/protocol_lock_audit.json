@@ -1,0 +1,30 @@
+{
+  "authorizes_collection": false,
+  "authorizes_training": false,
+  "created_utc": "2026-08-26T18:38:07.330598+00:00",
+  "decision": "READY_FOR_PROSPECTIVE_LOCK",
+  "draft_hashes": {
+    "CANDIDATE_COHORT_REVIEW_RECORD.md": "412cfb51609aaee4070fa378f6c932fa8e360b7bdd46d08193ed6b34a8a61fc9",
+    "HiSPA_Route_B_RePilot_Protocol_v5.0_DRAFT.md": "7565864ae932b9630f5432aa1b804481eff76a327ce27add16b0d2836eb71aa6",
+    "INDEPENDENT_REVIEW_DECISION_RECORD.md": "dac3be5729f32ac4976caedbdf406413d4a328e32dc857cc0d99aeb4c0dfd5de",
+    "authorization_state_draft.json": "8789bfe996e197e2294c8adce4e17a4bbf2d389f026b9e9efe4e87e813907c41",
+    "collector_architecture_draft.json": "e91af158e50682b81652280bc9b1a4339a8e53f220a2004020be2db60cccc615",
+    "independent_review_checklist.md": "0ce7e9152044f721417a2ccee385b1dfc9821ef975727ceef403eac32a7d331d",
+    "inference_contract_draft.json": "cabaa51ce773985a19e69584fc0a4c9e54b9d390d9bc7fc7933c74133de086a7",
+    "prospective_cohort_intake_contract_draft.json": "f867f76c67d709a3669cb9ad4dcb03c9e6b462d6f4783dc1841c0a6c09d5dfa9",
+    "qualification_contract_draft.json": "7ef6289397d1e9fa98b882b808ee188315851d79261f24f5b8c90003bc70d8a7",
+    "review_readiness_contract_draft.json": "016b3a87d4d05bf4efba362ce7866969f08984918bac51c40951f84798d6e5d7",
+    "seed_namespace_draft.json": "3e10f35e08d8bb50cc12d6735045dc32011269d16ad8539e5e088286e7a190fa",
+    "telemetry_contract_draft.json": "eba0629440a0f6a7b0aa1430e01cc22d96a26c911ae909b2d73f00b5faa45e23",
+    "training_contract_draft.json": "3d939180b84536e5e1093b237488c26ba92bf4a35428196e770f3a6a96d30b44"
+  },
+  "f05_ledger_sha256": "6d3267042c305434e86a86af8631097bf371243bb4cc0512f7d6c4fc42cc1a63",
+  "prospective_collector_route": "BOUNDED_DETERMINISTIC_BC_RNN_ON_CANDIDATE_HYBRID",
+  "protocol_family": "v5.0",
+  "repository_commit": "3cc02f418053fd43e84c9c438607de6d25e9c051",
+  "review_record_sha256": "dac3be5729f32ac4976caedbdf406413d4a328e32dc857cc0d99aeb4c0dfd5de",
+  "runtime_hash": "733a438048b94cd90b2247332f1a8fdbd9fbaeeb8f1eb64f7094f5b8240f05bb",
+  "runtime_manifest_sha256": "d7cb48faf8433f22d23a2dbaad0ade934a9699587ac4aaa47aa768fc85c9bda3",
+  "schema_version": "route-b-v5-protocol-lock-audit/v1",
+  "scientific_evidence": false
+}
