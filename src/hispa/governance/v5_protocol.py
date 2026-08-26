@@ -18,11 +18,15 @@ from hispa.governance.v5_review import review_disposition
 
 
 AUTHORIZATION_RELATIVE = Path("config/route_b/v5_authorization_state.json")
+RUNTIME_MANIFEST_RELATIVE = Path("governance/v5/runtime_manifest.json")
+PROTOCOL_LOCK_AUDIT_RELATIVE = Path("governance/v5/protocol_lock_audit.json")
+F05_RUN_RELATIVE = Path("diagnostics/collector_forensics/runs/20260826T124813Z")
 PINNED_RUNTIME = {
     "robosuite_commit": "51cc01785bab80ffeed20da15e67d7dd4140e76a",
     "robomimic_commit": "7c66e7a41b5d9dcc905b1a68346bfee1b49b79c9",
     "mujoco_version": "3.2.3",
 }
+_RUNTIME_HASH_EXCLUDED = frozenset({"runtime_hash", "captured_utc"})
 
 
 class V5ProtocolError(RuntimeError):
@@ -83,7 +87,9 @@ def validate_runtime_manifest(path: Path) -> dict[str, Any]:
     if not isinstance(value["package_hashes"], dict) or not value["package_hashes"]:
         raise V5ProtocolError("prospective runtime package hashes are empty")
     claimed = value["runtime_hash"]
-    actual = canonical_json_hash({key: item for key, item in value.items() if key != "runtime_hash"})
+    actual = canonical_json_hash({
+        key: item for key, item in value.items() if key not in _RUNTIME_HASH_EXCLUDED
+    })
     if claimed != actual:
         raise V5ProtocolError("prospective runtime hash does not match canonical runtime contents")
     return value
@@ -158,7 +164,9 @@ def capture_runtime_manifest(destination: Path) -> dict[str, Any]:
         "package_hashes": dict(sorted(package_hashes.items())),
         "source_revisions": direct_revisions,
     }
-    value["runtime_hash"] = canonical_json_hash(value)
+    value["runtime_hash"] = canonical_json_hash({
+        key: item for key, item in value.items() if key not in _RUNTIME_HASH_EXCLUDED
+    })
     destination.parent.mkdir(parents=True, exist_ok=True)
     atomic_json_write(destination, value)
     validate_runtime_manifest(destination)
@@ -167,7 +175,20 @@ def capture_runtime_manifest(destination: Path) -> dict[str, Any]:
 
 def audit_lock(root: Path, f05_run: Path, runtime_manifest: Path) -> dict[str, Any]:
     repository_commit = _clean_commit(root)
-    authorization = load_authorization(root)
+    if f05_run.resolve() != (root / F05_RUN_RELATIVE).resolve():
+        raise V5ProtocolError(f"prospective lock requires reviewed F05 run {F05_RUN_RELATIVE.as_posix()}")
+    expected_runtime = (root / RUNTIME_MANIFEST_RELATIVE).resolve()
+    if runtime_manifest.resolve() != expected_runtime or not expected_runtime.is_file():
+        raise V5ProtocolError(
+            f"prospective runtime manifest must be the tracked {RUNTIME_MANIFEST_RELATIVE.as_posix()}"
+        )
+    tracked = subprocess.run(
+        ["git", "ls-files", "--error-unmatch", RUNTIME_MANIFEST_RELATIVE.as_posix()],
+        cwd=root, text=True, capture_output=True,
+    )
+    if tracked.returncode:
+        raise V5ProtocolError("prospective runtime manifest must be committed before the lock audit")
+    authorization = validate_v5_authorization(root)
     if authorization.get("protocol_locked") is True:
         raise V5ProtocolError("v5 protocol is already locked")
     if any(value is True for key, value in authorization.items() if key.endswith("_authorized")):
@@ -179,7 +200,9 @@ def audit_lock(root: Path, f05_run: Path, runtime_manifest: Path) -> dict[str, A
     adjudication = _adjudication(f05_run)
     runtime = validate_runtime_manifest(runtime_manifest)
     return {
+        "schema_version": "route-b-v5-protocol-lock-audit/v1",
         "decision": "READY_FOR_PROSPECTIVE_LOCK", "scientific_evidence": False,
+        "created_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
         "repository_commit": repository_commit,
         "protocol_family": "v5.0", "draft_hashes": draft_hashes,
         "review_record_sha256": review["review_record_sha256"],
@@ -254,14 +277,24 @@ def authorize_transition(root: Path, transition: str, evidence: Path,
                          *, f05_run: Path | None = None, runtime_manifest: Path | None = None) -> dict[str, Any]:
     base_commit = _clean_commit(root)
     path = root / AUTHORIZATION_RELATIVE
-    state = load_authorization(root)
+    state = validate_v5_authorization(root)
     if transition == "protocol-lock":
         if f05_run is None or runtime_manifest is None:
             raise V5ProtocolError("protocol-lock requires F05 and runtime manifests")
         readiness = audit_lock(root, f05_run, runtime_manifest)
-        evidence_payload = _json(evidence, "protocol-lock evidence")
-        if evidence_payload != readiness:
-            raise V5ProtocolError("protocol-lock evidence does not equal the current lock audit")
+        expected_evidence = (root / PROTOCOL_LOCK_AUDIT_RELATIVE).resolve()
+        if evidence.resolve() != expected_evidence:
+            raise V5ProtocolError(
+                f"protocol-lock evidence must use {PROTOCOL_LOCK_AUDIT_RELATIVE.as_posix()}"
+            )
+        if evidence.exists():
+            raise V5ProtocolError(
+                "protocol-lock evidence already exists; the atomic lock transition never overwrites it"
+            )
+        # The audit and authorization state are materialized in one dirty-tree
+        # transition from the same clean base commit. Committing an audit first
+        # would change its repository_commit and make the evidence self-stale.
+        atomic_json_write(evidence, readiness)
         state.update({"status": "PROSPECTIVE_LOCKED", "protocol_locked": True,
                       "forensics_complete": True, "independent_review_approved": True,
                       "prospective_collector_route": readiness["prospective_collector_route"],
@@ -320,8 +353,117 @@ def authorize_transition(root: Path, transition: str, evidence: Path,
             state["g1_authorized"] = True
         state[f"{transition.replace('-', '_')}_evidence_sha256"] = sha256_file(evidence)
     atomic_json_write(path, state)
-    return {"decision": "AUTHORIZED", "transition": transition, "scientific_evidence": False,
-            "base_commit": base_commit, "authorization_state_sha256": sha256_file(path)}
+    validate_v5_authorization(root)
+    result = {"decision": "AUTHORIZED", "transition": transition, "scientific_evidence": False,
+              "base_commit": base_commit, "authorization_state_sha256": sha256_file(path)}
+    if transition == "protocol-lock":
+        result["protocol_lock_evidence"] = str(evidence.resolve())
+    return result
+
+
+def validate_v5_authorization(root: Path) -> dict[str, Any]:
+    """Validate either the untouched pre-lock state or its hash-bound successor."""
+    root = root.resolve()
+    state = load_authorization(root)
+    authorized = {key for key, value in state.items() if key.endswith("_authorized") and value is True}
+    if state["protocol_locked"] is False:
+        if (state.get("status") != "UNLOCKED" or state.get("forensics_complete") is not False
+                or state.get("independent_review_approved") is not False or authorized
+                or "protocol_lock_evidence_sha256" in state
+                or "prospective_collector_route" in state):
+            raise V5ProtocolError("unlocked v5 authorization state is not fail-closed")
+        return state
+
+    if (state.get("status") != "PROSPECTIVE_LOCKED" or state.get("forensics_complete") is not True
+            or state.get("independent_review_approved") is not True):
+        raise V5ProtocolError("locked v5 authorization state lacks its governance prerequisites")
+    evidence = root / PROTOCOL_LOCK_AUDIT_RELATIVE
+    runtime_path = root / RUNTIME_MANIFEST_RELATIVE
+    payload = _json(evidence, "protocol-lock evidence")
+    runtime = validate_runtime_manifest(runtime_path)
+    f05 = _adjudication(root / F05_RUN_RELATIVE)
+    expected_evidence_fields = {
+        "schema_version", "decision", "scientific_evidence", "created_utc", "repository_commit",
+        "protocol_family", "draft_hashes", "review_record_sha256", "f05_ledger_sha256",
+        "runtime_manifest_sha256", "runtime_hash", "prospective_collector_route",
+        "authorizes_collection", "authorizes_training",
+    }
+    created = payload.get("created_utc")
+    try:
+        created_at = dt.datetime.fromisoformat(created) if isinstance(created, str) else None
+    except ValueError:
+        created_at = None
+    if (set(payload) != expected_evidence_fields
+            or payload.get("schema_version") != "route-b-v5-protocol-lock-audit/v1"
+            or payload.get("decision") != "READY_FOR_PROSPECTIVE_LOCK"
+            or payload.get("scientific_evidence") is not False
+            or created_at is None or created_at.tzinfo is None
+            or payload.get("protocol_family") != "v5.0"
+            or payload.get("authorizes_collection") is not False
+            or payload.get("authorizes_training") is not False
+            or payload.get("prospective_collector_route") != state.get("prospective_collector_route")
+            or payload.get("prospective_collector_route") != f05["prospective_collector_route"]
+            or sha256_file(evidence) != state.get("protocol_lock_evidence_sha256")
+            or payload.get("f05_ledger_sha256") != sha256_file(root / F05_RUN_RELATIVE / "artifact_hashes.sha256")
+            or payload.get("runtime_manifest_sha256") != sha256_file(runtime_path)
+            or payload.get("runtime_hash") != runtime["runtime_hash"]
+            or payload.get("draft_hashes") != validate_v5_draft(root)
+            or payload.get("review_record_sha256") != review_disposition(root)["review_record_sha256"]):
+        raise V5ProtocolError("locked v5 authorization does not match its immutable audit inputs")
+    base = payload.get("repository_commit")
+    if (not isinstance(base, str) or len(base) != 40
+            or any(character not in "0123456789abcdef" for character in base)):
+        raise V5ProtocolError("protocol-lock audit has no valid clean base commit")
+    ancestor = subprocess.run(
+        ["git", "merge-base", "--is-ancestor", base, "HEAD"], cwd=root,
+        text=True, capture_output=True,
+    )
+    if ancestor.returncode:
+        raise V5ProtocolError("protocol-lock audit base is not an ancestor of the repository")
+    if state.get("test_access_authorized") is not False:
+        raise V5ProtocolError("prospective v5 cannot authorize locked-test access")
+    route = state["prospective_collector_route"]
+    prerequisites = {
+        "collector_training_authorized": (),
+        "collector_qualification_authorized": (
+            ("collector_training_authorized",)
+            if route == "BOUNDED_DETERMINISTIC_BC_RNN_ON_CANDIDATE_HYBRID" else ()
+        ),
+        "collection_authorized": ("collector_qualification_authorized",),
+        "phase1_authorized": ("collection_authorized",),
+        "parity_authorized": ("phase1_authorized",),
+        "reference_authorized": ("parity_authorized",),
+        "g0_authorized": (
+            "collection_authorized", "phase1_authorized", "parity_authorized", "reference_authorized",
+        ),
+        "g1_authorized": ("g0_authorized",),
+        "training_authorized": ("g0_authorized", "g1_authorized"),
+        "history_authorized": ("g1_authorized", "training_authorized"),
+        "attack_validation_authorized": ("history_authorized",),
+    }
+    evidence_by_field = {
+        "collector_training_authorized": "collector_training_evidence_sha256",
+        "collector_qualification_authorized": "collector_qualification_evidence_sha256",
+        "collection_authorized": "collection_evidence_sha256",
+        "phase1_authorized": "phase1_evidence_sha256",
+        "parity_authorized": "parity_evidence_sha256",
+        "reference_authorized": "reference_evidence_sha256",
+        "g0_authorized": "g0_evidence_sha256",
+        "training_authorized": "mamba_training_evidence_sha256",
+        "history_authorized": "history_evidence_sha256",
+        "attack_validation_authorized": "attack_validation_evidence_sha256",
+    }
+    for field, required in prerequisites.items():
+        enabled = state[field]
+        evidence_field = evidence_by_field.get(field)
+        if enabled and any(state[item] is not True for item in required):
+            raise V5ProtocolError(f"v5 authorization prerequisite chain is broken at {field}")
+        if evidence_field is not None and (enabled != (evidence_field in state)):
+            raise V5ProtocolError(f"v5 authorization evidence binding is inconsistent at {field}")
+    if (state["collector_training_authorized"] is True
+            and route != "BOUNDED_DETERMINISTIC_BC_RNN_ON_CANDIDATE_HYBRID"):
+        raise V5ProtocolError("collector training is enabled for a route that prohibits it")
+    return state
 
 
 def validate_fresh_namespace(candidate: list[dict[str, Any]], historical: list[dict[str, Any]]) -> None:

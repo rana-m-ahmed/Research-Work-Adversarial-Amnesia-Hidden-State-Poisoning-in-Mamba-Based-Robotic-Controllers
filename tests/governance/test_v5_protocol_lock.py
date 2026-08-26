@@ -1,0 +1,224 @@
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from hispa.artifacts.records import atomic_json_write, canonical_json_hash, sha256_file
+from hispa.governance import v5_delivery, v5_protocol
+
+
+def _unlocked_state() -> dict[str, object]:
+    return {
+        "schema_version": "route-b-v5-authorization-state/v1",
+        "status": "UNLOCKED",
+        "protocol_locked": False,
+        "forensics_complete": False,
+        "independent_review_approved": False,
+        "collector_training_authorized": False,
+        "collector_qualification_authorized": False,
+        "collection_authorized": False,
+        "phase1_authorized": False,
+        "parity_authorized": False,
+        "reference_authorized": False,
+        "g0_authorized": False,
+        "g1_authorized": False,
+        "training_authorized": False,
+        "history_authorized": False,
+        "attack_validation_authorized": False,
+        "test_access_authorized": False,
+    }
+
+
+def _write_state(root: Path, value: dict[str, object] | None = None) -> Path:
+    path = root / v5_protocol.AUTHORIZATION_RELATIVE
+    atomic_json_write(path, value or _unlocked_state())
+    return path
+
+
+def _readiness() -> dict[str, object]:
+    return {
+        "schema_version": "route-b-v5-protocol-lock-audit/v1",
+        "decision": "READY_FOR_PROSPECTIVE_LOCK",
+        "scientific_evidence": False,
+        "created_utc": "2026-08-26T13:30:00+00:00",
+        "repository_commit": "a" * 40,
+        "protocol_family": "v5.0",
+        "draft_hashes": {"contract.json": "b" * 64},
+        "review_record_sha256": "c" * 64,
+        "f05_ledger_sha256": "d" * 64,
+        "runtime_manifest_sha256": "e" * 64,
+        "runtime_hash": "f" * 64,
+        "prospective_collector_route": "BOUNDED_DETERMINISTIC_BC_RNN_ON_CANDIDATE_HYBRID",
+        "authorizes_collection": False,
+        "authorizes_training": False,
+    }
+
+
+def test_protocol_lock_materializes_audit_and_state_from_one_clean_base(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
+) -> None:
+    _write_state(tmp_path)
+    monkeypatch.setattr(v5_protocol, "_clean_commit", lambda root: "a" * 40)
+    monkeypatch.setattr(v5_protocol, "audit_lock", lambda root, f05, runtime: _readiness())
+    monkeypatch.setattr(v5_protocol, "validate_v5_authorization", v5_protocol.load_authorization)
+    evidence = tmp_path / v5_protocol.PROTOCOL_LOCK_AUDIT_RELATIVE
+    result = v5_protocol.authorize_transition(
+        tmp_path, "protocol-lock", evidence,
+        f05_run=tmp_path / "f05", runtime_manifest=tmp_path / "runtime.json",
+    )
+    state = v5_protocol.load_authorization(tmp_path)
+    assert result["decision"] == "AUTHORIZED" and result["base_commit"] == "a" * 40
+    assert json.loads(evidence.read_text(encoding="utf-8")) == _readiness()
+    assert state["protocol_lock_evidence_sha256"] == sha256_file(evidence)
+    assert state["protocol_locked"] is True and state["forensics_complete"] is True
+    assert state["independent_review_approved"] is True
+    assert all(value is False for key, value in state.items() if key.endswith("_authorized"))
+
+
+def test_runtime_identity_hash_excludes_capture_time_but_detects_runtime_drift(tmp_path: Path) -> None:
+    manifest = {
+        "schema_version": "route-b-v5-runtime-manifest/v1",
+        "decision": "RUNTIME_CAPTURED",
+        "scientific_evidence": False,
+        "captured_utc": "2026-08-26T00:00:00+00:00",
+        **v5_protocol.PINNED_RUNTIME,
+        "python_version": "3.12.13",
+        "pytorch_version": "2.10.0+cu128",
+        "cuda_runtime": "12.8",
+        "gpu_model": ["Tesla T4", "Tesla T4"],
+        "os": "Linux",
+        "packages": [{"name": "mujoco", "version": "3.2.3"}],
+        "package_hashes": {"mujoco": "a" * 64},
+    }
+    manifest["runtime_hash"] = canonical_json_hash({
+        key: value for key, value in manifest.items() if key not in {"runtime_hash", "captured_utc"}
+    })
+    path = tmp_path / "runtime.json"; atomic_json_write(path, manifest)
+    assert v5_protocol.validate_runtime_manifest(path)["runtime_hash"] == manifest["runtime_hash"]
+    manifest["captured_utc"] = "2026-08-27T00:00:00+00:00"
+    atomic_json_write(path, manifest)
+    v5_protocol.validate_runtime_manifest(path)
+    manifest["cuda_runtime"] = "12.7"
+    atomic_json_write(path, manifest)
+    with pytest.raises(v5_protocol.V5ProtocolError, match="runtime hash"):
+        v5_protocol.validate_runtime_manifest(path)
+
+
+def test_protocol_lock_rejects_wrong_or_preexisting_audit_path(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
+) -> None:
+    _write_state(tmp_path)
+    monkeypatch.setattr(v5_protocol, "_clean_commit", lambda root: "a" * 40)
+    monkeypatch.setattr(v5_protocol, "audit_lock", lambda root, f05, runtime: _readiness())
+    monkeypatch.setattr(v5_protocol, "validate_v5_authorization", v5_protocol.load_authorization)
+    arguments = {"f05_run": tmp_path / "f05", "runtime_manifest": tmp_path / "runtime.json"}
+    with pytest.raises(v5_protocol.V5ProtocolError, match="must use governance/v5"):
+        v5_protocol.authorize_transition(tmp_path, "protocol-lock", tmp_path / "audit.json", **arguments)
+    expected = tmp_path / v5_protocol.PROTOCOL_LOCK_AUDIT_RELATIVE
+    expected.parent.mkdir(parents=True); expected.write_text("{}", encoding="utf-8")
+    with pytest.raises(v5_protocol.V5ProtocolError, match="never overwrites"):
+        v5_protocol.authorize_transition(tmp_path, "protocol-lock", expected, **arguments)
+
+
+def test_locked_state_validator_binds_runtime_review_contracts_and_base(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
+) -> None:
+    runtime = tmp_path / v5_protocol.RUNTIME_MANIFEST_RELATIVE
+    runtime.parent.mkdir(parents=True); runtime.write_text("{}\n", encoding="utf-8")
+    f05_ledger = tmp_path / v5_protocol.F05_RUN_RELATIVE / "artifact_hashes.sha256"
+    f05_ledger.parent.mkdir(parents=True); f05_ledger.write_text("fixture\n", encoding="utf-8")
+    payload = _readiness()
+    payload["runtime_manifest_sha256"] = sha256_file(runtime)
+    payload["f05_ledger_sha256"] = sha256_file(f05_ledger)
+    evidence = tmp_path / v5_protocol.PROTOCOL_LOCK_AUDIT_RELATIVE
+    atomic_json_write(evidence, payload)
+    state = _unlocked_state() | {
+        "status": "PROSPECTIVE_LOCKED",
+        "protocol_locked": True,
+        "forensics_complete": True,
+        "independent_review_approved": True,
+        "prospective_collector_route": payload["prospective_collector_route"],
+        "protocol_lock_evidence_sha256": sha256_file(evidence),
+    }
+    _write_state(tmp_path, state)
+    monkeypatch.setattr(v5_protocol, "validate_runtime_manifest", lambda path: {"runtime_hash": "f" * 64})
+    monkeypatch.setattr(v5_protocol, "validate_v5_draft", lambda root: {"contract.json": "b" * 64})
+    monkeypatch.setattr(
+        v5_protocol, "_adjudication",
+        lambda path: {"prospective_collector_route": payload["prospective_collector_route"]},
+    )
+    monkeypatch.setattr(
+        v5_protocol, "review_disposition", lambda root: {"review_record_sha256": "c" * 64}
+    )
+    monkeypatch.setattr(
+        v5_protocol.subprocess, "run", lambda *args, **kwargs: SimpleNamespace(returncode=0)
+    )
+    assert v5_protocol.validate_v5_authorization(tmp_path)["protocol_locked"] is True
+    state["collector_qualification_authorized"] = True
+    state["collector_qualification_evidence_sha256"] = "1" * 64
+    _write_state(tmp_path, state)
+    with pytest.raises(v5_protocol.V5ProtocolError, match="prerequisite chain"):
+        v5_protocol.validate_v5_authorization(tmp_path)
+    state["collector_qualification_authorized"] = False
+    state.pop("collector_qualification_evidence_sha256")
+    _write_state(tmp_path, state)
+    payload["authorizes_training"] = True
+    atomic_json_write(evidence, payload)
+    state["protocol_lock_evidence_sha256"] = sha256_file(evidence)
+    _write_state(tmp_path, state)
+    with pytest.raises(v5_protocol.V5ProtocolError, match="immutable audit inputs"):
+        v5_protocol.validate_v5_authorization(tmp_path)
+
+
+def test_v5_delivery_is_exact_allowlisted_and_fast_forward_only(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
+) -> None:
+    runtime = tmp_path / v5_protocol.RUNTIME_MANIFEST_RELATIVE
+    runtime.parent.mkdir(parents=True); runtime.write_text('{"runtime_hash":"x"}\n', encoding="utf-8")
+    monkeypatch.setenv("GITHUB_TOKEN", "unit-test-token")
+    monkeypatch.setattr(v5_delivery, "validate_runtime_manifest", lambda path: {})
+    calls: list[tuple[tuple[str, ...], bool]] = []
+    committed = False
+    pushed = False
+    base, commit = "a" * 40, "b" * 40
+
+    def fake_git(root: Path, arguments: list[str], *, header: str | None = None) -> str:
+        nonlocal committed, pushed
+        calls.append((tuple(arguments), header is not None))
+        if arguments[:3] == ["remote", "get-url", "origin"]: return v5_delivery.REPOSITORY_URL
+        if arguments[:2] == ["rev-parse", "HEAD"]: return commit if committed else base
+        if arguments[:2] == ["rev-parse", "origin/main"]: return commit if pushed else base
+        if arguments[:3] == ["diff", "--cached", "--name-only"]:
+            return v5_protocol.RUNTIME_MANIFEST_RELATIVE.as_posix() if any(call[0][0] == "add" for call in calls) else ""
+        if arguments[0] == "status": return "" if committed else f"?? {v5_protocol.RUNTIME_MANIFEST_RELATIVE.as_posix()}"
+        if arguments[0] == "commit": committed = True
+        if arguments[0] == "push": pushed = True
+        return ""
+
+    monkeypatch.setattr(v5_delivery, "_git", fake_git)
+    result = v5_delivery.push_v5_governance(tmp_path, stage="runtime-capture", base_commit=base)
+    assert result == commit
+    assert not any("--force" in call[0] or "rebase" in call[0] for call in calls)
+    network = [call for call in calls if call[0][0] in {"fetch", "push"}]
+    assert network and all(has_header for _, has_header in network)
+
+
+def test_protocol_lock_notebook_is_output_free_self_contained_and_stops_before_training() -> None:
+    root = Path(__file__).resolve().parents[2]
+    path = root / "notebooks/prospective/KAGGLE_V5_PROTOCOL_LOCK.ipynb"
+    notebook = json.loads(path.read_text(encoding="utf-8"))
+    code_cells = [cell for cell in notebook["cells"] if cell["cell_type"] == "code"]
+    assert code_cells and all(cell["outputs"] == [] and cell["execution_count"] is None for cell in code_cells)
+    source = "".join("".join(cell["source"]) for cell in code_cells)
+    compile("\n".join("".join(cell["source"]) for cell in code_cells), str(path), "exec")
+    assert v5_delivery.REPOSITORY_URL in source
+    assert "GITHUB_TOKEN" in source and "pull" not in source.lower()  # explicit fetch + ff-only merge
+    assert v5_protocol.PINNED_RUNTIME["robosuite_commit"] in source
+    assert v5_protocol.PINNED_RUNTIME["robomimic_commit"] in source
+    assert "mujoco==3.2.3" in source
+    assert "stage='runtime-capture'" in source and "stage='protocol-lock'" in source
+    assert "collector_training_authorized'] is not False" in source
+    assert "collection_authorized'] is not False" in source

@@ -40,6 +40,7 @@ REQUIRED += (
     "src/hispa/forensics/prospective.py", "src/hispa/cli/prospective_cohort.py",
     "src/hispa/governance/v5_review.py", "src/hispa/cli/v5_review.py",
     "src/hispa/governance/v5_protocol.py", "src/hispa/cli/v5_protocol.py",
+    "src/hispa/governance/v5_delivery.py",
     "src/hispa/forensics/candidate.py", "src/hispa/forensics/causal.py",
     "config/route_b/candidate_forensic_input_lock.json", "config/route_b/v5_authorization_state.json",
     "config/route_b/legacy_panda_visual_asset_lock.json", "src/hispa/environment/legacy_assets.py",
@@ -73,10 +74,15 @@ REQUIRED += (
     "protocol/v5.0-draft/independent_review_checklist.md",
     "scripts/generate_forensic_notebooks.py",
     "scripts/generate_prospective_cohort_notebook.py",
+    "scripts/generate_v5_protocol_lock_notebook.py",
     "tests/forensics/test_collector_forensics.py",
     "tests/recovery/test_recovery_strategy.py",
+    "tests/governance/test_v5_protocol_lock.py",
 )
-REQUIRED += ("notebooks/prospective/KAGGLE_V5_DRAFT_COHORT_INTAKE.ipynb",)
+REQUIRED += (
+    "notebooks/prospective/KAGGLE_V5_DRAFT_COHORT_INTAKE.ipynb",
+    "notebooks/prospective/KAGGLE_V5_PROTOCOL_LOCK.ipynb",
+)
 REQUIRED += tuple(
     f"diagnostics/collector_forensics/bootstrap/{name}.json" for name in (
         "source_inventory", "authority_resolution", "artifact_availability", "expected_hashes",
@@ -138,8 +144,10 @@ def main() -> int:
         problems.append(f"invalid Route B re-pilot protocol or infrastructure: {error}")
     try:
         from hispa.artifacts.repilot import audit_hash_ledger as audit_scientific_ledger
-        from hispa.forensics.firewall import assert_authorization_fail_closed
-        assert_authorization_fail_closed(ROOT)
+        from hispa.forensics.firewall import assert_downstream_authorization_fail_closed
+        from hispa.governance.v5_protocol import validate_v5_authorization
+        assert_downstream_authorization_fail_closed(ROOT)
+        validate_v5_authorization(ROOT)
         audit_scientific_ledger(ROOT / "artifacts/collector_qualification/20260819T182222Z")
         v4_decision = json.loads((ROOT / "artifacts/collector_qualification/20260819T182222Z/collector_qualification_decision.json").read_text(encoding="utf-8"))
         if v4_decision.get("decision") != "FAIL" or v4_decision.get("collection_authorized") is not False:

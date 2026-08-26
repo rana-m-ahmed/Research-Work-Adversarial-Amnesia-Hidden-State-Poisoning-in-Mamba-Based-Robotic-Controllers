@@ -71,7 +71,8 @@ def authorization_hashes(root: Path) -> dict[str, str]:
     return {path.relative_to(root).as_posix(): sha256_file(path) for path in paths if path.is_file()}
 
 
-def assert_authorization_fail_closed(root: Path) -> None:
+def assert_downstream_authorization_fail_closed(root: Path) -> None:
+    """Require the historical and global scientific gates to remain closed."""
     for relative in ("config/route_b/authorization_state.json", "configs/governance_state.json"):
         path = root / relative
         if not path.is_file():
@@ -82,6 +83,11 @@ def assert_authorization_fail_closed(root: Path) -> None:
         # intentionally not treated as downstream scientific authorization.
         if enabled:
             raise ForensicError(f"downstream authorization is unexpectedly enabled in {relative}: {enabled}")
+
+
+def assert_authorization_fail_closed(root: Path) -> None:
+    """Require the stricter pre-lock state used by forensic commands."""
+    assert_downstream_authorization_fail_closed(root)
     prospective = root / "config/route_b/v5_authorization_state.json"
     if prospective.is_file():
         payload = json.loads(prospective.read_text(encoding="utf-8"))

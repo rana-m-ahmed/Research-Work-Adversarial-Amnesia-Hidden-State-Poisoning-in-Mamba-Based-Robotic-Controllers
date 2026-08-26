@@ -7,6 +7,7 @@ from pathlib import Path
 from hispa.artifacts.records import atomic_json_write
 from hispa.cli.result import emit_cli_result
 from hispa.governance.v5_protocol import (
+    PROTOCOL_LOCK_AUDIT_RELATIVE, RUNTIME_MANIFEST_RELATIVE,
     V5ProtocolError, audit_lock, authorize_transition, capture_runtime_manifest,
 )
 
@@ -36,6 +37,10 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "capture-runtime":
             output = args.output.resolve()
+            if output != (args.root.resolve() / RUNTIME_MANIFEST_RELATIVE).resolve():
+                raise V5ProtocolError(
+                    f"runtime capture must use {RUNTIME_MANIFEST_RELATIVE.as_posix()}"
+                )
             captured = capture_runtime_manifest(output)
             result = {"decision": "RUNTIME_CAPTURED", "scientific_evidence": False,
                       "runtime_hash": captured["runtime_hash"], "package_count": len(captured["packages"]),
@@ -44,6 +49,12 @@ def main(argv: list[str] | None = None) -> int:
             result = audit_lock(args.root.resolve(), args.f05_run, args.runtime_manifest)
             if args.output is not None:
                 output = args.output.resolve()
+                resolved_root = args.root.resolve()
+                if output == resolved_root or resolved_root in output.parents:
+                    raise V5ProtocolError(
+                        "dry-run lock audit output must stay outside the repository; "
+                        f"authorize protocol-lock atomically creates {PROTOCOL_LOCK_AUDIT_RELATIVE.as_posix()}"
+                    )
                 if output.exists():
                     raise V5ProtocolError("refusing to overwrite a protocol-lock audit")
                 output.parent.mkdir(parents=True, exist_ok=True)

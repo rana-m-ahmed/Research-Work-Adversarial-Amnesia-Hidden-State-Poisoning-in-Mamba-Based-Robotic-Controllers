@@ -1,0 +1,141 @@
+"""Credential-safe delivery for the two prospective v5 governance commits."""
+from __future__ import annotations
+
+import base64
+import os
+import subprocess
+from pathlib import Path
+from typing import Iterable
+
+from hispa.governance.v5_protocol import (
+    AUTHORIZATION_RELATIVE,
+    PROTOCOL_LOCK_AUDIT_RELATIVE,
+    RUNTIME_MANIFEST_RELATIVE,
+    V5ProtocolError,
+    validate_runtime_manifest,
+    validate_v5_authorization,
+)
+
+
+REPOSITORY_URL = (
+    "https://github.com/rana-m-ahmed/"
+    "Research-Work-Adversarial-Amnesia-Hidden-State-Poisoning-in-Mamba-Based-Robotic-Controllers.git"
+)
+_STAGES = {
+    "runtime-capture": (
+        frozenset({RUNTIME_MANIFEST_RELATIVE.as_posix()}),
+        "governance(v5): capture prospective runtime",
+    ),
+    "protocol-lock": (
+        frozenset({PROTOCOL_LOCK_AUDIT_RELATIVE.as_posix(), AUTHORIZATION_RELATIVE.as_posix()}),
+        "governance(v5): lock prospective collector protocol",
+    ),
+}
+
+
+def _git(root: Path, arguments: list[str], *, header: str | None = None) -> str:
+    command = ["git"]
+    if header is not None:
+        command += ["-c", f"http.extraHeader={header}"]
+    result = subprocess.run(command + arguments, cwd=root, text=True, capture_output=True)
+    if result.returncode:
+        message = (result.stderr or result.stdout).replace(header or "", "[REDACTED]")
+        raise V5ProtocolError(message[-1500:].strip())
+    return result.stdout.strip()
+
+
+def _authorization_header(token: str) -> str:
+    encoded = base64.b64encode(f"x-access-token:{token}".encode()).decode()
+    return f"AUTHORIZATION: basic {encoded}"
+
+
+def _dirty_paths(status: str) -> set[str]:
+    paths: set[str] = set()
+    for line in status.splitlines():
+        if len(line) < 4:
+            raise V5ProtocolError("Git working-tree status is malformed")
+        item = line[3:].replace("\\", "/")
+        if " -> " in item:
+            raise V5ProtocolError("renamed paths are prohibited in v5 governance delivery")
+        paths.add(item)
+    return paths
+
+
+def _validate_files(root: Path, relative_paths: Iterable[str]) -> None:
+    resolved_root = root.resolve()
+    for relative in relative_paths:
+        path = (root / relative).resolve(strict=True)
+        try:
+            path.relative_to(resolved_root)
+        except ValueError as error:
+            raise V5ProtocolError("v5 governance file escapes the repository") from error
+        if not path.is_file() or path.is_symlink() or path.stat().st_size > 50 * 1024 * 1024:
+            raise V5ProtocolError(f"v5 governance file is not a regular small artifact: {relative}")
+        if path.suffix.lower() in {".h5", ".hdf5", ".pt", ".pth"}:
+            raise V5ProtocolError(f"private data or checkpoints cannot enter v5 governance: {relative}")
+        contents = path.read_bytes()
+        if b"ghp_" in contents or b"github_pat_" in contents or b"GITHUB_TOKEN" in contents:
+            raise V5ProtocolError(f"possible GitHub credential in v5 governance artifact: {relative}")
+
+
+def push_v5_governance(
+    root: Path,
+    *,
+    stage: str,
+    base_commit: str,
+    branch: str = "main",
+    token_env: str = "GITHUB_TOKEN",
+    repository_url: str = REPOSITORY_URL,
+) -> str:
+    """Commit and fast-forward one exact v5 governance allowlist."""
+    if stage not in _STAGES:
+        raise V5ProtocolError("unknown v5 governance delivery stage")
+    if branch != "main":
+        raise V5ProtocolError("v5 governance delivery is restricted to main")
+    allowed, message = _STAGES[stage]
+    token = os.environ.get(token_env)
+    if not token:
+        raise V5ProtocolError(f"{token_env} is required only during v5 governance delivery")
+    root = root.resolve()
+    _validate_files(root, allowed)
+    if stage == "runtime-capture":
+        validate_runtime_manifest(root / RUNTIME_MANIFEST_RELATIVE)
+    else:
+        state = validate_v5_authorization(root)
+        if (state.get("protocol_locked") is not True
+                or state.get("collector_training_authorized") is not False
+                or state.get("collection_authorized") is not False
+                or state.get("test_access_authorized") is not False):
+            raise V5ProtocolError("protocol-lock delivery contains an invalid authorization state")
+
+    header = _authorization_header(token)
+    remote = _git(root, ["remote", "get-url", "origin"])
+    if remote.rstrip("/").removesuffix(".git") != repository_url.rstrip("/").removesuffix(".git"):
+        raise V5ProtocolError("origin does not match the fixed v5 governance repository")
+    _git(root, ["fetch", "origin", branch], header=header)
+    if (_git(root, ["rev-parse", "HEAD"]) != base_commit
+            or _git(root, ["rev-parse", f"origin/{branch}"]) != base_commit):
+        raise V5ProtocolError("local or remote main moved; refusing non-fast-forward governance delivery")
+    if _git(root, ["diff", "--cached", "--name-only"]):
+        raise V5ProtocolError("unrelated staged paths prevent v5 governance delivery")
+    dirty = _dirty_paths(_git(root, ["status", "--porcelain=v1", "--untracked-files=all"]))
+    if dirty != set(allowed):
+        raise V5ProtocolError(
+            f"working-tree paths differ from the {stage} allowlist: "
+            f"expected={sorted(allowed)}, actual={sorted(dirty)}"
+        )
+    _git(root, ["config", "--local", "user.name", "HiSPA Governance Bot"])
+    _git(root, ["config", "--local", "user.email", "hispa-governance-bot@users.noreply.github.com"])
+    _git(root, ["add", "--", *sorted(allowed)])
+    staged = set(_git(root, ["diff", "--cached", "--name-only"]).splitlines())
+    if staged != set(allowed):
+        raise V5ProtocolError("staged paths differ from the exact v5 governance allowlist")
+    _git(root, ["commit", "-m", message])
+    commit = _git(root, ["rev-parse", "HEAD"])
+    _git(root, ["push", "origin", f"HEAD:{branch}"], header=header)
+    _git(root, ["fetch", "origin", branch], header=header)
+    if _git(root, ["rev-parse", f"origin/{branch}"]) != commit:
+        raise V5ProtocolError("remote v5 governance commit verification failed")
+    if _git(root, ["status", "--porcelain=v1", "--untracked-files=all"]):
+        raise V5ProtocolError("v5 governance delivery did not leave a clean repository")
+    return commit
