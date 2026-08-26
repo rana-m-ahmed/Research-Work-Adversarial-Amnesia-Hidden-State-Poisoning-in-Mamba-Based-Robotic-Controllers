@@ -98,6 +98,53 @@ def _distribution_name(distribution: importlib.metadata.Distribution) -> str | N
     return canonicalize_name(raw_name) if raw_name else None
 
 
+def _hash_distribution_files(
+    distribution: importlib.metadata.Distribution, name: str, *, include_metadata: bool,
+) -> str:
+    """Hash a distribution payload, failing if the installed record is incomplete."""
+    files = distribution.files
+    if files is None:
+        raise V5ProtocolError(f"installed distribution has no hashable file inventory: {name}")
+    digest = hashlib.sha256()
+    for relative in sorted(files, key=lambda item: str(item).replace("\\", "/")):
+        normalized = str(relative).replace("\\", "/")
+        if not include_metadata and any(
+            part.endswith((".dist-info", ".egg-info")) for part in normalized.split("/")
+        ):
+            continue
+        located = Path(distribution.locate_file(relative))
+        if not located.is_file():
+            raise V5ProtocolError(f"installed distribution file is missing: {name}/{relative}")
+        digest.update(normalized.encode("utf-8"))
+        digest.update(b"\0")
+        digest.update(sha256_file(located).encode("ascii"))
+        digest.update(b"\n")
+    return digest.hexdigest()
+
+
+def _runtime_payload_fingerprint(distribution: importlib.metadata.Distribution, name: str) -> str:
+    """Identify executable dependency content independently of duplicate dist-info records."""
+    return canonical_json_hash({
+        "version": str(distribution.version),
+        "requirements": sorted(str(item) for item in (distribution.requires or ())),
+        "direct_url": distribution.read_text("direct_url.json") or "UNRESOLVED",
+        "payload_hash": _hash_distribution_files(distribution, name, include_metadata=False),
+    })
+
+
+def _select_runtime_distribution(
+    name: str, candidates: list[importlib.metadata.Distribution],
+) -> importlib.metadata.Distribution:
+    """Accept duplicate dist-info only when it describes one byte-identical runtime payload."""
+    if len(candidates) == 1:
+        return candidates[0]
+    fingerprints = {_runtime_payload_fingerprint(candidate, name) for candidate in candidates}
+    if len(fingerprints) != 1:
+        raise V5ProtocolError(f"runtime dependency has ambiguous duplicate metadata: {name}")
+    # Dist-info duplicates are ambient installer residue; choose a stable record for the ledger.
+    return min(candidates, key=lambda candidate: _hash_distribution_files(candidate, name, include_metadata=True))
+
+
 def _runtime_distribution_closure(
     distributions: Any, *, roots: tuple[str, ...] = RUNTIME_ROOT_DISTRIBUTIONS,
 ) -> dict[str, importlib.metadata.Distribution]:
@@ -116,9 +163,7 @@ def _runtime_distribution_closure(
         candidates = by_name.get(name, [])
         if not candidates:
             raise V5ProtocolError(f"runtime dependency is not installed: {name}")
-        if len(candidates) != 1:
-            raise V5ProtocolError(f"runtime dependency has ambiguous duplicate metadata: {name}")
-        distribution = candidates[0]
+        distribution = _select_runtime_distribution(name, candidates)
         selected[name] = distribution
         for raw_requirement in distribution.requires or ():
             try:
@@ -152,20 +197,8 @@ def _runtime_package_inventory(
     closure = _runtime_distribution_closure(all_distributions, roots=roots)
     for name, distribution in closure.items():
         version = str(distribution.version)
-        files = distribution.files
-        if files is None:
-            raise V5ProtocolError(f"installed distribution has no hashable file inventory: {name}")
-        digest = hashlib.sha256()
-        for relative in sorted(files, key=lambda item: str(item).replace("\\", "/")):
-            located = Path(distribution.locate_file(relative))
-            if not located.is_file():
-                raise V5ProtocolError(f"installed distribution file is missing: {name}/{relative}")
-            digest.update(str(relative).replace("\\", "/").encode("utf-8"))
-            digest.update(b"\0")
-            digest.update(sha256_file(located).encode("ascii"))
-            digest.update(b"\n")
         packages.append({"name": name, "version": version})
-        package_hashes[name] = digest.hexdigest()
+        package_hashes[name] = _hash_distribution_files(distribution, name, include_metadata=True)
         if name in {"robosuite", "robomimic"}:
             direct = distribution.read_text("direct_url.json")
             try:
