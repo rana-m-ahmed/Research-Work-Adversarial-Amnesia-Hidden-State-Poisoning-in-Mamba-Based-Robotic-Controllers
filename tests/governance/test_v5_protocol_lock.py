@@ -220,5 +220,7 @@ def test_protocol_lock_notebook_is_output_free_self_contained_and_stops_before_t
     assert v5_protocol.PINNED_RUNTIME["robomimic_commit"] in source
     assert "mujoco==3.2.3" in source
     assert "stage='runtime-capture'" in source and "stage='protocol-lock'" in source
+    assert "RESUME: using the already committed, hash-valid prospective runtime" in source
+    assert "ls-files', '--error-unmatch', 'governance/v5/runtime_manifest.json'" in source
     assert "collector_training_authorized'] is not False" in source
     assert "collection_authorized'] is not False" in source

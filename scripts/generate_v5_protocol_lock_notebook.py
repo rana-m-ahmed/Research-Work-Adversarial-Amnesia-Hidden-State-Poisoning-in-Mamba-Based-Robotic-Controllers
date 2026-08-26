@@ -89,19 +89,29 @@ if not F05_RUN.is_dir(): raise RuntimeError(f'the reviewed F05 run is absent: {F
 print('PASS: reviewed F05 and independent approval verified; runtime capture is the only permitted action.')'''
 
     capture = '''from hispa.governance.v5_delivery import push_v5_governance
-from hispa.governance.v5_protocol import capture_runtime_manifest
+from hispa.governance.v5_protocol import capture_runtime_manifest, validate_runtime_manifest
 
-captured = capture_runtime_manifest(RUNTIME_MANIFEST)
-if captured['decision'] != 'RUNTIME_CAPTURED' or captured['scientific_evidence'] is not False:
-    raise RuntimeError('prospective runtime capture returned an invalid decision')
-secret = UserSecretsClient().get_secret('GITHUB_TOKEN')
-if not secret: raise RuntimeError('GITHUB_TOKEN disappeared before runtime-manifest delivery')
-os.environ['GITHUB_TOKEN'] = secret
-try:
-    runtime_commit = push_v5_governance(ROOT, stage='runtime-capture', base_commit=SOURCE_COMMIT)
-finally:
-    os.environ.pop('GITHUB_TOKEN', None); secret = None
-print('PASS: exact prospective runtime captured and committed', runtime_commit)'''
+if RUNTIME_MANIFEST.exists():
+    tracked = subprocess.run(
+        ['git', 'ls-files', '--error-unmatch', 'governance/v5/runtime_manifest.json'],
+        cwd=ROOT, text=True, capture_output=True,
+    )
+    if tracked.returncode: raise RuntimeError('an uncommitted runtime manifest exists; start a fresh session')
+    captured = validate_runtime_manifest(RUNTIME_MANIFEST)
+    runtime_commit = SOURCE_COMMIT
+    print('RESUME: using the already committed, hash-valid prospective runtime', runtime_commit)
+else:
+    captured = capture_runtime_manifest(RUNTIME_MANIFEST)
+    if captured['decision'] != 'RUNTIME_CAPTURED' or captured['scientific_evidence'] is not False:
+        raise RuntimeError('prospective runtime capture returned an invalid decision')
+    secret = UserSecretsClient().get_secret('GITHUB_TOKEN')
+    if not secret: raise RuntimeError('GITHUB_TOKEN disappeared before runtime-manifest delivery')
+    os.environ['GITHUB_TOKEN'] = secret
+    try:
+        runtime_commit = push_v5_governance(ROOT, stage='runtime-capture', base_commit=SOURCE_COMMIT)
+    finally:
+        os.environ.pop('GITHUB_TOKEN', None); secret = None
+    print('PASS: exact prospective runtime captured and committed', runtime_commit)'''
 
     lock = '''from hispa.governance.v5_protocol import audit_lock, authorize_transition, load_authorization, validate_v5_authorization
 
