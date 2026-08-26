@@ -158,6 +158,7 @@ def legacy_transition_mismatch(
     rows: list[dict[str, Any]] = []
     legacy_linf: list[float] = []
     self_linf: list[float] = []
+    selected: list[str] = []
     try:
         with h5py.File(legacy, "r") as handle:
             data = handle.get("data")
@@ -213,6 +214,21 @@ def legacy_transition_mismatch(
             adapter.close()
     if not rows:
         raise ValueError("legacy transition mismatch produced no rows")
+    resolution_rows = []
+    for adapter in adapters:
+        records = getattr(adapter, "model_xml_resolutions", ())
+        if records is None or not isinstance(records, list):
+            continue
+        resolution_rows.extend(records)
+    unique_resolutions: dict[tuple[Any, ...], dict[str, Any]] = {}
+    for item in resolution_rows:
+        if not isinstance(item, dict):
+            raise ValueError("adapter returned malformed recorded-model XML attestation")
+        key = (
+            item.get("original_model_xml_sha256"), item.get("resolved_model_xml_sha256"),
+            tuple(str(entry.get("relative_path")) for entry in item.get("legacy_asset_rewrites", ())),
+        )
+        unique_resolutions.setdefault(key, item)
     return rows, {
         "schema_version": "collector-legacy-transition-mismatch/v1",
         "scientific_evidence": False,
@@ -220,6 +236,8 @@ def legacy_transition_mismatch(
         "trajectory_count": len(selected), "trajectory_ids": selected,
         "legacy_candidate_linf": distribution_summary(np.asarray(legacy_linf)),
         "same_runtime_self_linf": distribution_summary(np.asarray(self_linf)),
+        "recorded_model_xml_resolutions": list(unique_resolutions.values()),
+        "recorded_model_xml_resolution_count": len(resolution_rows),
         "interpretation": "compare distributions directly; no universal tolerance was invented",
     }
 

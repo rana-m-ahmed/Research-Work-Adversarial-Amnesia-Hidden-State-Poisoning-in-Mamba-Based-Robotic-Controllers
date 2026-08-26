@@ -1,0 +1,17 @@
+{
+  "schema_version": "route-b-legacy-panda-visual-asset-lock/v1",
+  "purpose": "resolve only the legacy Panda visual meshes referenced by recorded model XML without changing recorded XML or simulator source",
+  "source_repository": "https://github.com/ARISE-Initiative/robosuite.git",
+  "source_commit": "c7d0b51dfea7784c572fc83066cec97bb7386bdc",
+  "source_path_prefix": "robosuite/models/assets/robots/panda/meshes",
+  "assets": {
+    "robots/panda/meshes/link0_vis.stl": "7047d9cc40f21d4e23ecba81d731521434e0cb30b278c318d5f12aba48105081",
+    "robots/panda/meshes/link1_vis.stl": "d24e332dffccf260b91d05dde17c5998bb9559d37da8608a8ee5213d9661f603",
+    "robots/panda/meshes/link2_vis.stl": "9ca22e40bf92b26d88ae63a180867b2b6d226dac9204d8b749f1bd8337fdc852",
+    "robots/panda/meshes/link3_vis.stl": "e9765165f24d0551b885bae0ce702448a711da22399c033c5e40bc56ad845b5f",
+    "robots/panda/meshes/link4_vis.stl": "75f852b23a9cd24735c59feacb12b4cb9ac018c2a1505a84b655144faefbdb30",
+    "robots/panda/meshes/link5_vis.stl": "179de04c09da7ec80232f17265ed6b49d28aa4491a13aab679da107a74fff50e",
+    "robots/panda/meshes/link6_vis.stl": "1a25b11b650d4a1c96b2299a020e38e3caa592f6e3f0f483bee64823495b1688",
+    "robots/panda/meshes/link7_vis.stl": "9d7ef70426828402935ff2bfac9f8be2f770a0c37dcb43e1e3d5e8c0c0afc5ac"
+  }
+}

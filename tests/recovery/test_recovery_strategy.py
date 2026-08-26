@@ -9,6 +9,11 @@ from hispa.attacks.g4 import evaluate_g4, projected_adam, resolve_channel_offset
 from hispa.carryover import evaluate_g3, evaluate_g3_both
 from hispa.collection.collector_qualification import qualify_prospective_collector
 from hispa.collection.prospective_policy import PrivilegedLiftExpert
+from hispa.environment.legacy_assets import (
+    LegacyAssetError,
+    load_legacy_panda_visual_asset_lock,
+    resolve_recorded_model_xml,
+)
 from hispa.evaluation.research_gates import evaluate_g2
 from hispa.forensics.adjudication import adjudicate_revision
 from hispa.forensics.candidate import candidate_split, load_candidate_lock, require_hash
@@ -38,6 +43,26 @@ def test_candidate_lock_is_exact_and_changed_hash_fails(tmp_path):
     candidate = tmp_path / "candidate"; candidate.write_bytes(b"wrong")
     with pytest.raises(RuntimeError, match="hash mismatch"):
         require_hash(candidate, lock["checkpoint_sha256"], "checkpoint")
+
+
+def test_legacy_panda_xml_resolver_allows_only_the_locked_compatibility_meshes(tmp_path):
+    root = __import__("pathlib").Path(__file__).resolve().parents[2]
+    lock = load_legacy_panda_visual_asset_lock(root)
+    assert lock["source_commit"] == "c7d0b51dfea7784c572fc83066cec97bb7386bdc"
+    current = tmp_path / "current-assets"; current.mkdir()
+    compatibility = tmp_path / "legacy-assets"
+    target = compatibility / "robots/panda/meshes/link0_vis.stl"
+    target.parent.mkdir(parents=True); target.write_bytes(b"locked-test-fixture")
+    xml = ('<mujoco><asset><mesh name="panda_visual" file="/old/site-packages/robosuite/models/assets/'
+           'robots/panda/meshes/link0_vis.stl"/></asset></mujoco>')
+    resolved, attestation = resolve_recorded_model_xml(
+        xml, current_asset_root=current, compatibility_asset_root=compatibility,
+    )
+    assert target.as_posix() in resolved
+    assert attestation["legacy_asset_rewrite_count"] == 1
+    unknown = xml.replace("link0_vis.stl", "unlocked.stl")
+    with pytest.raises(LegacyAssetError, match="unavailable or untrusted"):
+        resolve_recorded_model_xml(unknown, current_asset_root=current, compatibility_asset_root=compatibility)
 
 
 def test_candidate_split_rejects_leakage_and_wrong_count(tmp_path):

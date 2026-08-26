@@ -9,6 +9,7 @@ import json
 import platform
 import subprocess
 import sys
+import tempfile
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -17,6 +18,12 @@ from typing import Any
 from unittest.mock import Mock
 
 import numpy as np
+
+from hispa.environment.legacy_assets import (
+    LegacyAssetError,
+    provision_legacy_panda_visual_assets,
+    resolve_recorded_model_xml,
+)
 
 
 class Phase2RuntimeError(RuntimeError):
@@ -323,6 +330,9 @@ class RobosuiteAdapter:
     expected_gripper_speed: float | None = None
     observation_keys: tuple[str, ...] = ()
     pending_reset_seed: int | None = None
+    legacy_asset_compatibility: dict[str, Any] | None = None
+    legacy_asset_root: Path | None = None
+    model_xml_resolutions: list[dict[str, Any]] | None = None
 
     @classmethod
     def build(
@@ -331,6 +341,7 @@ class RobosuiteAdapter:
         *,
         observation_keys: tuple[str, ...],
         seed: int | None = None,
+        enable_legacy_panda_xml_assets: bool = False,
     ) -> "RobosuiteAdapter":
         initialize_robomimic_observation_registry(observation_keys)
         module = importlib.import_module("robomimic.envs.env_robosuite")
@@ -355,11 +366,26 @@ class RobosuiteAdapter:
         base = getattr(environment, "env", environment)
         grippers = base.robots[0].gripper
         gripper = grippers.get("right") if isinstance(grippers, dict) else grippers
+        compatibility: dict[str, Any] | None = None
+        legacy_root: Path | None = None
+        if enable_legacy_panda_xml_assets:
+            # The legacy XML names Panda visual STL files removed after
+            # Robosuite v1.3. Provision only their locked bytes outside the
+            # installed pinned 1.5.1 package.
+            legacy_root = Path(tempfile.gettempdir()) / "hispa-legacy-panda-assets-v1"
+            try:
+                compatibility = provision_legacy_panda_visual_assets(legacy_root)
+            except LegacyAssetError as error:
+                environment.close()
+                raise Phase2RuntimeError(f"legacy Panda XML compatibility provisioning failed: {error}") from error
         return cls(
             environment=environment,
             expected_gripper_speed=float(gripper.speed),
             observation_keys=observation_keys,
             pending_reset_seed=None if seed is None else int(seed),
+            legacy_asset_compatibility=compatibility,
+            legacy_asset_root=legacy_root,
+            model_xml_resolutions=[],
         )
 
     def reset(self) -> dict[str, np.ndarray]:
@@ -460,7 +486,22 @@ class RobosuiteAdapter:
     def observation_from_state(self, state: np.ndarray, model_xml: str | None) -> dict[str, np.ndarray]:
         payload: dict[str, Any] = {"states": np.asarray(state)}
         if model_xml is not None:
-            payload["model"] = model_xml
+            if self.legacy_asset_root is None:
+                payload["model"] = model_xml
+            else:
+                package = importlib.import_module("robosuite")
+                current_root = Path(package.__file__).resolve().parent / "models" / "assets"
+                try:
+                    resolved_xml, attestation = resolve_recorded_model_xml(
+                        model_xml,
+                        current_asset_root=current_root,
+                        compatibility_asset_root=self.legacy_asset_root,
+                    )
+                except LegacyAssetError as error:
+                    raise Phase2RuntimeError(f"recorded model XML asset resolution failed: {error}") from error
+                payload["model"] = resolved_xml
+                if self.model_xml_resolutions is not None:
+                    self.model_xml_resolutions.append(attestation)
         result = self.environment.reset_to(payload)
         if not isinstance(result, dict):
             result = self.environment.get_observation()

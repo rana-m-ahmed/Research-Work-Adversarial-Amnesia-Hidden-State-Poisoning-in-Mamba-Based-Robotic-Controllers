@@ -42,6 +42,7 @@ REQUIRED += (
     "src/hispa/governance/v5_protocol.py", "src/hispa/cli/v5_protocol.py",
     "src/hispa/forensics/candidate.py", "src/hispa/forensics/causal.py",
     "config/route_b/candidate_forensic_input_lock.json", "config/route_b/v5_authorization_state.json",
+    "config/route_b/legacy_panda_visual_asset_lock.json", "src/hispa/environment/legacy_assets.py",
     "configs/research_gates.yaml", "src/hispa/mamba_reference/mamba1.py",
     "src/hispa/mamba_reference/fidelity.py", "src/hispa/models/mamba_policy.py",
     "src/hispa/training/mamba.py",

@@ -659,14 +659,22 @@ def candidate_hybrid_audit(root: Path, legacy: Path, derived: Path, bootstrap_ma
         print("FORENSIC_PROGRESS stage=training_only_support_analysis_complete", flush=True)
         metadata = locked_environment_metadata(load_locked_json(root, "runtime_lock.json"),
                                                load_locked_json(root, "controller_lock.json"))
-        probe = RobosuiteAdapter.build(metadata, observation_keys=tuple(keys))
+        probe = RobosuiteAdapter.build(
+            metadata, observation_keys=tuple(keys), enable_legacy_panda_xml_assets=True,
+        )
         try:
             _attest_locked_runtime(root, run, probe)
+            if probe.legacy_asset_compatibility is None:
+                raise ForensicError("candidate F03 did not provision the locked legacy Panda XML asset layer")
+            write_forensic_json(directory / "legacy_panda_visual_asset_compatibility.json",
+                                {"scientific_evidence": False, **probe.legacy_asset_compatibility}, run.directory)
         finally:
             probe.close()
         transition_rows, transition_summary = legacy_transition_mismatch(
             paths["legacy_hdf5"],
-            lambda: RobosuiteAdapter.build(metadata, observation_keys=tuple(keys)),
+            lambda: RobosuiteAdapter.build(
+                metadata, observation_keys=tuple(keys), enable_legacy_panda_xml_assets=True,
+            ),
             repetitions=int(lock["same_runtime_replicas"]), trajectory_ids=split["validation"],
         )
         assert_validation_rows(transition_rows, split["validation"])
