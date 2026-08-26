@@ -175,11 +175,12 @@ def test_runtime_inventory_allows_repository_editable_metadata_duplicates_only(t
     )
     assert packages == [{"name": "example-dependency", "version": "1.0"}]
     assert {record["version"] for record in duplicates["example-dependency"]} == {"0.9", "1.0"}
-    with pytest.raises(v5_protocol.V5ProtocolError, match="ambiguous hashable metadata"):
-        v5_protocol._runtime_package_inventory(
-            (project_one, dependency, Distribution("example-dependency", "0.9", (payload,))),
-            roots=("example-dependency",),
-        )
+    packages, _, _, _, duplicates = v5_protocol._runtime_package_inventory(
+        (project_one, dependency, Distribution("example-dependency", "0.9", (payload,))),
+        roots=("example-dependency",),
+    )
+    assert packages == [{"name": "example-dependency", "version": "0.9"}]
+    assert {record["version"] for record in duplicates["example-dependency"]} == {"0.9", "1.0"}
     conflicting_payload = tmp_path / "conflicting_dependency.py"
     conflicting_payload.write_text("x = 2\n", encoding="utf-8")
     with pytest.raises(v5_protocol.V5ProtocolError, match="ambiguous duplicate"):

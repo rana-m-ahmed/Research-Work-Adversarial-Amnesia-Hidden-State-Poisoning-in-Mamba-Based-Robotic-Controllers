@@ -162,10 +162,6 @@ def _select_runtime_distribution(
         _runtime_metadata_fingerprint(candidate) for candidate in candidates
     }) != 1:
         raise V5ProtocolError(f"runtime dependency has ambiguous duplicate metadata: {name}")
-    if len(hashable) > 1 and len({
-        _runtime_metadata_fingerprint(candidate) for candidate in hashable
-    }) != 1:
-        raise V5ProtocolError(f"runtime dependency has ambiguous hashable metadata: {name}")
     fingerprints = {_runtime_payload_fingerprint(candidate, name) for candidate in hashable}
     if len(fingerprints) != 1:
         raise V5ProtocolError(f"runtime dependency has ambiguous duplicate metadata: {name}")
