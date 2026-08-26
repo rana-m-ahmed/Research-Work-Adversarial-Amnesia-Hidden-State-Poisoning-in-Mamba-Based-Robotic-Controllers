@@ -28,6 +28,8 @@ PINNED_RUNTIME = {
 }
 EXPECTED_GPU_MODEL = "Tesla T4"
 EXPECTED_GPU_COUNT = 2
+PROJECT_DISTRIBUTION = "hispa-robotics"
+PROJECT_VERSION = "3.1.0"
 _RUNTIME_HASH_EXCLUDED = frozenset({"runtime_hash", "captured_utc"})
 
 
@@ -75,46 +77,38 @@ def _adjudication(f05_run: Path) -> dict[str, Any]:
     return decision
 
 
-def validate_runtime_manifest(path: Path) -> dict[str, Any]:
-    value = _json(path, "prospective runtime manifest")
-    for key, expected in PINNED_RUNTIME.items():
-        if value.get(key) != expected:
-            raise V5ProtocolError(f"prospective runtime manifest does not pin {key}")
-    required = ("python_version", "pytorch_version", "cuda_runtime", "gpu_model",
-                "gpu_driver_inventory", "os", "packages", "package_hashes", "runtime_hash")
-    if any(key not in value for key in required):
-        raise V5ProtocolError("prospective runtime manifest is incomplete")
-    if not isinstance(value["packages"], list) or not value["packages"]:
-        raise V5ProtocolError("prospective runtime package inventory is empty")
-    if not isinstance(value["package_hashes"], dict) or not value["package_hashes"]:
-        raise V5ProtocolError("prospective runtime package hashes are empty")
-    if (not isinstance(value["gpu_model"], list) or len(value["gpu_model"]) != EXPECTED_GPU_COUNT
-            or set(value["gpu_model"]) != {EXPECTED_GPU_MODEL}
-            or not isinstance(value["gpu_driver_inventory"], list)
-            or len(value["gpu_driver_inventory"]) != EXPECTED_GPU_COUNT):
-        raise V5ProtocolError("prospective runtime must use exactly two Tesla T4 GPUs")
-    claimed = value["runtime_hash"]
-    actual = canonical_json_hash({
-        key: item for key, item in value.items() if key not in _RUNTIME_HASH_EXCLUDED
-    })
-    if claimed != actual:
-        raise V5ProtocolError("prospective runtime hash does not match canonical runtime contents")
-    return value
+def _project_metadata_hash(distribution: importlib.metadata.Distribution) -> str:
+    """Hash editable-install metadata without treating its path as runtime identity."""
+    digest = hashlib.sha256()
+    for name in ("METADATA", "direct_url.json", "top_level.txt"):
+        value = distribution.read_text(name)
+        digest.update(name.encode("utf-8"))
+        digest.update(b"\0")
+        digest.update((value or "UNRESOLVED").encode("utf-8"))
+        digest.update(b"\n")
+    return digest.hexdigest()
 
 
-def capture_runtime_manifest(destination: Path) -> dict[str, Any]:
-    if destination.exists():
-        raise V5ProtocolError("refusing to overwrite a prospective runtime manifest")
+def _runtime_package_inventory(
+    distributions: Any,
+) -> tuple[list[dict[str, str]], dict[str, str], dict[str, str | None], dict[str, Any]]:
+    """Hash third-party distributions while binding project code through Git and import precedence."""
     packages: list[dict[str, str]] = []
     package_hashes: dict[str, str] = {}
     direct_revisions: dict[str, str | None] = {}
-    for distribution in importlib.metadata.distributions():
+    project_metadata_hashes: list[str] = []
+    for distribution in distributions:
         name = str(distribution.metadata.get("Name") or "").strip().lower().replace("_", "-")
         if not name:
             raise V5ProtocolError("installed distribution has no canonical package name")
         version = str(distribution.version)
+        if name == PROJECT_DISTRIBUTION:
+            if version != PROJECT_VERSION:
+                raise V5ProtocolError("repository package metadata does not match the locked project version")
+            project_metadata_hashes.append(_project_metadata_hash(distribution))
+            continue
         if name in package_hashes:
-            raise V5ProtocolError(f"duplicate installed distribution identity: {name}")
+            raise V5ProtocolError(f"duplicate third-party distribution identity: {name}")
         files = distribution.files
         if files is None:
             raise V5ProtocolError(f"installed distribution has no hashable file inventory: {name}")
@@ -136,6 +130,74 @@ def capture_runtime_manifest(destination: Path) -> dict[str, Any]:
             except json.JSONDecodeError as error:
                 raise V5ProtocolError(f"{name} direct source metadata is malformed") from error
             direct_revisions[name] = direct_value.get("vcs_info", {}).get("commit_id")
+    if not project_metadata_hashes:
+        raise V5ProtocolError("repository package metadata is missing after editable installation")
+    project_binding = {
+        "distribution": PROJECT_DISTRIBUTION,
+        "version": PROJECT_VERSION,
+        "metadata_record_count": len(project_metadata_hashes),
+        "metadata_hashes": sorted(project_metadata_hashes),
+        "code_binding": "protocol-lock audit repository_commit plus repository/src import precedence",
+    }
+    return packages, package_hashes, direct_revisions, project_binding
+
+
+def _assert_project_import_precedence() -> str:
+    import hispa
+
+    expected = Path(__file__).resolve().parents[3] / "src"
+    module = Path(hispa.__file__).resolve()
+    try:
+        return module.relative_to(expected.resolve()).as_posix()
+    except ValueError as error:
+        raise V5ProtocolError("hispa must import from this repository's src directory") from error
+
+
+def validate_runtime_manifest(path: Path) -> dict[str, Any]:
+    value = _json(path, "prospective runtime manifest")
+    for key, expected in PINNED_RUNTIME.items():
+        if value.get(key) != expected:
+            raise V5ProtocolError(f"prospective runtime manifest does not pin {key}")
+    required = ("python_version", "pytorch_version", "cuda_runtime", "gpu_model",
+                "gpu_driver_inventory", "os", "packages", "package_hashes", "runtime_hash")
+    if any(key not in value for key in required):
+        raise V5ProtocolError("prospective runtime manifest is incomplete")
+    if not isinstance(value["packages"], list) or not value["packages"]:
+        raise V5ProtocolError("prospective runtime package inventory is empty")
+    if not isinstance(value["package_hashes"], dict) or not value["package_hashes"]:
+        raise V5ProtocolError("prospective runtime package hashes are empty")
+    project = value.get("project_source_binding")
+    if (not isinstance(project, dict)
+            or project.get("distribution") != PROJECT_DISTRIBUTION
+            or project.get("version") != PROJECT_VERSION
+            or not isinstance(project.get("metadata_record_count"), int)
+            or project["metadata_record_count"] < 1
+            or not isinstance(project.get("metadata_hashes"), list)
+            or len(project["metadata_hashes"]) != project["metadata_record_count"]
+            or any(not isinstance(item, str) or len(item) != 64 for item in project["metadata_hashes"])
+            or project.get("code_binding") != "protocol-lock audit repository_commit plus repository/src import precedence"):
+        raise V5ProtocolError("prospective runtime project-source binding is incomplete")
+    if (not isinstance(value["gpu_model"], list) or len(value["gpu_model"]) != EXPECTED_GPU_COUNT
+            or set(value["gpu_model"]) != {EXPECTED_GPU_MODEL}
+            or not isinstance(value["gpu_driver_inventory"], list)
+            or len(value["gpu_driver_inventory"]) != EXPECTED_GPU_COUNT):
+        raise V5ProtocolError("prospective runtime must use exactly two Tesla T4 GPUs")
+    claimed = value["runtime_hash"]
+    actual = canonical_json_hash({
+        key: item for key, item in value.items() if key not in _RUNTIME_HASH_EXCLUDED
+    })
+    if claimed != actual:
+        raise V5ProtocolError("prospective runtime hash does not match canonical runtime contents")
+    return value
+
+
+def capture_runtime_manifest(destination: Path) -> dict[str, Any]:
+    if destination.exists():
+        raise V5ProtocolError("refusing to overwrite a prospective runtime manifest")
+    _assert_project_import_precedence()
+    packages, package_hashes, direct_revisions, project_binding = _runtime_package_inventory(
+        importlib.metadata.distributions()
+    )
     package_versions = {item["name"]: item["version"] for item in packages}
     if package_versions.get("mujoco") != PINNED_RUNTIME["mujoco_version"]:
         raise V5ProtocolError("installed MuJoCo does not match the prospective lock")
@@ -173,6 +235,7 @@ def capture_runtime_manifest(destination: Path) -> dict[str, Any]:
         "packages": sorted(packages, key=lambda item: item["name"]),
         "package_hashes": dict(sorted(package_hashes.items())),
         "source_revisions": direct_revisions,
+        "project_source_binding": project_binding,
     }
     value["runtime_hash"] = canonical_json_hash({
         key: item for key, item in value.items() if key not in _RUNTIME_HASH_EXCLUDED

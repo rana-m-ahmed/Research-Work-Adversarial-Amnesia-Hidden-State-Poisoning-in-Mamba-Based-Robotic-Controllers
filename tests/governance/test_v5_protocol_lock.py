@@ -93,6 +93,13 @@ def test_runtime_identity_hash_excludes_capture_time_but_detects_runtime_drift(t
         "os": "Linux",
         "packages": [{"name": "mujoco", "version": "3.2.3"}],
         "package_hashes": {"mujoco": "a" * 64},
+        "project_source_binding": {
+            "distribution": "hispa-robotics",
+            "version": "3.1.0",
+            "metadata_record_count": 2,
+            "metadata_hashes": ["b" * 64, "c" * 64],
+            "code_binding": "protocol-lock audit repository_commit plus repository/src import precedence",
+        },
     }
     manifest["runtime_hash"] = canonical_json_hash({
         key: value for key, value in manifest.items() if key not in {"runtime_hash", "captured_utc"}
@@ -114,6 +121,32 @@ def test_runtime_identity_hash_excludes_capture_time_but_detects_runtime_drift(t
     atomic_json_write(path, manifest)
     with pytest.raises(v5_protocol.V5ProtocolError, match="exactly two Tesla T4"):
         v5_protocol.validate_runtime_manifest(path)
+
+
+def test_runtime_inventory_allows_repository_editable_metadata_duplicates_only(tmp_path: Path) -> None:
+    payload = tmp_path / "dependency.py"; payload.write_text("x = 1\n", encoding="utf-8")
+
+    class Distribution:
+        def __init__(self, name: str, version: str, files: tuple[Path, ...] | None) -> None:
+            self.metadata = {"Name": name}; self.version = version; self.files = files
+        def read_text(self, name: str) -> str | None:
+            return "metadata" if name == "METADATA" else None
+        def locate_file(self, relative: Path) -> Path:
+            return relative
+
+    project_one = Distribution("hispa-robotics", "3.1.0", None)
+    project_two = Distribution("hispa-robotics", "3.1.0", None)
+    dependency = Distribution("example-dependency", "1.0", (payload,))
+    packages, hashes, revisions, binding = v5_protocol._runtime_package_inventory(
+        (project_one, project_two, dependency)
+    )
+    assert packages == [{"name": "example-dependency", "version": "1.0"}]
+    assert set(hashes) == {"example-dependency"} and revisions == {}
+    assert binding["metadata_record_count"] == 2
+    with pytest.raises(v5_protocol.V5ProtocolError, match="duplicate third-party"):
+        v5_protocol._runtime_package_inventory((project_one, dependency, dependency))
+    with pytest.raises(v5_protocol.V5ProtocolError, match="locked project version"):
+        v5_protocol._runtime_package_inventory((Distribution("hispa-robotics", "0.1", None), dependency))
 
 
 def test_protocol_lock_rejects_wrong_or_preexisting_audit_path(
@@ -231,5 +264,6 @@ def test_protocol_lock_notebook_is_output_free_self_contained_and_stops_before_t
     assert "stage='runtime-capture'" in source and "stage='protocol-lock'" in source
     assert "RESUME: using the already committed, hash-valid prospective runtime" in source
     assert "ls-files', '--error-unmatch', 'governance/v5/runtime_manifest.json'" in source
+    assert "hispa must import from the cloned repository source" in source
     assert "collector_training_authorized'] is not False" in source
     assert "collection_authorized'] is not False" in source

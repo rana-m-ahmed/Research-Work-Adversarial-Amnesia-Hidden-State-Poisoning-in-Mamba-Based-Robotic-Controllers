@@ -72,6 +72,11 @@ subprocess.run([
     'git+https://github.com/ARISE-Initiative/robomimic.git@{ROBOMIMIC_COMMIT}',
 ], check=True)
 os.chdir(ROOT); sys.path.insert(0, str(ROOT / 'src'))
+import hispa
+try:
+    Path(hispa.__file__).resolve().relative_to((ROOT / 'src').resolve())
+except ValueError as error:
+    raise RuntimeError('hispa must import from the cloned repository source') from error
 SOURCE_COMMIT = subprocess.run(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True, capture_output=True, check=True).stdout.strip()'''
 
     preflight = '''from hispa.cli.validate_repository import main as validate_repository
