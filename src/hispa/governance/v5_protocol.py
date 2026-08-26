@@ -26,6 +26,8 @@ PINNED_RUNTIME = {
     "robomimic_commit": "7c66e7a41b5d9dcc905b1a68346bfee1b49b79c9",
     "mujoco_version": "3.2.3",
 }
+EXPECTED_GPU_MODEL = "Tesla T4"
+EXPECTED_GPU_COUNT = 2
 _RUNTIME_HASH_EXCLUDED = frozenset({"runtime_hash", "captured_utc"})
 
 
@@ -78,14 +80,19 @@ def validate_runtime_manifest(path: Path) -> dict[str, Any]:
     for key, expected in PINNED_RUNTIME.items():
         if value.get(key) != expected:
             raise V5ProtocolError(f"prospective runtime manifest does not pin {key}")
-    required = ("python_version", "pytorch_version", "cuda_runtime", "gpu_model", "os",
-                "packages", "package_hashes", "runtime_hash")
+    required = ("python_version", "pytorch_version", "cuda_runtime", "gpu_model",
+                "gpu_driver_inventory", "os", "packages", "package_hashes", "runtime_hash")
     if any(key not in value for key in required):
         raise V5ProtocolError("prospective runtime manifest is incomplete")
     if not isinstance(value["packages"], list) or not value["packages"]:
         raise V5ProtocolError("prospective runtime package inventory is empty")
     if not isinstance(value["package_hashes"], dict) or not value["package_hashes"]:
         raise V5ProtocolError("prospective runtime package hashes are empty")
+    if (not isinstance(value["gpu_model"], list) or len(value["gpu_model"]) != EXPECTED_GPU_COUNT
+            or set(value["gpu_model"]) != {EXPECTED_GPU_MODEL}
+            or not isinstance(value["gpu_driver_inventory"], list)
+            or len(value["gpu_driver_inventory"]) != EXPECTED_GPU_COUNT):
+        raise V5ProtocolError("prospective runtime must use exactly two Tesla T4 GPUs")
     claimed = value["runtime_hash"]
     actual = canonical_json_hash({
         key: item for key, item in value.items() if key not in _RUNTIME_HASH_EXCLUDED
@@ -140,8 +147,11 @@ def capture_runtime_manifest(destination: Path) -> dict[str, Any]:
         import torch
     except ImportError as error:
         raise V5ProtocolError("prospective runtime capture requires PyTorch") from error
-    if not torch.cuda.is_available() or torch.cuda.device_count() < 1:
-        raise V5ProtocolError("prospective runtime capture requires the locked CUDA GPU runtime")
+    if not torch.cuda.is_available() or torch.cuda.device_count() != EXPECTED_GPU_COUNT:
+        raise V5ProtocolError("prospective runtime capture requires exactly two Tesla T4 GPUs")
+    gpu_models = [torch.cuda.get_device_name(index) for index in range(torch.cuda.device_count())]
+    if set(gpu_models) != {EXPECTED_GPU_MODEL}:
+        raise V5ProtocolError("prospective runtime capture requires Tesla T4 GPUs")
     driver = subprocess.run(
         ["nvidia-smi", "--query-gpu=index,name,driver_version", "--format=csv,noheader"],
         text=True, capture_output=True,
@@ -157,7 +167,7 @@ def capture_runtime_manifest(destination: Path) -> dict[str, Any]:
         "pytorch_version": torch.__version__,
         "cuda_runtime": torch.version.cuda,
         "cudnn_version": torch.backends.cudnn.version(),
-        "gpu_model": [torch.cuda.get_device_name(index) for index in range(torch.cuda.device_count())],
+        "gpu_model": gpu_models,
         "gpu_driver_inventory": driver.stdout.strip().splitlines(),
         "os": platform.platform(),
         "packages": sorted(packages, key=lambda item: item["name"]),

@@ -89,6 +89,7 @@ def test_runtime_identity_hash_excludes_capture_time_but_detects_runtime_drift(t
         "pytorch_version": "2.10.0+cu128",
         "cuda_runtime": "12.8",
         "gpu_model": ["Tesla T4", "Tesla T4"],
+        "gpu_driver_inventory": ["0, Tesla T4, 580.159.04", "1, Tesla T4, 580.159.04"],
         "os": "Linux",
         "packages": [{"name": "mujoco", "version": "3.2.3"}],
         "package_hashes": {"mujoco": "a" * 64},
@@ -104,6 +105,14 @@ def test_runtime_identity_hash_excludes_capture_time_but_detects_runtime_drift(t
     manifest["cuda_runtime"] = "12.7"
     atomic_json_write(path, manifest)
     with pytest.raises(v5_protocol.V5ProtocolError, match="runtime hash"):
+        v5_protocol.validate_runtime_manifest(path)
+    manifest["cuda_runtime"] = "12.8"
+    manifest["gpu_model"] = ["Tesla T4"]
+    manifest["runtime_hash"] = canonical_json_hash({
+        key: value for key, value in manifest.items() if key not in {"runtime_hash", "captured_utc"}
+    })
+    atomic_json_write(path, manifest)
+    with pytest.raises(v5_protocol.V5ProtocolError, match="exactly two Tesla T4"):
         v5_protocol.validate_runtime_manifest(path)
 
 
