@@ -1,0 +1,69 @@
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+from hispa.governance.v5_delivery import REPOSITORY_URL
+from hispa.training.v5_data import BOOTSTRAP_MANIFEST_SHA256, DERIVED_DATASET_SHA256
+
+
+ROOT = Path(__file__).resolve().parents[2]
+NOTEBOOKS = {
+    "KAGGLE_V5_COLLECTOR_TRAINING.ipynb": ("train", "collector_training"),
+    "KAGGLE_V5_COLLECTOR_QUALIFICATION.ipynb": ("qualify", "collector_qualification"),
+    "KAGGLE_V5_DATASET_COLLECTION.ipynb": ("collect", "collection"),
+}
+
+
+@pytest.mark.parametrize(("name", "contract"), NOTEBOOKS.items())
+def test_v5_notebook_is_output_free_self_contained_and_pushes_only_its_stage(
+    name: str,
+    contract: tuple[str, str],
+) -> None:
+    command, stage = contract
+    path = ROOT / "notebooks/prospective" / name
+    notebook = json.loads(path.read_text(encoding="utf-8"))
+    code = [cell for cell in notebook["cells"] if cell["cell_type"] == "code"]
+    assert code and all(
+        cell["execution_count"] is None and cell["outputs"] == [] for cell in code
+    )
+    for cell in code:
+        compile("".join(cell["source"]), f"{name}:cell", "exec")
+    source = "\n".join("".join(cell["source"]) for cell in code)
+    assert REPOSITORY_URL in source and "GITHUB_TOKEN" in source
+    assert "merge','--ff-only'" in source and "git pull" not in source.lower()
+    assert "force" not in source.lower() and "rebase" not in source.lower()
+    assert DERIVED_DATASET_SHA256 in source and BOOTSTRAP_MANIFEST_SHA256 in source
+    assert "mujoco==3.2.3" in source
+    assert "51cc01785bab80ffeed20da15e67d7dd4140e76a" in source
+    assert "7c66e7a41b5d9dcc905b1a68346bfee1b49b79c9" in source
+    assert f"stage='{stage}'" in source and f"'{command}'" in source
+    assert "push_v5_evidence" in source and "parse_cli_result" in source
+    assert "FileLink" in source and "test_access_authorized" in source
+    assert "C:\\Users" not in source and "D:\\research" not in source
+
+
+def test_training_notebook_runs_two_attempt_workflow_without_old_v4_notebooks() -> None:
+    source = (
+        ROOT / "notebooks/prospective/KAGGLE_V5_COLLECTOR_TRAINING.ipynb"
+    ).read_text(encoding="utf-8")
+    assert "hispa-v5-prospective-collector-training" in source
+    assert (
+        "route_b_repilot" not in source
+        and "01a_train_bootstrap_collector" not in source
+    )
+
+
+def test_qualification_and_collection_support_hash_checked_private_training_zip() -> (
+    None
+):
+    for name in (
+        "KAGGLE_V5_COLLECTOR_QUALIFICATION.ipynb",
+        "KAGGLE_V5_DATASET_COLLECTION.ipynb",
+    ):
+        source = (ROOT / "notebooks/prospective" / name).read_text(encoding="utf-8")
+        assert "hispa-v5-prospective-collector-training.zip" in source
+        assert "selected_collector.pth" in source and "CHECKPOINT_HASH" in source
+        assert "unsafe member" in source

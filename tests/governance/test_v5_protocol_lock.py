@@ -133,6 +133,69 @@ def test_runtime_identity_hash_excludes_capture_time_but_detects_runtime_drift(t
         v5_protocol.validate_runtime_manifest(path)
 
 
+def test_current_runtime_attestation_detects_executing_package_drift(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    packages = [{"name": "numpy", "version": "2.0.2"}]
+    package_hashes = {"numpy": "a" * 64}
+    revisions = {
+        "robosuite": v5_protocol.PINNED_RUNTIME["robosuite_commit"],
+        "robomimic": v5_protocol.PINNED_RUNTIME["robomimic_commit"],
+    }
+    binding = {"distribution": "hispa-robotics"}
+    duplicates: dict[str, object] = {}
+    driver_lines = ["0, Tesla T4, 580.159.04", "1, Tesla T4, 580.159.04"]
+    fake_torch = SimpleNamespace(
+        __version__="2.10.0+cu128",
+        version=SimpleNamespace(cuda="12.8"),
+        cuda=SimpleNamespace(
+            is_available=lambda: True,
+            device_count=lambda: 2,
+            get_device_name=lambda index: "Tesla T4",
+        ),
+        backends=SimpleNamespace(cudnn=SimpleNamespace(version=lambda: 91002)),
+    )
+    current = {
+        "python_version": v5_protocol.sys.version,
+        "pytorch_version": fake_torch.__version__,
+        "cuda_runtime": "12.8",
+        "cudnn_version": 91002,
+        "gpu_model": ["Tesla T4", "Tesla T4"],
+        "gpu_driver_inventory": driver_lines,
+        "os": "LOCKED_OS",
+        "packages": packages,
+        "package_hashes": package_hashes,
+        "source_revisions": revisions,
+        "project_source_binding": binding,
+        "duplicate_distribution_records": duplicates,
+        "package_inventory_scope": "resolved_transitive_closure_of_runtime_roots",
+        "runtime_root_distributions": list(v5_protocol.RUNTIME_ROOT_DISTRIBUTIONS),
+    }
+    locked = current | {"runtime_hash": "f" * 64}
+    monkeypatch.setattr(v5_protocol, "validate_runtime_manifest", lambda path: locked)
+    monkeypatch.setattr(v5_protocol, "_assert_project_import_precedence", lambda: "hispa/__init__.py")
+    monkeypatch.setattr(
+        v5_protocol,
+        "_runtime_package_inventory",
+        lambda distributions: (packages, package_hashes, revisions, binding, duplicates),
+    )
+    monkeypatch.setattr(v5_protocol.importlib.metadata, "distributions", lambda: ())
+    monkeypatch.setattr(v5_protocol.platform, "platform", lambda: "LOCKED_OS")
+    monkeypatch.setitem(v5_protocol.sys.modules, "torch", fake_torch)
+    monkeypatch.setattr(
+        v5_protocol.subprocess,
+        "run",
+        lambda *args, **kwargs: SimpleNamespace(
+            returncode=0, stdout="\n".join(driver_lines)
+        ),
+    )
+    result = v5_protocol.attest_current_runtime(Path("runtime.json"))
+    assert result["decision"] == "RUNTIME_ATTESTED"
+    locked["package_hashes"] = {"numpy": "b" * 64}
+    with pytest.raises(v5_protocol.V5ProtocolError, match="package_hashes"):
+        v5_protocol.attest_current_runtime(Path("runtime.json"))
+
+
 def test_runtime_inventory_allows_repository_editable_metadata_duplicates_only(tmp_path: Path) -> None:
     payload = tmp_path / "dependency.py"; payload.write_text("x = 1\n", encoding="utf-8")
 
