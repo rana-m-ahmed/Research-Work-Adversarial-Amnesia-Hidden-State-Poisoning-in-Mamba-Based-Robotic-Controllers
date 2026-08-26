@@ -16,13 +16,13 @@ import numpy as np
 
 from hispa.artifacts.records import canonical_json_hash, sha256_file
 from hispa.cli.result import emit_cli_result
-from hispa.forensics.adjudication import REQUIRED_HYPOTHESES, adjudicate
+from hispa.forensics.adjudication import REQUIRED_HYPOTHESES, adjudicate, adjudicate_revision
 from hispa.forensics.delivery import push_forensic_run
 from hispa.forensics.firewall import (
-    ForensicError, ForensicRun, audit_hash_ledger, atomic_text, write_forensic_json,
+    ForensicError, ForensicRun, audit_hash_ledger, atomic_gzip_text, atomic_text, write_forensic_json,
 )
 from hispa.forensics.hybrid import (
-    action_target_support, legacy_transition_mismatch, observation_shift_rows, reconstruct_selection_from_log,
+    action_target_support, classify_candidate_mismatch, legacy_transition_mismatch, observation_shift_rows, reconstruct_selection_from_log,
     recompute_checkpoint_validation_loss, selection_curve_from_log,
 )
 from hispa.forensics.inference import first_divergence, run_fixed_sequence, stateless_repeat
@@ -617,6 +617,106 @@ def hybrid_audit(root: Path, legacy: Path, derived: Path, training_log: Path, sc
             "run_directory": str(run.directory)}
 
 
+def candidate_hybrid_audit(root: Path, legacy: Path, derived: Path, bootstrap_manifest: Path,
+                           collector_bundle: Path, run_id: str | None) -> dict[str, Any]:
+    """Run candidate F03 without substituting the cohort for historical v4 evidence."""
+    from hispa.collection.runtime_guard import locked_environment_metadata
+    from hispa.environment.phase2 import RobosuiteAdapter
+    from hispa.forensics.candidate import (
+        assert_validation_rows, candidate_split, gmm_validation_diagnostics, validate_candidate_inputs,
+    )
+    from hispa.governance.repilot import load_locked_json
+
+    run = ForensicRun.create(root, run_id, "python -m hispa.cli.collector_forensics candidate-hybrid-audit")
+    with tempfile.TemporaryDirectory(prefix="hispa-candidate-f03-") as temporary:
+        bundle = _materialize_bundle(
+            collector_bundle, Path(temporary), allow_policy_compatible=True,
+        )
+        lock, paths = validate_candidate_inputs(
+            root, checkpoint=bundle / "collector_policy.pth",
+            frozen_config=bundle / "frozen_bc_rnn_config.json",
+            training_log=bundle / "collector_training.log",
+            training_provenance=bundle / "collector_training_provenance.json",
+            derived_hdf5=derived, bootstrap_manifest=bootstrap_manifest, legacy_hdf5=legacy,
+        )
+        split = candidate_split(paths["bootstrap_manifest"])
+        print("FORENSIC_PROGRESS stage=candidate_inputs_and_split_validated", flush=True)
+        manifest_payload = json.loads(paths["bootstrap_manifest"].read_text(encoding="utf-8"))
+        keys = manifest_payload.get("machine_generated_observation_keys")
+        if not isinstance(keys, list) or len(keys) != 11 or len(set(keys)) != 11:
+            raise ForensicError("candidate F03 requires the machine-generated 11-family observation contract")
+        directory = run.subdirectory("candidate_hybrid")
+        write_forensic_json(directory / "input_lock_attestation.json", {
+            "schema_version": "route-b-candidate-input-attestation/v1", "scientific_evidence": False,
+            "cohort_id": lock["cohort_id"], "locked_hashes": {key: value for key, value in lock.items() if key.endswith("_sha256")},
+            "historical_v4_substitution": False, "locked_test_values_accessed": False,
+            "train_trajectory_count": len(split["train"]), "validation_trajectory_count": len(split["validation"]),
+        }, run.directory)
+        shifts = observation_shift_rows(paths["legacy_hdf5"], paths["derived_hdf5"], keys, split["train"])
+        write_flat_csv(directory / "descriptive_training_observation_shift.csv", shifts)
+        write_forensic_json(directory / "action_target_support.json",
+                            action_target_support(paths["derived_hdf5"], split["train"]), run.directory)
+        print("FORENSIC_PROGRESS stage=training_only_support_analysis_complete", flush=True)
+        metadata = locked_environment_metadata(load_locked_json(root, "runtime_lock.json"),
+                                               load_locked_json(root, "controller_lock.json"))
+        probe = RobosuiteAdapter.build(metadata, observation_keys=tuple(keys))
+        try:
+            _attest_locked_runtime(root, run, probe)
+        finally:
+            probe.close()
+        transition_rows, transition_summary = legacy_transition_mismatch(
+            paths["legacy_hdf5"],
+            lambda: RobosuiteAdapter.build(metadata, observation_keys=tuple(keys)),
+            repetitions=int(lock["same_runtime_replicas"]), trajectory_ids=split["validation"],
+        )
+        assert_validation_rows(transition_rows, split["validation"])
+        mismatch = classify_candidate_mismatch(
+            transition_summary, minimum_transitions=int(lock["minimum_transition_count"]),
+        )
+        write_flat_csv(directory / "validation_transition_mismatch.csv", transition_rows)
+        write_forensic_json(directory / "validation_transition_summary.json",
+                            transition_summary | {"candidate_classification": mismatch}, run.directory)
+        print("FORENSIC_PROGRESS stage=three_replica_validation_transitions_complete", flush=True)
+        validation = run.subdirectory("candidate_validation_loss")
+        loss_rows, loss = recompute_checkpoint_validation_loss(
+            paths["checkpoint"], paths["derived_hdf5"], epoch=int(lock["selected_epoch"]),
+            expected_value=float(lock["retained_validation_loss"]),
+        )
+        assert_validation_rows(loss_rows, split["validation"])
+        write_flat_csv(validation / "validation_loss_per_trajectory.csv", loss_rows)
+        ordered_losses = sorted((float(row["loss"]) for row in loss_rows), reverse=True)
+        total_loss = sum(ordered_losses)
+        concentration = {
+            "top_1_fraction": ordered_losses[0] / total_loss if total_loss else None,
+            "top_5_fraction": sum(ordered_losses[:5]) / total_loss if total_loss else None,
+            "maximum_to_median_ratio": ordered_losses[0] / max(float(np.median(ordered_losses)), np.finfo(float).tiny),
+        }
+        write_forensic_json(validation / "dynamic_loss_reconstruction.json",
+                            loss | {"loss_concentration": concentration}, run.directory)
+        print("FORENSIC_PROGRESS stage=dynamic_validation_loss_reconstructed", flush=True)
+        gmm_rows, gmm_summary = gmm_validation_diagnostics(
+            paths["checkpoint"], paths["derived_hdf5"], split["validation"],
+        )
+        write_flat_csv(validation / "gmm_validation_diagnostics.csv", gmm_rows)
+        write_forensic_json(validation / "gmm_validation_summary.json", gmm_summary, run.directory)
+        print("FORENSIC_PROGRESS stage=gmm_diagnostics_complete", flush=True)
+        decision = {
+            "schema_version": "route-b-candidate-f03-decision/v1", "scientific_evidence": False,
+            "cohort_id": lock["cohort_id"], "hybrid_mismatch": mismatch["classification"],
+            "loss_reconstruction": "PASS" if loss["reconstruction_passed"] else "MISMATCH",
+            "candidate_valid": (mismatch["classification"] in {"SMALL", "SUBSTANTIAL"}
+                                and loss["reconstruction_passed"]),
+            "observation_shift_used_for_route_decision": False, "locked_test_values_accessed": False,
+            "historical_v4_modified": False, "authorizes_collection": False,
+        }
+        write_forensic_json(directory / "candidate_f03_decision.json", decision, run.directory)
+    run.finalize("COMPLETE")
+    return {"status": "COMPLETE",
+            "scientific_evidence": False, "run_id": run.run_id,
+            "hybrid_mismatch": decision["hybrid_mismatch"], "loss_reconstruction": decision["loss_reconstruction"],
+            "run_directory": str(run.directory)}
+
+
 def simulator_forensics(root: Path, canary_bundle: Path, collector_bundle: Path,
                         private_states: Path, run_id: str | None) -> dict[str, Any]:
     run = ForensicRun.create(root, run_id, "python -m hispa.cli.collector_forensics simulator-forensics")
@@ -701,6 +801,60 @@ def prepare_mitigations(root: Path, run_id: str | None) -> dict[str, Any]:
             "run_directory": str(run.directory)}
 
 
+def causal_ablations(root: Path, collector_bundle: Path, private_states: Path,
+                     run_id: str | None) -> dict[str, Any]:
+    """Execute candidate F04 against the exact checkpoint and exposed v4 states."""
+    from hispa.collection.runtime_guard import locked_environment_metadata
+    from hispa.environment.phase2 import RobosuiteAdapter
+    from hispa.forensics.causal import run_causal_ablations
+    from hispa.governance.repilot import load_locked_json
+
+    run = ForensicRun.create(root, run_id, "python -m hispa.cli.collector_forensics causal-ablations")
+    if sha256_file(private_states) != EXPECTED_V4_QUALIFICATION_STATES_SHA256:
+        raise ForensicError("F04 private states differ from the exposed v4 diagnostic state set")
+    states = _load_private_states(private_states)
+    identity = _forensic_bundle_identity(collector_bundle, allow_policy_compatible=True)
+    with tempfile.TemporaryDirectory(prefix="hispa-f04-bundle-") as temporary:
+        materialized = _materialize_bundle(collector_bundle, Path(temporary), allow_policy_compatible=True)
+        frozen = json.loads((materialized / "frozen_bc_rnn_config.json").read_text(encoding="utf-8"))
+        keys = tuple(frozen["observation"]["modalities"]["obs"]["low_dim"])
+        if len(keys) != 11 or len(set(keys)) != 11:
+            raise ForensicError("F04 checkpoint configuration does not expose the generated 11-family schema")
+        metadata = locked_environment_metadata(load_locked_json(root, "runtime_lock.json"),
+                                               load_locked_json(root, "controller_lock.json"))
+        probe = RobosuiteAdapter.build(metadata, observation_keys=keys)
+        try:
+            _attest_locked_runtime(root, run, probe)
+        finally:
+            probe.close()
+        rows, snapshots, result = run_causal_ablations(
+            lambda: RobosuiteAdapter.build(metadata, observation_keys=keys),
+            lambda: InstrumentedRobomimicPolicy(materialized / "collector_policy.pth"),
+            states, horizon=400, repetitions=2,
+            progress=lambda message: print(f"FORENSIC_PROGRESS {message}", flush=True),
+        )
+    directory = run.subdirectory("causal_ablations")
+    write_forensic_json(directory / "collector_bundle_identity.json", {"scientific_evidence": False, **identity},
+                        run.directory)
+    for condition in sorted({str(row["condition"]) for row in rows}):
+        selected = [row for row in rows if row["condition"] == condition]
+        atomic_gzip_text(directory / f"{condition}.jsonl.gz", "".join(
+            json.dumps(row, sort_keys=True, separators=(",", ":"), allow_nan=False) + "\n" for row in selected
+        ))
+    atomic_gzip_text(directory / "restorable_rng_snapshots.jsonl.gz", "".join(
+        json.dumps(row, sort_keys=True, separators=(",", ":"), allow_nan=False) + "\n" for row in snapshots
+    ))
+    write_flat_csv(directory / "condition_summary.csv", result["conditions"])
+    write_forensic_json(directory / "causal_conclusions.json", result["conclusions"], run.directory)
+    atomic_text(directory / "F04_REPORT.md",
+                "# Candidate F04 causal ablations\n\nThese are non-scientific exact-checkpoint diagnostics. "
+                "The clipping condition is retained only as an offline counterfactual and is never stepped. "
+                "The immutable v4 decision and every authorization remain unchanged.\n")
+    run.finalize("COMPLETE")
+    return {"status": "COMPLETE", "scientific_evidence": False, "run_id": run.run_id,
+            "run_directory": str(run.directory), **result["conclusions"]}
+
+
 def adjudicate_run(root: Path, hypothesis_file: Path, run_id: str | None) -> dict[str, Any]:
     payload = json.loads(hypothesis_file.read_text(encoding="utf-8"))
     hypotheses = payload.get("hypotheses")
@@ -727,6 +881,58 @@ def adjudicate_run(root: Path, hypothesis_file: Path, run_id: str | None) -> dic
             "run_directory": str(run.directory), "collector_selection": result["collector_selection"]}
 
 
+def adjudicate_revision_run(root: Path, f01_run: Path, f02_run: Path, f03_run: Path,
+                            f04_run: Path, run_id: str | None) -> dict[str, Any]:
+    """Validate four immutable ledgers and issue a non-authorizing revised adjudication."""
+    for path in (f01_run, f02_run, f03_run, f04_run):
+        audit_hash_ledger(path)
+        manifest = json.loads((path / "manifest.json").read_text(encoding="utf-8"))
+        if manifest.get("status") != "COMPLETE" or manifest.get("scientific_evidence") is not False:
+            raise ForensicError(f"forensic prerequisite is not a complete non-scientific run: {path.name}")
+
+    def load(path: Path, relative: str) -> dict[str, Any]:
+        target = path / relative
+        if not target.is_file():
+            raise ForensicError(f"forensic prerequisite lacks {relative}")
+        value = json.loads(target.read_text(encoding="utf-8"))
+        if not isinstance(value, dict):
+            raise ForensicError(f"forensic prerequisite {relative} is malformed")
+        return value
+
+    f01_rng = load(f01_run, "inference/rng_reproducibility.json")
+    f01_distribution = load(f01_run, "static_audit/distribution_semantics.json")
+    f02_summary = load(f02_run, "simulator/closed_loop_summary.json")
+    fixed_text = (f02_run / "simulator/fixed_action_first_divergence.csv").read_text(encoding="utf-8")
+    f03 = load(f03_run, "candidate_hybrid/candidate_f03_decision.json")
+    f04 = load(f04_run, "causal_ablations/causal_conclusions.json")
+    result = adjudicate_revision(
+        f01={"rng": f01_rng, "distribution_semantics": f01_distribution.get("production_inference")},
+        f02={"fixed_action_replay_identical": "NO_FIXED_ACTION_DIVERGENCE" in fixed_text,
+             "closed_loop_divergent_states": f02_summary.get("divergent_state_count")},
+        f03=f03, f04=f04,
+    )
+    run = ForensicRun.create(root, run_id, "python -m hispa.cli.collector_forensics adjudicate-revision")
+    directory = run.subdirectory("adjudication_revision")
+    write_forensic_json(directory / "evidence_run_bindings.json", {
+        "schema_version": "collector-adjudication-revision-bindings/v1", "scientific_evidence": False,
+        "f01_run_id": f01_run.name, "f02_run_id": f02_run.name,
+        "candidate_f03_run_id": f03_run.name, "f04_run_id": f04_run.name,
+        "ledgers_validated": True,
+    }, run.directory)
+    write_forensic_json(directory / "root_cause_adjudication_revision.json", result, run.directory)
+    atomic_text(directory / "F05_REVISED_REPORT.md",
+                "# Revised F05 adjudication\n\nThis adjudication separates historical direct evidence, exact-checkpoint "
+                "replication, candidate-cohort replication, static source evidence, and unresolved claims. "
+                "It does not repair historical training provenance, modify v4, or authorize training or collection.\n")
+    status = "COMPLETE"
+    run.finalize(status, () if result["root_cause_resolved"] and result["candidate_f03_valid"]
+                 else ("causal or candidate evidence remains unresolved; no prospective route authorized",))
+    return {"status": status, "scientific_evidence": False, "run_id": run.run_id,
+            "root_cause_resolved": result["root_cause_resolved"],
+            "prospective_collector_route": result["prospective_collector_route"],
+            "run_directory": str(run.directory)}
+
+
 def audit_run(path: Path) -> dict[str, Any]:
     audit_hash_ledger(path)
     manifest = json.loads((path / "manifest.json").read_text(encoding="utf-8"))
@@ -748,8 +954,11 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("inference-forensics"); p.add_argument("--collector-bundle", type=Path, required=True); p.add_argument("--private-states", type=Path, required=True); p.add_argument("--run-id")
     p = sub.add_parser("simulator-forensics"); p.add_argument("--canary-bundle", type=Path, required=True); p.add_argument("--collector-bundle", type=Path, required=True); p.add_argument("--private-states", type=Path, required=True); p.add_argument("--run-id")
     p = sub.add_parser("hybrid-audit"); p.add_argument("--legacy-hdf5", type=Path, required=True); p.add_argument("--derived-hdf5", type=Path, required=True); p.add_argument("--training-log", type=Path, required=True); p.add_argument("--schema", type=Path, required=True); p.add_argument("--collector-bundle", type=Path, required=True); p.add_argument("--run-id")
+    p = sub.add_parser("candidate-hybrid-audit"); p.add_argument("--legacy-hdf5", type=Path, required=True); p.add_argument("--derived-hdf5", type=Path, required=True); p.add_argument("--bootstrap-manifest", type=Path, required=True); p.add_argument("--collector-bundle", type=Path, required=True); p.add_argument("--run-id")
     p = sub.add_parser("mitigation-ablations"); p.add_argument("--run-id")
+    p = sub.add_parser("causal-ablations"); p.add_argument("--collector-bundle", type=Path, required=True); p.add_argument("--private-states", type=Path, required=True); p.add_argument("--run-id")
     p = sub.add_parser("adjudicate"); p.add_argument("--hypotheses", type=Path, required=True); p.add_argument("--run-id")
+    p = sub.add_parser("adjudicate-revision"); p.add_argument("--f01-run", type=Path, required=True); p.add_argument("--f02-run", type=Path, required=True); p.add_argument("--f03-run", type=Path, required=True); p.add_argument("--f04-run", type=Path, required=True); p.add_argument("--run-id")
     p = sub.add_parser("audit-run"); p.add_argument("run_directory", type=Path)
     p = sub.add_parser("push-run"); p.add_argument("run_directory", type=Path); p.add_argument("--repository-url", required=True); p.add_argument("--base-commit", required=True)
     args = parser.parse_args(argv)
@@ -772,8 +981,11 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "inference-forensics": result = inference_forensics(root, args.collector_bundle, args.private_states, args.run_id)
         elif args.command == "simulator-forensics": result = simulator_forensics(root, args.canary_bundle, args.collector_bundle, args.private_states, args.run_id)
         elif args.command == "hybrid-audit": result = hybrid_audit(root, args.legacy_hdf5, args.derived_hdf5, args.training_log, args.schema, args.collector_bundle, args.run_id)
+        elif args.command == "candidate-hybrid-audit": result = candidate_hybrid_audit(root, args.legacy_hdf5, args.derived_hdf5, args.bootstrap_manifest, args.collector_bundle, args.run_id)
         elif args.command == "mitigation-ablations": result = prepare_mitigations(root, args.run_id)
+        elif args.command == "causal-ablations": result = causal_ablations(root, args.collector_bundle, args.private_states, args.run_id)
         elif args.command == "adjudicate": result = adjudicate_run(root, args.hypotheses, args.run_id)
+        elif args.command == "adjudicate-revision": result = adjudicate_revision_run(root, args.f01_run, args.f02_run, args.f03_run, args.f04_run, args.run_id)
         elif args.command == "audit-run": result = audit_run(args.run_directory)
         else:
             commit = push_forensic_run(root, args.run_directory, repository_url=args.repository_url, base_commit=args.base_commit)

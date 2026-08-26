@@ -35,3 +35,24 @@ The adjudication input uses exactly the eight snake-case hypothesis keys in the 
 `GITHUB_TOKEN` is the only secret. It is read only for an authenticated clone/pull or a push, passed using a one-shot HTTP header, never printed or persisted. F01 and F02 explicitly enable their forensic-only delivery after a completed run; all other notebooks keep delivery off by default unless `ALLOW_FORENSIC_PUSH=1` is set. F01 is hard-bound to an `inference-forensics` run and F02 to a `simulator-forensics` run, so a stale `RUN_DIRECTORY` cannot be delivered. Delivery validates the ledger, accepts only the completed forensic run allowlist, rejects HDF5/private artifacts and oversized blobs, requires the recorded `main` commit to remain current, and verifies the remote commit after a fast-forward push.
 
 Notebook completion is not a scientific gate result. These notebooks cannot modify the v4 FAIL, enable Notebook 03, authorize collection, or access locked-test data.
+
+## Candidate recovery sequence after completed F01/F02
+
+Do not run historical F03 with regenerated log or provenance files. Use the separately named recovery notebooks in fresh sessions:
+
+1. `KAGGLE_CF03_CANDIDATE_HYBRID_AUDIT.ipynb` with the exact four-file candidate collector Dataset and `hispa-route-b-hybrid-inputs`. It validates the tracked candidate-cohort lock, uses only bootstrap training IDs for action support and descriptive observation shift, and uses exactly the 30 bootstrap validation IDs for three-replica transition and dynamic loss reconstruction. It never reads a test-valued mask.
+2. `KAGGLE_CF04_CAUSAL_ABLATIONS.ipynb` with the candidate collector Dataset and recovered `qualification_states.json`. It executes the four stepped conditions and the never-stepped clipping counterfactual over 50 states, two repetitions, and horizon 400.
+3. `KAGGLE_CF05_REVISION_ADJUDICATION.ipynb` after both prior evidence commits have reached `main`. It needs no GPU or private Dataset. It validates the F01, F02, candidate F03, and F04 ledgers before producing the revised non-authorizing decision.
+
+The three recovery notebooks auto-pull `main`, accept only `GITHUB_TOKEN`, and push only their own ledger-validated forensic run. Candidate F03 `INVALID` or an incomplete F04/F05 is a hard stop. A complete F05 still requires an independent all-`VERIFIED` review before `python -m hispa.cli.v5_protocol audit-lock` can return `READY_FOR_PROSPECTIVE_LOCK`.
+
+The lock audit additionally requires a machine-generated prospective runtime manifest containing the pinned Robosuite and Robomimic commits, MuJoCo 3.2.3, exact Python/PyTorch/CUDA/GPU/OS identities, the complete package inventory and package hashes, and a canonical `runtime_hash`. `authorize protocol-lock` accepts only the exact saved audit result from a clean committed base. Every later permitted authorization (`collector-training`, `collector-qualification`, `collection`, `phase1`, `parity`, `reference`, `g0`, `mamba-training`, `history`, and `attack-validation`) is a distinct clean-base governance transition with independently validated evidence. The retained `test_access_authorized` field stays false.
+
+After a route-eligible revised F05 and an all-`VERIFIED` independent review, capture the runtime rather than writing it manually:
+
+```text
+python -m hispa.cli.v5_protocol capture-runtime --output governance/v5/runtime_manifest.json
+python -m hispa.cli.v5_protocol audit-lock --f05-run diagnostics/collector_forensics/runs/<F05_RUN_ID> --runtime-manifest governance/v5/runtime_manifest.json --output governance/v5/protocol_lock_audit.json
+```
+
+Commit each generated input before the next clean-base governance command. The subsequent `authorize protocol-lock` command must consume the exact committed audit file. `test-access` is intentionally rejected even after G4: a separately reviewed confirmatory protocol is required.

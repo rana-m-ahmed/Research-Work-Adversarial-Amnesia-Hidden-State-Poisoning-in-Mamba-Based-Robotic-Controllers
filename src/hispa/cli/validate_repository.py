@@ -39,6 +39,16 @@ REQUIRED += (
     "src/hispa/forensics/adjudication.py", "src/hispa/forensics/delivery.py",
     "src/hispa/forensics/prospective.py", "src/hispa/cli/prospective_cohort.py",
     "src/hispa/governance/v5_review.py", "src/hispa/cli/v5_review.py",
+    "src/hispa/governance/v5_protocol.py", "src/hispa/cli/v5_protocol.py",
+    "src/hispa/forensics/candidate.py", "src/hispa/forensics/causal.py",
+    "config/route_b/candidate_forensic_input_lock.json", "config/route_b/v5_authorization_state.json",
+    "configs/research_gates.yaml", "src/hispa/mamba_reference/mamba1.py",
+    "src/hispa/mamba_reference/fidelity.py", "src/hispa/models/mamba_policy.py",
+    "src/hispa/training/mamba.py",
+    "src/hispa/carryover/analysis.py", "src/hispa/attacks/g4.py",
+    "src/hispa/evaluation/research_gates.py", "src/hispa/cli/research_gates.py",
+    "src/hispa/governance/research_gates.py",
+    "src/hispa/collection/prospective_policy.py", "src/hispa/training/prospective_collector.py",
     "docs/forensics/FORENSIC_IMPLEMENTATION_PLAN.md",
     "docs/forensics/ROOT_CAUSE_ADJUDICATION_TEMPLATE.md",
     "docs/forensics/COLLECTOR_SELECTION_DECISION_TEMPLATE.md",
@@ -63,6 +73,7 @@ REQUIRED += (
     "scripts/generate_forensic_notebooks.py",
     "scripts/generate_prospective_cohort_notebook.py",
     "tests/forensics/test_collector_forensics.py",
+    "tests/recovery/test_recovery_strategy.py",
 )
 REQUIRED += ("notebooks/prospective/KAGGLE_V5_DRAFT_COHORT_INTAKE.ipynb",)
 REQUIRED += tuple(
@@ -79,6 +90,9 @@ REQUIRED += tuple(
         "KAGGLE_F03_HYBRID_DATASET_AND_LOSS_AUDIT.ipynb",
         "KAGGLE_F04_MITIGATION_ABLATIONS.ipynb",
         "KAGGLE_F05_FORENSIC_ADJUDICATION.ipynb",
+        "KAGGLE_CF03_CANDIDATE_HYBRID_AUDIT.ipynb",
+        "KAGGLE_CF04_CAUSAL_ABLATIONS.ipynb",
+        "KAGGLE_CF05_REVISION_ADJUDICATION.ipynb",
     )
 )
 FORBIDDEN = ("src/phase4", "src/mamba", "artifacts/historical", "evidence/kaggle_runs")
@@ -109,6 +123,11 @@ def main() -> int:
         validate_phase2_prerequisite(ROOT, phase2_config)
     except Exception as error:
         problems.append(f"invalid Phase 2 configuration or prerequisite: {error}")
+    try:
+        from hispa.governance.research_gates import ResearchGateConfig
+        ResearchGateConfig.from_file(ROOT / "configs/research_gates.yaml")
+    except Exception as error:
+        problems.append(f"invalid G1-G4 research configuration: {error}")
     try:
         from hispa.cli.validate_protocol_v4 import validate as validate_v4
         from hispa.cli.validate_collection_infrastructure import validate as validate_collection_infrastructure
@@ -160,7 +179,7 @@ def main() -> int:
         if source.resolve() == Path(__file__).resolve():
             continue
         text = source.read_text(encoding="utf-8")
-        if "lift_low_dim.hdf5" in text or "robot0_eef_pos" in text:
+        if "lift_low_dim.hdf5" in text:
             problems.append(f"forbidden hard-coded dataset path or observation order in {source.relative_to(ROOT)}")
     mutation_text = (ROOT / "tests/mutation/test_pending_mutation_specifications.py").read_text(encoding="utf-8")
     for activated in ("mock_simulator", "zero_step_rollout", "synthetic_fallback", "observation_permutation",

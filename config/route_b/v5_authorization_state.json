@@ -1,0 +1,19 @@
+{
+  "schema_version": "route-b-v5-authorization-state/v1",
+  "status": "UNLOCKED",
+  "protocol_locked": false,
+  "forensics_complete": false,
+  "independent_review_approved": false,
+  "collector_training_authorized": false,
+  "collector_qualification_authorized": false,
+  "collection_authorized": false,
+  "phase1_authorized": false,
+  "parity_authorized": false,
+  "reference_authorized": false,
+  "g0_authorized": false,
+  "g1_authorized": false,
+  "training_authorized": false,
+  "history_authorized": false,
+  "attack_validation_authorized": false,
+  "test_access_authorized": false
+}

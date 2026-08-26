@@ -33,6 +33,7 @@ _RIGHT_CONTROLLER_FIELDS = (
 )
 _EEF_LINEAR_VELOCITY_SUFFIX = "eef_vel_lin"
 _EEF_ANGULAR_VELOCITY_SUFFIX = "eef_vel_ang"
+_EEF_POSITION_SUFFIX = "eef_pos"
 
 
 def _right_arm_config(config: Any) -> Mapping[str, Any] | None:
@@ -287,6 +288,35 @@ def validate_eef_velocity_implementation(robot: Any) -> dict[str, Any]:
     }
 
 
+def validate_eef_position_implementation(robot: Any) -> dict[str, Any]:
+    """Compare Robosuite's canonical right EEF position with MuJoCo body state."""
+    positions = getattr(robot, "_hand_pos", None)
+    canonical_value = positions.get("right") if isinstance(positions, Mapping) else positions
+    canonical = np.asarray(canonical_value, dtype=np.float64).reshape(-1)
+    sim = getattr(robot, "sim", None); model = getattr(robot, "robot_model", None)
+    eef_names = getattr(model, "eef_name", None)
+    body_name = eef_names.get("right") if isinstance(eef_names, Mapping) else eef_names
+    if canonical.shape != (3,) or not np.isfinite(canonical).all() or sim is None or not isinstance(body_name, str):
+        raise Phase2RuntimeError("right-arm EEF position source metadata is unavailable")
+    getter = getattr(sim.data, "get_body_xpos", None)
+    if callable(getter):
+        independent = np.asarray(getter(body_name), dtype=np.float64).reshape(-1)
+    else:
+        body_id = int(sim.model.body_name2id(body_name))
+        independent = np.asarray(sim.data.body_xpos[body_id], dtype=np.float64).reshape(-1)
+    tolerance = max(10 * np.finfo(canonical.dtype).eps, 1e-7)
+    maximum_error = float(np.max(np.abs(canonical - independent))) if independent.shape == (3,) else float("inf")
+    if independent.shape != (3,) or not np.isfinite(independent).all() or maximum_error > tolerance:
+        raise Phase2RuntimeError("independent EEF position reconstruction disagrees with Robosuite")
+    return {
+        "source": "robosuite.robots.robot.Robot._hand_pos[right]",
+        "independent_reconstruction": "MuJoCo EEF body position",
+        "canonical_vector_sha256": hashlib.sha256(canonical.tobytes()).hexdigest(),
+        "independent_vector_sha256": hashlib.sha256(independent.tobytes()).hexdigest(),
+        "maximum_absolute_error": maximum_error, "tolerance": tolerance, "passed": True,
+    }
+
+
 @dataclass
 class RobosuiteAdapter:
     environment: Any
@@ -367,6 +397,15 @@ class RobosuiteAdapter:
                 component = "linear[0:3]"
             elif key.endswith(_EEF_ANGULAR_VELOCITY_SUFFIX):
                 component = "angular[3:6]"
+            elif key.endswith(_EEF_POSITION_SUFFIX):
+                contract[key] = {
+                    "classification": "kinematically_derived",
+                    "source": "robosuite.robots.robot.Robot._hand_pos[right]",
+                    "component": "position[0:3]",
+                    "parents": ["MuJoCo simulator state", "robot model XML"],
+                    "recomputation": "hispa.environment.phase2.validate_eef_position_implementation",
+                }
+                continue
             else:
                 continue
             contract[key] = {
@@ -382,10 +421,21 @@ class RobosuiteAdapter:
         base = getattr(self.environment, "env", self.environment)
         velocity_contract = self.observation_derivation_contract()
         if velocity_contract:
-            validation = validate_eef_velocity_implementation(base.robots[0])
+            velocity_keys = [key for key in velocity_contract if key.endswith(
+                (_EEF_LINEAR_VELOCITY_SUFFIX, _EEF_ANGULAR_VELOCITY_SUFFIX)
+            )]
+            position_keys = [key for key in velocity_contract if key.endswith(_EEF_POSITION_SUFFIX)]
+            validation = validate_eef_velocity_implementation(base.robots[0]) if velocity_keys else {
+                "passed": True, "not_required": True,
+            }
+            position_validation = validate_eef_position_implementation(base.robots[0]) if position_keys else {
+                "passed": True, "not_required": True,
+            }
         else:
             validation = {"passed": True, "not_required": True}
-        return {"features": velocity_contract, "eef_velocity": validation, "passed": True}
+            position_validation = {"passed": True, "not_required": True}
+        return {"features": velocity_contract, "eef_velocity": validation,
+                "eef_position": position_validation, "passed": True}
 
     def _complete_observation(self, observation: Mapping[str, Any]) -> dict[str, np.ndarray]:
         result = {str(key): np.asarray(value) for key, value in observation.items()}

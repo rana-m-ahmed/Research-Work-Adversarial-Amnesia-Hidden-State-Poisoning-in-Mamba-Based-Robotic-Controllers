@@ -1,12 +1,18 @@
 {
   "schema_version": "route-b-v5-seed-namespace-draft/v1",
   "status": "DRAFT_UNAUTHORIZED",
-  "training_seed_role": "PENDING_INDEPENDENT_REVIEW",
-  "validation_seed_role": "PENDING_INDEPENDENT_REVIEW",
-  "qualification_seed_role": "FRESH_NAMESPACE_REQUIRED",
+  "master_seed": 20260825,
+  "derivation": "children=numpy.random.SeedSequence(20260825).spawn(3); children[i].generate_state(1)[0] for i in {0,1}",
+  "collector_training_seeds": [3988000416, 2833462640],
+  "maximum_collector_training_attempts": 2,
+  "qualification_state_count": 50,
+  "qualification_seed_derivation": "SeedSequence(20260825).spawn(3)[2].spawn(50)[i].generate_state(1)[0]",
+  "qualification_seeds": [2851088008, 3870701092, 1308209404, 2899329578, 3619946324, 538476126, 3162494264, 460034825, 2293545386, 3937524592, 3873003203, 3541650227, 423010408, 681140714, 3261187771, 1906004912, 3656550154, 2296317180, 3661938193, 4259625553, 3381537632, 1591387253, 2427991827, 3025630528, 1354708411, 2185271623, 3466004225, 1044116362, 1004273488, 2155875535, 3910276304, 2037869252, 4104221735, 932102413, 4231178105, 1140105271, 3253384429, 656848299, 1091940072, 3053916173, 3905118641, 3236943926, 2991048838, 3038774326, 716350031, 1126319433, 4190988528, 1360882116, 2672767220, 1946025124],
+  "qualification_seed_role": "values locked before state generation; state identities generated only after protocol lock",
   "excluded_v4_run": "20260819T182222Z",
   "excluded_v4_state_count": 50,
   "state_identity_overlap_allowed": false,
+  "identity_fields": ["state_hash", "model_xml_hash", "seed", "state_id"],
   "locked_test_access": false,
   "approved": false
 }

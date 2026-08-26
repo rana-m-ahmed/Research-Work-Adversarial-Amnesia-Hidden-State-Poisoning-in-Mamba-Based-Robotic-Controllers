@@ -222,29 +222,62 @@ def _observation_runtime_validation(derived_path: Path, validation_id: str, reco
             if sin_error > tolerance or cos_error > tolerance:
                 raise RuntimeError("joint sine/cosine observation dependency failed numerical validation")
             resolved += [
-                {"feature": sine, "classification": "algebraically_derived", "parent": joint, "max_error": sin_error, "tolerance": tolerance},
-                {"feature": cosine, "classification": "algebraically_derived", "parent": joint, "max_error": cos_error, "tolerance": tolerance},
+                {"feature": sine, "classification": "algebraically_derived", "parents": [joint],
+                 "source": "numpy.sin", "recomputation_available": True,
+                 "tm_sensor_attack_eligible": False, "physical_unit": "dimensionless",
+                 "max_error": sin_error, "tolerance": tolerance},
+                {"feature": cosine, "classification": "algebraically_derived", "parents": [joint],
+                 "source": "numpy.cos", "recomputation_available": True,
+                 "tm_sensor_attack_eligible": False, "physical_unit": "dimensionless",
+                 "max_error": cos_error, "tolerance": tolerance},
             ]
-        velocity_validation = record.get("observation_derivations", {}).get("eef_velocity")
+        derivations = record.get("observation_derivations", {})
         velocity_features = record.get("observation_derivations", {}).get("features", {})
         if velocity_features:
-            if not isinstance(velocity_validation, dict) or velocity_validation.get("passed") is not True:
-                raise RuntimeError("EEF velocity derivation lacks independent runtime validation")
             for key, contract in velocity_features.items():
                 if key not in identifiers or key not in obs:
-                    raise RuntimeError(f"derived EEF velocity feature is absent: {key}")
+                    raise RuntimeError(f"derived runtime observation feature is absent: {key}")
+                validation_name = "eef_position" if key.endswith("eef_pos") else "eef_velocity"
+                feature_validation = derivations.get(validation_name)
+                if not isinstance(feature_validation, dict) or feature_validation.get("passed") is not True:
+                    raise RuntimeError(f"{key} derivation lacks independent runtime validation")
                 resolved.append({
                     "feature": key,
                     "classification": contract["classification"],
                     "parents": contract["parents"],
                     "source": contract["source"],
-                    "maximum_absolute_error": velocity_validation["maximum_absolute_error"],
-                    "tolerance": velocity_validation["tolerance"],
+                    "recomputation": contract["recomputation"],
+                    "physical_unit": ("metre" if key.endswith("eef_pos") else
+                                      "metre_per_second" if key.endswith("eef_vel_lin") else
+                                      "radian_per_second"),
+                    "recomputation_available": True,
+                    "tm_sensor_attack_eligible": key.endswith("eef_pos"),
+                    "maximum_absolute_error": feature_validation["maximum_absolute_error"],
+                    "tolerance": feature_validation["tolerance"],
                 })
+    resolved_by_feature = {entry["feature"]: entry for entry in resolved}
+    graph_features = []
+    for item in dependencies["features"]:
+        feature = item["feature_identifier"]; evidence = resolved_by_feature.get(feature)
+        if evidence is None:
+            graph_features.append(item)
+        else:
+            graph_features.append({
+                "feature_identifier": feature, "classification": evidence["classification"],
+                "parent_features": evidence.get("parents", []), "derivation_source": evidence["source"],
+                "recomputation_function": evidence.get("recomputation", evidence["source"]),
+                "physical_unit": evidence["physical_unit"],
+                "recomputation_available": evidence["recomputation_available"],
+                "tm_sensor_attack_eligible": evidence["tm_sensor_attack_eligible"],
+            })
     unresolved = [item["feature_identifier"] for item in dependencies["features"]
                   if item["feature_identifier"] not in {entry["feature"] for entry in resolved}]
     return {"schema_hash": schema["schema_hash"], "resolved_dependencies": resolved,
-            "unresolved_dependencies": unresolved, "tm_sensor_ineligible": unresolved, "passed": True}
+            "unresolved_dependencies": unresolved,
+            "tm_sensor_ineligible": [item["feature_identifier"] for item in graph_features
+                                      if item["tm_sensor_attack_eligible"] is not True],
+            "dependency_graph": {"schema_hash": schema["schema_hash"], "features": graph_features},
+            "passed": True}
 
 
 def run_parity(config: Phase2Config) -> dict[str, Any]:
@@ -353,9 +386,12 @@ def run_parity(config: Phase2Config) -> dict[str, Any]:
     write_artifact(run_dir / "full_replay_metrics.json", replay | {"trajectories": replay_records}, record)
     write_artifact(run_dir / "success_determinism.json", {"all_labels_identical": replay["deterministic_success"], "passed": replay["deterministic_success"]}, record)
     write_artifact(run_dir / "observation_runtime_validation.json", observation, record)
+    write_artifact(run_dir / "observation_runtime_dependency_graph.json", observation["dependency_graph"], record)
     decision = "PASS" if transition["passed"] and replay["passed"] and observation["passed"] else "FAIL"
-    write_artifact(run_dir / "phase2_parity_decision.json", {"decision": decision, "g0_authorized": False,
-                                                               "reference_qualification_required": True}, record)
+    write_artifact(run_dir / "phase2_parity_decision.json", {
+        "decision": decision, "scientific_evidence": True, "authorization_transition": "reference",
+        "g0_authorized": False, "reference_qualification_required": True,
+    }, record)
     write_hash_ledger(run_dir)
     audit_run(run_dir, ROOT, config.raw, final=False)
     return {"decision": decision, "run_id": run_dir.name, "run_directory": str(run_dir)}
@@ -566,7 +602,8 @@ def run_reference(config: Phase2Config, run_id: str) -> dict[str, Any]:
                                                               "independent_of_dataset_test_trajectories": True}, record)
     write_artifact(run_dir / "reference_qualification.json", qualification | {"repetitions": repetitions}, record)
     decision = "PASS" if qualification["passed"] else "FAIL"
-    write_artifact(run_dir / "g0_decision.json", {"decision": decision, "g0_authorized": False,
+    write_artifact(run_dir / "g0_decision.json", {"decision": decision, "scientific_evidence": True,
+                                                   "authorization_transition": "g0", "g0_authorized": False,
                                                    "g1_authorized": False, "training_authorized": False,
                                                    "all_conditions_conjunctive": True,
                                                    "base_commit": repository_commit(ROOT)}, record)

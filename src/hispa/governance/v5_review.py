@@ -68,10 +68,9 @@ def review_disposition(root: Path) -> dict[str, Any]:
         findings[criterion] = finding
     if decision == "RETURN_FOR_REVISION" and not any(value == "BLOCKED" for value in findings.values()):
         raise V5ReviewError("return-for-revision record has no recorded blocker")
-    # An approval requires a later, fully positive review and a separately
-    # implemented prospective lock; this function never grants either.
     if decision == "APPROVE_FOR_PROSPECTIVE_LOCK":
-        raise V5ReviewError("approval cannot be recognized until a separate prospective lock implementation exists")
+        if any(value != "VERIFIED" for value in findings.values()):
+            raise V5ReviewError("approval contains a blocked review criterion")
     return {
         "decision": decision,
         "reviewer": reviewer,
@@ -158,6 +157,8 @@ def assess_lock_readiness(root: Path, intake_json: Path) -> dict[str, Any]:
         "review_gates": {
             "candidate_input_provenance": "COMPLETE",
             "historical_v4_substitution_prevented": "COMPLETE",
+            "exact_checkpoint_F01": "COMPLETE",
+            "simulator_first_divergence_F02": "COMPLETE",
             "root_cause_adjudication": "BLOCKED",
             "hybrid_and_loss_reconstruction": "BLOCKED",
             "collector_selection": "BLOCKED",
@@ -175,5 +176,5 @@ def assess_lock_readiness(root: Path, intake_json: Path) -> dict[str, Any]:
             "test_access_authorized": False,
         },
         "review_disposition": disposition,
-        "next_permitted_action": "recover_lost_v4_diagnostic_inputs_then_execute_F01_and_F02",
+        "next_permitted_action": "execute_candidate_F03_then_causal_F04_and_revised_F05",
     }

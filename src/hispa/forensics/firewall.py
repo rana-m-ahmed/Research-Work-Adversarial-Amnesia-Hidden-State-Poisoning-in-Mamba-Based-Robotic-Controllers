@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import gzip
 import hashlib
 import json
 import os
@@ -65,7 +66,8 @@ def directory_hashes(directory: Path) -> dict[str, str]:
 
 
 def authorization_hashes(root: Path) -> dict[str, str]:
-    paths = [root / "config/route_b/authorization_state.json", root / "configs/governance_state.json"]
+    paths = [root / "config/route_b/authorization_state.json", root / "config/route_b/v5_authorization_state.json",
+             root / "configs/governance_state.json"]
     return {path.relative_to(root).as_posix(): sha256_file(path) for path in paths if path.is_file()}
 
 
@@ -80,6 +82,13 @@ def assert_authorization_fail_closed(root: Path) -> None:
         # intentionally not treated as downstream scientific authorization.
         if enabled:
             raise ForensicError(f"downstream authorization is unexpectedly enabled in {relative}: {enabled}")
+    prospective = root / "config/route_b/v5_authorization_state.json"
+    if prospective.is_file():
+        payload = json.loads(prospective.read_text(encoding="utf-8"))
+        enabled = sorted(key for key, value in payload.items()
+                         if (key.endswith("_authorized") or key == "protocol_locked") and value is True)
+        if enabled:
+            raise ForensicError(f"prospective v5 authorization changed before forensics completed: {enabled}")
 
 
 def assert_manifest_non_scientific(value: Any) -> None:
@@ -212,3 +221,17 @@ def atomic_text(path: Path, text: str) -> None:
         handle.write(text)
         temporary = Path(handle.name)
     os.replace(temporary, path)
+
+
+def atomic_gzip_text(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile("wb", delete=False, dir=path.parent) as handle:
+        temporary = Path(handle.name)
+    try:
+        with temporary.open("wb") as raw, gzip.GzipFile(filename="", mode="wb", fileobj=raw,
+                                                         compresslevel=9, mtime=0) as compressed:
+            compressed.write(text.encode("utf-8"))
+        os.replace(temporary, path)
+    finally:
+        if temporary.exists():
+            temporary.unlink()

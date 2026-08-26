@@ -62,7 +62,11 @@ def run_real(config: Phase1Config) -> dict[str, Any]:
     write_artifact(run_dir / "runtime_preflight_manifest.json", {"hdf5_version": access.hdf5_version, "dataset_path_env": config.dataset["path_env"]}, record)
     write_artifact(run_dir / "phase_2_route_recommendation.json", {"route": route, "explanation": explanation}, record)
     decision = "PASS" if route != "No Route Authorized" else "INVALID"
-    write_artifact(run_dir / "phase_1_decision.json", {"decision": decision, "g0_authorized": False, "phase_2_only_authorized": decision == "PASS", "reconstruction": reconstruction}, record)
+    write_artifact(run_dir / "phase_1_decision.json", {
+        "decision": decision, "scientific_evidence": True, "authorization_transition": "parity",
+        "g0_authorized": False, "phase_2_only_authorized": decision == "PASS",
+        "reconstruction": reconstruction,
+    }, record)
     (run_dir / "phase_1_report.md").write_text(f"# Phase 1\n\nDecision: **{decision}**\n\nPhase 2 route: **{route}**\n\n{explanation}\n", encoding="utf-8")
     write_hash_manifest(run_dir)
     bundle = package_evidence_bundle(run_dir)

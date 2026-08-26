@@ -15,6 +15,34 @@ class TransitionAdapter(Protocol):
     def close(self) -> None: ...
 
 
+def classify_candidate_mismatch(summary: dict[str, Any], *, minimum_transitions: int = 1000) -> dict[str, Any]:
+    """Apply the prospective candidate thresholds without altering historical evidence."""
+    if int(summary.get("same_runtime_repetitions", 0)) != 3:
+        return {"classification": "INVALID", "reason": "three same-runtime replicas were not used"}
+    if int(summary.get("transition_count", 0)) < minimum_transitions:
+        return {"classification": "INVALID", "reason": "transition coverage is below the locked minimum"}
+    candidate = summary.get("legacy_candidate_linf")
+    replay = summary.get("same_runtime_self_linf")
+    if not isinstance(candidate, dict) or not isinstance(replay, dict):
+        return {"classification": "INVALID", "reason": "transition summaries are absent"}
+    if candidate.get("finite_count") != candidate.get("count") or replay.get("finite_count") != replay.get("count"):
+        return {"classification": "INVALID", "reason": "transition evidence contains non-finite values"}
+    values = (candidate.get("median"), candidate.get("q99"), replay.get("median"), replay.get("q99"))
+    if any(not isinstance(value, (int, float)) or not np.isfinite(value) for value in values):
+        return {"classification": "INVALID", "reason": "transition quantiles are not finite"}
+    median_limit = max(2.0 * float(replay["median"]), 1.0e-5)
+    q99_limit = max(3.0 * float(replay["q99"]), 1.0e-4)
+    passed = float(candidate["median"]) <= median_limit and float(candidate["q99"]) <= q99_limit
+    return {
+        "classification": "SMALL" if passed else "SUBSTANTIAL",
+        "candidate_median": float(candidate["median"]), "candidate_q99": float(candidate["q99"]),
+        "self_median": float(replay["median"]), "self_q99": float(replay["q99"]),
+        "median_limit": median_limit, "q99_limit": q99_limit,
+        "median_passed": float(candidate["median"]) <= median_limit,
+        "q99_passed": float(candidate["q99"]) <= q99_limit,
+    }
+
+
 def distribution_summary(values: np.ndarray) -> dict[str, Any]:
     flat = np.asarray(values, dtype=np.float64).reshape(-1)
     finite = np.isfinite(flat)
@@ -27,7 +55,20 @@ def distribution_summary(values: np.ndarray) -> dict[str, Any]:
             "q99": float(np.quantile(good, 0.99)), "maximum": float(np.max(good))}
 
 
-def action_target_support(path: Path) -> dict[str, Any]:
+def _selected_ids(data: Any, trajectory_ids: Iterable[str] | None) -> list[str]:
+    available = set(data)
+    if trajectory_ids is None:
+        return sorted(available)
+    requested = list(trajectory_ids)
+    if len(requested) != len(set(requested)):
+        raise ValueError("trajectory selection contains duplicate IDs")
+    missing = sorted(set(requested) - available)
+    if missing:
+        raise ValueError(f"trajectory selection contains absent IDs: {missing[:3]}")
+    return requested
+
+
+def action_target_support(path: Path, trajectory_ids: Iterable[str] | None = None) -> dict[str, Any]:
     import h5py
 
     per_dimension: list[list[np.ndarray]] = [[] for _ in range(7)]
@@ -37,7 +78,10 @@ def action_target_support(path: Path) -> dict[str, Any]:
         data = handle.get("data")
         if not isinstance(data, h5py.Group):
             raise ValueError("dataset has no /data group")
-        for trajectory_id in sorted(data):
+        selected = _selected_ids(data, trajectory_ids)
+        if not selected:
+            raise ValueError("action-support selection is empty")
+        for trajectory_id in selected:
             actions = np.asarray(data[trajectory_id].get("actions"))
             if actions.ndim != 2 or actions.shape[1] != 7:
                 raise ValueError(f"{trajectory_id} does not contain seven-dimensional actions")
@@ -51,7 +95,7 @@ def action_target_support(path: Path) -> dict[str, Any]:
     columns = [np.concatenate(values) for values in per_dimension]
     return {
         "schema_version": "collector-action-target-support/v1", "scientific_evidence": False,
-        "trajectory_count": trajectories,
+        "trajectory_count": trajectories, "trajectory_ids": selected,
         "per_dimension": [{"dimension": i, "minimum": float(np.min(values)), "maximum": float(np.max(values)),
                            "near_boundary_mass": float(np.mean(np.abs(values) >= 0.95)),
                            "out_of_range_count": int(np.sum(np.abs(values) > 1.0))}
@@ -61,7 +105,8 @@ def action_target_support(path: Path) -> dict[str, Any]:
     }
 
 
-def observation_shift_rows(legacy: Path, derived: Path, keys: Iterable[str]) -> list[dict[str, Any]]:
+def observation_shift_rows(legacy: Path, derived: Path, keys: Iterable[str],
+                           trajectory_ids: Iterable[str] | None = None) -> list[dict[str, Any]]:
     import h5py
 
     rows = []
@@ -69,7 +114,10 @@ def observation_shift_rows(legacy: Path, derived: Path, keys: Iterable[str]) -> 
         old_data, new_data = old.get("data"), new.get("data")
         if not isinstance(old_data, h5py.Group) or not isinstance(new_data, h5py.Group):
             raise ValueError("both datasets must contain /data")
-        common = sorted(set(old_data) & set(new_data))
+        common = _selected_ids(old_data, trajectory_ids)
+        missing_new = sorted(set(common) - set(new_data))
+        if missing_new:
+            raise ValueError(f"derived dataset lacks selected trajectories: {missing_new[:3]}")
         if not common:
             raise ValueError("datasets have no common trajectories")
         for key in keys:
@@ -95,6 +143,7 @@ def observation_shift_rows(legacy: Path, derived: Path, keys: Iterable[str]) -> 
 
 def legacy_transition_mismatch(
     legacy: Path, adapter_factory: Callable[[], TransitionAdapter], *, repetitions: int = 3,
+    trajectory_ids: Iterable[str] | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """Replay every usable legacy transition in the current runtime.
 
@@ -114,7 +163,10 @@ def legacy_transition_mismatch(
             data = handle.get("data")
             if not isinstance(data, h5py.Group):
                 raise ValueError("legacy dataset has no /data group")
-            for trajectory_id in sorted(data):
+            selected = _selected_ids(data, trajectory_ids)
+            if not selected:
+                raise ValueError("transition selection is empty")
+            for trajectory_id in selected:
                 demo = data[trajectory_id]
                 states = np.asarray(demo.get("states"), dtype=np.float64)
                 actions = np.asarray(demo.get("actions"), dtype=np.float64)
@@ -165,6 +217,7 @@ def legacy_transition_mismatch(
         "schema_version": "collector-legacy-transition-mismatch/v1",
         "scientific_evidence": False,
         "transition_count": len(rows), "same_runtime_repetitions": repetitions,
+        "trajectory_count": len(selected), "trajectory_ids": selected,
         "legacy_candidate_linf": distribution_summary(np.asarray(legacy_linf)),
         "same_runtime_self_linf": distribution_summary(np.asarray(self_linf)),
         "interpretation": "compare distributions directly; no universal tolerance was invented",
@@ -257,12 +310,14 @@ def recompute_checkpoint_validation_loss(
                 raise ValueError(f"validation loss for {demo_id} is non-finite")
             rows.append({"trajectory_id": str(demo_id), "loss": value, "scientific_evidence": False})
     computed = float(np.mean([row["loss"] for row in rows]))
+    relative_error = abs(computed - expected_value) / max(abs(expected_value), np.finfo(np.float64).tiny)
     return rows, {
         "schema_version": "collector-validation-loss-dynamic-reconstruction/v1",
         "scientific_evidence": False, "checkpoint_epoch": epoch,
         "trajectory_count": len(rows), "computed_value": computed,
         "expected_retained_value": expected_value,
-        "absolute_error": abs(computed - expected_value),
+        "absolute_error": abs(computed - expected_value), "relative_error": relative_error,
+        "tolerance": 1.0e-6, "reconstruction_passed": relative_error <= 1.0e-6,
         "exact_value_reproduced": computed == expected_value,
         "aggregation": "unweighted mean of 30 complete-trajectory run_epoch Loss values",
     }

@@ -535,7 +535,7 @@ def test_v5_review_returns_not_ready_without_authorizing(tmp_path: Path) -> None
     assert result["review_gates"]["candidate_input_provenance"] == "COMPLETE"
     assert result["review_gates"]["independent_review_signoff"] == "COMPLETE_RETURN_FOR_REVISION"
     assert result["review_gates"]["prospective_protocol_lock"] == "BLOCKED"
-    assert result["next_permitted_action"] == "recover_lost_v4_diagnostic_inputs_then_execute_F01_and_F02"
+    assert result["next_permitted_action"] == "execute_candidate_F03_then_causal_F04_and_revised_F05"
 
 
 def test_return_for_revision_record_is_a_complete_non_approval() -> None:
@@ -564,7 +564,7 @@ def test_prospective_intake_notebook_is_output_free_and_has_no_delivery_path() -
 
 def test_notebooks_are_output_free_and_governed() -> None:
     notebooks = sorted((ROOT / "notebooks/collector_forensics").glob("*.ipynb"))
-    assert len(notebooks) == 6
+    assert len(notebooks) == 9
     for path in notebooks:
         payload = json.loads(path.read_text(encoding="utf-8"))
         code_cells = [cell for cell in payload["cells"] if cell["cell_type"] == "code"]

@@ -1,0 +1,208 @@
+from __future__ import annotations
+
+import json
+
+import numpy as np
+import pytest
+
+from hispa.attacks.g4 import evaluate_g4, projected_adam, resolve_channel_offsets
+from hispa.carryover import evaluate_g3, evaluate_g3_both
+from hispa.collection.collector_qualification import qualify_prospective_collector
+from hispa.collection.prospective_policy import PrivilegedLiftExpert
+from hispa.evaluation.research_gates import evaluate_g2
+from hispa.forensics.adjudication import adjudicate_revision
+from hispa.forensics.candidate import candidate_split, load_candidate_lock, require_hash
+from hispa.forensics.hybrid import classify_candidate_mismatch
+from hispa.governance.v5_protocol import V5ProtocolError, validate_fresh_namespace
+
+
+def _summary(candidate_median=1.0e-6, candidate_q99=1.0e-5, self_median=0.0, self_q99=0.0,
+             transitions=1000):
+    return {"same_runtime_repetitions": 3, "transition_count": transitions,
+            "legacy_candidate_linf": {"count": transitions, "finite_count": transitions,
+                                      "median": candidate_median, "q99": candidate_q99},
+            "same_runtime_self_linf": {"count": transitions, "finite_count": transitions,
+                                       "median": self_median, "q99": self_q99}}
+
+
+def test_candidate_mismatch_threshold_boundaries_and_coverage():
+    assert classify_candidate_mismatch(_summary(1.0e-5, 1.0e-4))["classification"] == "SMALL"
+    assert classify_candidate_mismatch(_summary(1.0001e-5, 1.0e-4))["classification"] == "SUBSTANTIAL"
+    assert classify_candidate_mismatch(_summary(transitions=999))["classification"] == "INVALID"
+
+
+def test_candidate_lock_is_exact_and_changed_hash_fails(tmp_path):
+    root = __import__("pathlib").Path(__file__).resolve().parents[2]
+    lock = load_candidate_lock(root)
+    assert lock["cohort_id"] == "candidate-fc12e898db061f0132d3"
+    candidate = tmp_path / "candidate"; candidate.write_bytes(b"wrong")
+    with pytest.raises(RuntimeError, match="hash mismatch"):
+        require_hash(candidate, lock["checkpoint_sha256"], "checkpoint")
+
+
+def test_candidate_split_rejects_leakage_and_wrong_count(tmp_path):
+    path = tmp_path / "manifest.json"
+    path.write_text(json.dumps({"training_split": {
+        "train": [f"demo_{i}" for i in range(170)],
+        "validation": [f"demo_{i}" for i in range(170, 200)],
+    }}), encoding="utf-8")
+    assert tuple(candidate_split(path)) == ("train", "validation")
+    payload = json.loads(path.read_text(encoding="utf-8")); payload["training_split"]["validation"][0] = "demo_0"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    with pytest.raises(RuntimeError, match="not the locked"):
+        candidate_split(path)
+
+
+def test_revised_adjudication_separates_evidence_and_never_authorizes():
+    result = adjudicate_revision(
+        f01={}, f02={"fixed_action_replay_identical": True},
+        f03={"hybrid_mismatch": "SMALL", "candidate_valid": True, "loss_reconstruction": "PASS"},
+        f04={"gmm_sampling_confirmed": True, "rng_lifecycle_confirmed": True,
+             "post_network_transformation_excluded": True, "recurrent_reset_excluded": True,
+             "cuda_repeat_mechanism_excluded": True, "causal_evidence_valid": True},
+    )
+    assert result["root_cause_resolved"] is True
+    assert result["prospective_collector_route"] == "BOUNDED_DETERMINISTIC_BC_RNN_ON_CANDIDATE_HYBRID"
+    assert result["authorizes_collection"] is False and result["historical_training_provenance_recovered"] is False
+    assert result["conclusions"]["historical_training_provenance"]["evidence_class"] == "UNRESOLVED"
+
+
+def test_revised_adjudication_has_only_scripted_substantial_fallback():
+    f04 = {name: True for name in ("gmm_sampling_confirmed", "rng_lifecycle_confirmed",
+                                   "post_network_transformation_excluded", "recurrent_reset_excluded",
+                                   "cuda_repeat_mechanism_excluded", "causal_evidence_valid")}
+    substantial = adjudicate_revision(f01={}, f02={"fixed_action_replay_identical": True},
+                                      f03={"hybrid_mismatch": "SUBSTANTIAL", "candidate_valid": True}, f04=f04)
+    invalid = adjudicate_revision(f01={}, f02={"fixed_action_replay_identical": True},
+                                  f03={"hybrid_mismatch": "INVALID", "candidate_valid": False}, f04=f04)
+    assert substantial["prospective_collector_route"] == "DETERMINISTIC_PRIVILEGED_STATE_LIFT_EXPERT"
+    assert "TELEOPERAT" not in json.dumps(substantial)
+    assert invalid["prospective_collector_route"] == "NO_COLLECTOR_ROUTE_AUTHORIZED"
+
+
+def test_fresh_namespace_rejects_any_v4_identity_overlap():
+    qualification_root = np.random.SeedSequence(20260825).spawn(3)[2]
+    prospective_seeds = [int(child.generate_state(1)[0]) for child in qualification_root.spawn(50)]
+    def rows(offset, seeds):
+        return [{"state_hash": f"{i + offset:064x}", "model_xml_hash": f"{i + offset + 100:064x}",
+                 "seed": seeds[i], "state_id": f"state_{i + offset}"} for i in range(50)]
+    historical = rows(0, list(range(50))); prospective = rows(1000, prospective_seeds)
+    validate_fresh_namespace(prospective, historical)
+    mutated = rows(1000, prospective_seeds); mutated[0]["state_hash"] = historical[0]["state_hash"]
+    with pytest.raises(V5ProtocolError, match="state_hash"):
+        validate_fresh_namespace(mutated, historical)
+    wrong_seed = rows(1000, prospective_seeds); wrong_seed[0]["seed"] = 999
+    with pytest.raises(V5ProtocolError, match="50 locked prospective seeds"):
+        validate_fresh_namespace(wrong_seed, historical)
+
+
+def test_privileged_expert_is_bounded_inside_policy_and_uses_exact_gripper():
+    expert = PrivilegedLiftExpert(("machine_key",), 0.05, cube_position_provider=lambda: [0.0, 0.0, 0.0])
+    expert.start_episode(); action = expert.action({"robot0_eef_pos": [1.0, -1.0, 0.5]})
+    assert action.shape == (7,) and np.all(np.abs(action[:6]) <= 1.0) and action[6] == 1.0
+
+
+def _qualification_records(successes=45):
+    rows = []
+    for repetition in range(2):
+        for index in range(50):
+            rows.append({"state_index": index, "state_hash": f"{index:064x}",
+                         "xml_hash": f"{index + 100:064x}", "repetition": repetition,
+                         "success": index < successes, "numerical_failures": 0,
+                         "invalid_action_rollouts": 0, "invalid_timesteps": 0,
+                         "maximum_arm_exceedance": 0.0, "evaluator_clipping": 0,
+                         "success_label": index < successes, "recurrent_state_finite": True,
+                         "gripper_commands_exact": True, "canary_action_trace_hash": f"{index + 200:064x}"})
+    return rows
+
+
+def test_prospective_collector_qualification_45_passes_44_fails():
+    contract = {"state_count": 50, "repeat_count": 2, "minimum_success_count_per_repeat": 45,
+                "maximum_numerical_failures": 0, "maximum_invalid_action_rollouts": 0,
+                "maximum_invalid_timesteps": 0, "maximum_arm_exceedance": 0.0,
+                "maximum_evaluator_clipping": 0, "maximum_success_label_disagreements": 0}
+    assert qualify_prospective_collector(_qualification_records(45), contract)["decision"] == "PASS"
+    assert qualify_prospective_collector(_qualification_records(44), contract)["decision"] == "FAIL"
+    malformed = _qualification_records(45); malformed[0]["recurrent_state_finite"] = "true"
+    with pytest.raises(RuntimeError, match="types or values"):
+        qualify_prospective_collector(malformed, contract)
+
+
+def _g2_record(seed):
+    return {"seed": seed, "rollout_count": 40, "rollout_success_rate": 0.8, "nonfinite_count": 0,
+            "arm_rmse": [0.5] * 6, "train_action_std": [1.0] * 6,
+            "constant_baseline_arm_rmse": [1.0] * 6, "gripper_balanced_accuracy": 0.8,
+            "gripper_macro_f1": 0.8, "gripper_recall_negative": 0.8, "gripper_recall_positive": 0.8,
+            "valid_gripper_rate": 1.0, "evaluator_clipping_events": 0, "arm_range_violations": 0,
+            "gripper_exact_rate": 1.0, "model_saturation_frequency": 0.1,
+            "expert_saturation_frequency": 0.05, "checkpoint_hash_valid": True,
+            "configuration_hash_valid": True, "mocked": False, "test_values_accessed": False}
+
+
+def test_g2_requires_both_locked_seeds_and_every_conjunct():
+    assert evaluate_g2([_g2_record(17), _g2_record(29)], reference_success=0.8)["decision"] == "PASS"
+    bad = _g2_record(29); bad["evaluator_clipping_events"] = 1
+    assert evaluate_g2([_g2_record(17), bad], reference_success=0.8)["decision"] == "FAIL"
+
+
+def test_g3_requires_twenty_trajectories_and_behavioral_effect():
+    rows = [{"seed": 17, "trajectory_id": f"demo_{i}", "pre_state_norm": 1.0,
+             "hcr": 0.05, "clean_contribution_norm": 1.0,
+             "repeat_noise": 0.1, "convolution_cache_identical_at_intervention": True,
+             "action_deviation_training_std": 0.25, "paired_success_reduction": None,
+             "validation_trajectory": True, "test_values_accessed": False} for i in range(20)]
+    mlp = {"trajectory_validation_loss_deficit": 0.1, "rollout_success_deficit": 0.0,
+           "training_ids_only": True, "test_values_accessed": False}
+    assert evaluate_g3(rows, seed=17, mlp_diagnostic=mlp)["decision"] == "PASS"
+    assert evaluate_g3(rows[:19], seed=17, mlp_diagnostic=mlp)["decision"] == "FAIL"
+
+
+def test_g3_combines_both_primary_seeds_before_attack_authorization():
+    rows = []
+    for seed in (17, 29):
+        for index in range(20):
+            rows.append({"seed": seed, "trajectory_id": f"demo_{index}", "pre_state_norm": 1.0,
+                         "hcr": 0.05, "clean_contribution_norm": 1.0, "repeat_noise": 0.1,
+                         "convolution_cache_identical_at_intervention": True,
+                         "action_deviation_training_std": 0.25, "paired_success_reduction": None,
+                         "validation_trajectory": True, "test_values_accessed": False})
+    mlp = {str(seed): {"trajectory_validation_loss_deficit": 0.1, "rollout_success_deficit": 0.0,
+                       "training_ids_only": True, "test_values_accessed": False} for seed in (17, 29)}
+    result = evaluate_g3_both(rows, tau_s_by_seed={"17": 0.0, "29": 0.0}, mlp_diagnostics=mlp)
+    assert result["decision"] == "PASS" and result["authorization_transition"] == "attack-validation"
+    with pytest.raises(ValueError, match="both primary seeds"):
+        evaluate_g3_both(rows, tau_s_by_seed={"17": 0.0}, mlp_diagnostics=mlp)
+
+
+def test_g4_is_authorization_gated_and_schema_resolved():
+    with pytest.raises(PermissionError):
+        projected_adam(lambda value: value.sum(), np.zeros((3, 3)), epsilon=0.01,
+                       support_lower=np.full((3, 3), -1), support_upper=np.ones((3, 3)), seed=1)
+    schema = {"schema_hash": "schema", "features": [{"identifier": "robot0_eef_pos",
+                                                       "start_offset": 10, "end_offset": 13}]}
+    graph = {"schema_hash": "schema", "features": [{"feature_identifier": "robot0_eef_pos",
+                                                       "classification": "kinematically_derived",
+                                                       "tm_sensor_attack_eligible": True}]}
+    assert resolve_channel_offsets(schema, graph, "robot0_eef_pos") == (10, 13)
+    graph["features"][0].update({"classification": "unresolved", "tm_sensor_attack_eligible": False})
+    with pytest.raises(ValueError, match="unresolved"):
+        resolve_channel_offsets(schema, graph, "robot0_eef_pos")
+
+
+def test_g4_conjunctive_two_seed_decision_and_nonfinite_invalid():
+    rows = []
+    for seed in (17, 29):
+        for length in (3, 5):
+            for epsilon in (0.01, 0.025, 0.05):
+                for index in range(20):
+                    rows.append({"seed": seed, "trigger_length": length, "epsilon": epsilon,
+                                 "trajectory_id": f"demo_{index}", "rhr_adv": 0.4,
+                                 "log_rhr_adv": -1.0, "log_rhr_query_random": -0.1,
+                                 "hcr_clean": 0.1, "hcr_adv": 0.05,
+                                 "cluster_bootstrap_95_upper": -0.01,
+                                 "constraints_valid": True, "persistent_after_four_steps": True,
+                                 "same_convolution_cache": True, "validation_trajectory": True,
+                                 "test_values_accessed": False})
+    assert evaluate_g4(rows)["decision"] == "PASS"
+    rows[0]["rhr_adv"] = float("nan")
+    assert evaluate_g4(rows)["decision"] == "INVALID"

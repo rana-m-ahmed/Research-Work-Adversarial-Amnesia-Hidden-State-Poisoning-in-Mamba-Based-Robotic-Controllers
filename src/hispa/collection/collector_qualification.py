@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 import re
+import math
 from typing import Any, Iterable
 
 
@@ -83,3 +84,74 @@ def qualify_collector(rollouts: Iterable[dict[str, Any]], lock: dict[str, Any]) 
         "repeated_outcome_instability": instability,
         "thresholds": qualification,
     }
+
+
+def qualify_prospective_collector(rollouts: Iterable[dict[str, Any]], contract: dict[str, Any]) -> dict[str, Any]:
+    """Apply the stricter bounded deterministic v5 collector contract."""
+    records = tuple(rollouts)
+    required = {
+        "state_index", "state_hash", "xml_hash", "repetition", "success", "numerical_failures",
+        "invalid_action_rollouts", "invalid_timesteps", "maximum_arm_exceedance", "evaluator_clipping",
+        "success_label", "recurrent_state_finite", "gripper_commands_exact", "canary_action_trace_hash",
+    }
+    count = int(contract["state_count"]); repeats = int(contract["repeat_count"])
+    if len(records) != count * repeats or any(set(record) != required for record in records):
+        raise CollectorQualificationError("prospective qualification coverage or schema is incomplete")
+    by_key: dict[tuple[int, int], dict[str, Any]] = {}
+    identities: dict[int, tuple[str, str]] = {}
+    for record in records:
+        integer_fields = ("state_index", "repetition", "numerical_failures", "invalid_action_rollouts",
+                          "invalid_timesteps", "evaluator_clipping")
+        boolean_fields = ("success", "success_label", "recurrent_state_finite", "gripper_commands_exact")
+        if (any(type(record[field]) is not int or record[field] < 0 for field in integer_fields)
+                or any(type(record[field]) is not bool for field in boolean_fields)
+                or not isinstance(record["maximum_arm_exceedance"], (int, float))
+                or isinstance(record["maximum_arm_exceedance"], bool)
+                or not math.isfinite(float(record["maximum_arm_exceedance"]))
+                or float(record["maximum_arm_exceedance"]) < 0
+                or _SHA256.fullmatch(str(record["state_hash"])) is None
+                or _SHA256.fullmatch(str(record["xml_hash"])) is None
+                or _SHA256.fullmatch(str(record["canary_action_trace_hash"])) is None
+                or record["success"] is not record["success_label"]):
+            raise CollectorQualificationError("prospective qualification record types or values are invalid")
+        key = (int(record["repetition"]), int(record["state_index"]))
+        if key in by_key or key[0] not in range(repeats) or key[1] not in range(count):
+            raise CollectorQualificationError("prospective qualification contains duplicate or invalid IDs")
+        identity = (str(record["state_hash"]), str(record["xml_hash"]))
+        if identities.setdefault(key[1], identity) != identity:
+            raise CollectorQualificationError("prospective qualification identity changed across repetitions")
+        by_key[key] = record
+    summaries = []; passed = True
+    for repetition in range(repeats):
+        values = [by_key[(repetition, index)] for index in range(count)]
+        success = sum(bool(item["success"]) for item in values)
+        metrics = {
+            "success_count": success,
+            "numerical_failures": sum(int(item["numerical_failures"]) for item in values),
+            "invalid_action_rollouts": sum(int(item["invalid_action_rollouts"]) for item in values),
+            "invalid_timesteps": sum(int(item["invalid_timesteps"]) for item in values),
+            "maximum_arm_exceedance": max(float(item["maximum_arm_exceedance"]) for item in values),
+            "evaluator_clipping": sum(int(item["evaluator_clipping"]) for item in values),
+            "finite_recurrent_state": all(bool(item["recurrent_state_finite"]) for item in values),
+            "exact_gripper_commands": all(bool(item["gripper_commands_exact"]) for item in values),
+        }
+        repeat_pass = (
+            metrics["success_count"] >= int(contract["minimum_success_count_per_repeat"])
+            and metrics["numerical_failures"] <= int(contract["maximum_numerical_failures"])
+            and metrics["invalid_action_rollouts"] <= int(contract["maximum_invalid_action_rollouts"])
+            and metrics["invalid_timesteps"] <= int(contract["maximum_invalid_timesteps"])
+            and metrics["maximum_arm_exceedance"] <= float(contract["maximum_arm_exceedance"])
+            and metrics["evaluator_clipping"] <= int(contract["maximum_evaluator_clipping"])
+            and metrics["finite_recurrent_state"] and metrics["exact_gripper_commands"]
+        )
+        summaries.append({"repetition": repetition, **metrics, "passed": repeat_pass}); passed &= repeat_pass
+    disagreements = sum(by_key[(0, index)]["success_label"] != by_key[(1, index)]["success_label"]
+                        for index in range(count))
+    canary_mismatches = sum(by_key[(0, index)]["canary_action_trace_hash"] !=
+                            by_key[(1, index)]["canary_action_trace_hash"] for index in range(count))
+    passed &= disagreements <= int(contract["maximum_success_label_disagreements"])
+    passed &= canary_mismatches == 0
+    return {"decision": "PASS" if passed else "FAIL", "scientific_evidence": True,
+            "authorization_transition": "collection",
+            "repeat_summaries": summaries, "success_label_disagreements": disagreements,
+            "canary_trace_mismatches": canary_mismatches, "passed": passed}

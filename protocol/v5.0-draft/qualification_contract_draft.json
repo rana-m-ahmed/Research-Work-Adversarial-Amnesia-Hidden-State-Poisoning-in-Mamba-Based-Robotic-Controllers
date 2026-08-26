@@ -15,5 +15,23 @@
   "exact_gripper_commands_required": true,
   "identical_canary_raw_action_trace_hashes_required": true,
   "telemetry_completeness": 1.0,
+  "qualification_state_namespace": "fresh_SeedSequence_20260825_namespace_disjoint_from_v4",
+  "collection_attempt_cap": 250,
+  "accepted_trajectory_target": 200,
+  "acceptance_rule": "first_200_successful_structurally_valid_attempts",
+  "collection_horizon": 400,
+  "retain_every_failed_attempt": true,
+  "split": {"train": 140, "validation": 30, "test_locked": 30, "seed": 20260724, "unit": "trajectory_id"},
+  "scripted_expert": {
+    "privileged_cube_state_disclosed": true,
+    "fixed_downward_orientation": true,
+    "approach_offset": [0.0, 0.0, 0.08],
+    "descend_offset": [0.0, 0.0, 0.015],
+    "grasp_command": -1.0,
+    "grasp_steps": 10,
+    "lift_distance_metres": 0.15,
+    "arm_bounded_inside_policy": true,
+    "teleoperation_fallback": false
+  },
   "approved": false
 }

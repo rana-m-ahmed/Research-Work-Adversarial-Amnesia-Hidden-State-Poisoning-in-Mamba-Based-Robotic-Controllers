@@ -2,6 +2,8 @@
   "schema_version": "route-b-v5-authorization-state-draft/v1",
   "status": "DRAFT_UNAUTHORIZED",
   "protocol_locked": false,
+  "forensics_complete": false,
+  "independent_review_approved": false,
   "collector_training_authorized": false,
   "collector_qualification_authorized": false,
   "collection_authorized": false,

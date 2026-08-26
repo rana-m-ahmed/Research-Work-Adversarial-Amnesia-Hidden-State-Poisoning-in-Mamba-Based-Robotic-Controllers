@@ -77,17 +77,31 @@ def build_bounded_heterogeneous_bc_rnn(observation_dimension: int = 55, hidden_d
     return BoundedHeterogeneousBCRNN()
 
 
-def heterogeneous_training_loss(output: dict[str, Any], target: Any, *, huber_delta: float = 1.0):
+def heterogeneous_training_loss(output: dict[str, Any], target: Any, mask: Any | None = None,
+                                *, huber_delta: float = 1.0):
     """Huber arm loss plus categorical gripper loss for candidate F."""
     import torch
     import torch.nn.functional as functional
 
-    expected = torch.as_tensor(target, device=output["arm_logits"].device)
-    if expected.shape[-1] != 7 or not torch.isfinite(expected).all() or torch.any(expected[..., 6] == 0):
+    expected = torch.as_tensor(target, device=output["arm_logits"].device,
+                               dtype=output["arm_logits"].dtype)
+    if expected.shape != output["action"].shape or not torch.isfinite(expected).all():
         raise ValueError("training targets must be finite seven-vectors with nonzero gripper labels")
-    arm = functional.huber_loss(torch.tanh(output["arm_logits"]), expected[..., :6], delta=huber_delta)
+    arm_per = functional.huber_loss(torch.tanh(output["arm_logits"]), expected[..., :6],
+                                    delta=huber_delta, reduction="none").mean(-1)
     gripper_class = (expected[..., 6] > 0).long()
-    gripper = functional.cross_entropy(output["gripper_logits"].reshape(-1, 2), gripper_class.reshape(-1))
+    gripper_per = functional.cross_entropy(output["gripper_logits"].reshape(-1, 2),
+                                           gripper_class.reshape(-1), reduction="none").reshape(expected.shape[:-1])
+    weight = torch.ones_like(arm_per) if mask is None else torch.as_tensor(
+        mask, device=arm_per.device, dtype=arm_per.dtype
+    )
+    if weight.shape != arm_per.shape or not torch.isfinite(weight).all() or torch.any(weight < 0) or torch.sum(weight) <= 0:
+        raise ValueError("training loss mask is empty or malformed")
+    valid = weight > 0
+    if torch.any(expected[..., 6][valid] == 0) or torch.any(torch.abs(expected[..., :6][valid]) > 1.0):
+        raise ValueError("unmasked training targets violate bounded arm or nonzero gripper support")
+    arm = torch.sum(arm_per * weight) / torch.sum(weight)
+    gripper = torch.sum(gripper_per * weight) / torch.sum(weight)
     return {"loss": arm + gripper, "arm_huber": arm, "gripper_cross_entropy": gripper}
 
 

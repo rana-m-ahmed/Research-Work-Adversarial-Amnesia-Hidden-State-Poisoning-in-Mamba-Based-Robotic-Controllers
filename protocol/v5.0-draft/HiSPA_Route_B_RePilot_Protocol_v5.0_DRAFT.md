@@ -10,7 +10,7 @@ A newly rerun 01a bundle may be retained through the prospective-cohort intake o
 
 ## Proposed collector acquisition
 
-If the hybrid legacy/current-runtime mismatch is small and the failed collector mechanism is causally resolved, train a bounded deterministic heterogeneous BC-RNN. If mismatch is substantial, acquire same-runtime seed demonstrations from a declared scripted expert or teleoperation before training the same bounded architecture. Privileged simulator state used by a scripted expert must be disclosed.
+If candidate F03 classifies the hybrid mismatch as `SMALL` and F04 resolves the failed collector mechanism, train the bounded deterministic heterogeneous BC-RNN on the candidate hybrid dataset. If the mismatch is `SUBSTANTIAL`, use only the declared deterministic privileged-state Lift expert directly for collection. If candidate F03 is `INVALID`, no route is authorized. Privileged cube state is disclosed. Teleoperation and undeclared rescue routes are prohibited.
 
 ## Proposed architecture
 
@@ -22,7 +22,9 @@ Qualification uses a fresh, prospectively generated 50-state namespace. No state
 
 ## Attempt and tuning limits
 
-A finite training-attempt cap, training seeds, validation-only checkpoint rule, and candidate-selection rule must be filled and approved before training. Rollout-based checkpoint cherry-picking and post-result thresholds are prohibited. Failed attempts are retained.
+The master namespace is `SeedSequence(20260825)`. Exactly three children are spawned once. Children zero and one each call `generate_state(1)[0]` to produce the two collector seeds recorded in `training_contract_draft.json`; no alternate derivation is permitted. Child two spawns 50 children that generate the qualification seeds recorded in `seed_namespace_draft.json`. Their values are locked before execution, while their resulting simulator state and XML identities are generated only after protocol lock and must be disjoint from v4. Collector training is limited to the two training seeds and at most two attempts. Training uses sequence length 10, AdamW (`lr=1e-4`, `weight_decay=1e-4`), batch size 64, at most 500 epochs, validation every 25 epochs, gradient norm clipping at 1.0, Huber arm loss (delta 1.0), categorical gripper loss, and equal loss weights. The earliest minimum complete-trajectory validation-loss checkpoint is selected per seed, then the minimum-loss seed is chosen with a lower-seed tie break. Rollout-based checkpoint cherry-picking and post-result thresholds are prohibited. Every failed attempt is retained.
+
+Collection is capped at 250 attempts and accepts the first 200 successful, structurally valid trajectories. Every rejected or failed attempt and reason is retained. The trajectory split is exactly 140/30/30 with seed 20260724. HDF5 datasets remain private and outside Git.
 
 ## Authorization
 

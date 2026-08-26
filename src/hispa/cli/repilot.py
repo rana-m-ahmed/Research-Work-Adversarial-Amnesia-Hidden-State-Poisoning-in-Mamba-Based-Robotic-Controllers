@@ -466,6 +466,7 @@ def collect_dataset_run(
                        ["attempt_id", "controller_hash", "model_xml_hash", "passed"], controller_rows)
     write_json_artifact(run_dir / "accepted_dataset_manifest.json", accepted_manifest, record)
     write_json_artifact(run_dir / "collection_summary.json", decision | {
+        "scientific_evidence": True, "authorization_transition": "phase1",
         "raw_dataset_sha256": raw_manifest["sha256"], "g0_authorized": False,
         "g1_authorized": False, "training_authorized": False,
     }, record)

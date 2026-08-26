@@ -9,5 +9,9 @@
   "gripper_values": [-1.0, 1.0],
   "evaluator_clipping": false,
   "silent_repair": false,
+  "post_tanh_arm_transform": "identity",
+  "gripper_conversion": {"class_0": -1.0, "class_1": 1.0},
+  "finite_recurrent_state_required_every_timestep": true,
+  "designated_canary_trace_repeatable": true,
   "approved": false
 }
