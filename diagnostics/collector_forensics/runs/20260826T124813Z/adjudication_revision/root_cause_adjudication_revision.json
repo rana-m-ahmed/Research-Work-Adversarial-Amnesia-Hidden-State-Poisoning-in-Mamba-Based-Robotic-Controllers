@@ -1,0 +1,61 @@
+{
+  "authorizes_collection": false,
+  "authorizes_training": false,
+  "candidate_f03_valid": true,
+  "conclusions": {
+    "cuda_repeat_mechanism": {
+      "evidence_class": "EXACT_CHECKPOINT_REPLICATION",
+      "value": "excluded when same-device restored-RNG traces agree"
+    },
+    "historical_training_provenance": {
+      "evidence_class": "UNRESOLVED",
+      "value": "UNRESOLVED"
+    },
+    "hybrid_mismatch": {
+      "evidence_class": "CANDIDATE_COHORT_REPLICATION",
+      "value": "SMALL"
+    },
+    "invalid_action_cause": {
+      "evidence_class": "EXACT_CHECKPOINT_REPLICATION",
+      "value": "unbounded Gaussian-mixture samples emitted outside environment range"
+    },
+    "post_network_transformation": {
+      "evidence_class": "EXACT_CHECKPOINT_REPLICATION",
+      "value": "excluded: invalidity exists in raw network action"
+    },
+    "recurrent_reset": {
+      "evidence_class": "EXACT_CHECKPOINT_REPLICATION",
+      "value": "excluded within exact-checkpoint ablation envelope"
+    },
+    "repeat_instability_cause": {
+      "evidence_class": "EXACT_CHECKPOINT_REPLICATION",
+      "value": "stochastic GMM sampling with uncontrolled repetition-level RNG state"
+    },
+    "simulator_first_divergence": {
+      "evidence_class": "EXACT_CHECKPOINT_REPLICATION",
+      "value": "excluded within fixed-action replay envelope"
+    },
+    "static_distribution_semantics": {
+      "evidence_class": "STATIC_SOURCE",
+      "value": "MixtureSameFamily.sample"
+    },
+    "validation_loss": {
+      "evidence_class": "CANDIDATE_COHORT_REPLICATION",
+      "value": "PASS"
+    }
+  },
+  "historical_training_provenance_recovered": false,
+  "modifies_v4_decision": false,
+  "prospective_collector_route": "BOUNDED_DETERMINISTIC_BC_RNN_ON_CANDIDATE_HYBRID",
+  "required_human_review": true,
+  "required_mitigation": {
+    "categorical_gripper_head": true,
+    "deterministic_inference": true,
+    "evaluator_clipping": false,
+    "explicit_recurrent_reset": true,
+    "final_tanh_arm_head": true
+  },
+  "root_cause_resolved": true,
+  "schema_version": "collector-root-cause-adjudication-revision/v1",
+  "scientific_evidence": false
+}

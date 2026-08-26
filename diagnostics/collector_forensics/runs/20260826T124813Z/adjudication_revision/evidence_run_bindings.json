@@ -1,0 +1,9 @@
+{
+  "candidate_f03_run_id": "20260826T121529Z",
+  "f01_run_id": "20260825T101121Z",
+  "f02_run_id": "20260825T151433Z",
+  "f04_run_id": "20260826T122658Z",
+  "ledgers_validated": true,
+  "schema_version": "collector-adjudication-revision-bindings/v1",
+  "scientific_evidence": false
+}
