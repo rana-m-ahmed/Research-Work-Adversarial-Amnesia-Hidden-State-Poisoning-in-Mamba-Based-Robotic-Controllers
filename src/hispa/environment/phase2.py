@@ -22,6 +22,7 @@ import numpy as np
 from hispa.environment.legacy_assets import (
     LegacyAssetError,
     provision_legacy_panda_visual_assets,
+    provision_recorded_model_xml_assets,
     resolve_recorded_model_xml,
 )
 
@@ -506,6 +507,26 @@ class RobosuiteAdapter:
         if not isinstance(result, dict):
             result = self.environment.get_observation()
         return self._complete_observation(result)
+
+    def preflight_recorded_model_xml_assets(self, model_xmls: list[str] | tuple[str, ...]) -> dict[str, Any]:
+        """Resolve the complete selected XML asset inventory before any replay.
+
+        It deliberately accepts only the already selected (validation) XMLs;
+        callers must never use this structural preflight to inspect locked-test
+        data.
+        """
+        if self.legacy_asset_root is None:
+            raise Phase2RuntimeError("recorded-model XML compatibility layer was not enabled")
+        package = importlib.import_module("robosuite")
+        current_root = Path(package.__file__).resolve().parent / "models" / "assets"
+        try:
+            compatibility = provision_recorded_model_xml_assets(
+                self.legacy_asset_root, model_xmls, current_asset_root=current_root,
+            )
+        except LegacyAssetError as error:
+            raise Phase2RuntimeError(f"recorded model XML asset preflight failed: {error}") from error
+        self.legacy_asset_compatibility = compatibility
+        return compatibility
 
     def restore(self, state: np.ndarray, model_xml: str | None) -> dict[str, np.ndarray]:
         return self.observation_from_state(state, model_xml)

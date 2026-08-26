@@ -12,6 +12,7 @@ from hispa.collection.prospective_policy import PrivilegedLiftExpert
 from hispa.environment.legacy_assets import (
     LegacyAssetError,
     load_legacy_panda_visual_asset_lock,
+    provision_recorded_model_xml_assets,
     resolve_recorded_model_xml,
 )
 from hispa.evaluation.research_gates import evaluate_g2
@@ -63,6 +64,67 @@ def test_legacy_panda_xml_resolver_allows_only_the_locked_compatibility_meshes(t
     unknown = xml.replace("link0_vis.stl", "unlocked.stl")
     with pytest.raises(LegacyAssetError, match="unavailable or untrusted"):
         resolve_recorded_model_xml(unknown, current_asset_root=current, compatibility_asset_root=compatibility)
+
+
+def _legacy_asset_lock_fixture(root):
+    import hashlib
+    assets = {f"robots/panda/meshes/link{index}_vis.stl": f"panda-{index}".encode() for index in range(8)}
+    assets["mounts/meshes/rethink_mount/pedestal.stl"] = b"pedestal"
+    payload = {
+        "schema_version": "route-b-recorded-model-asset-lock/v2", "purpose": "fixture",
+        "source_repository": "https://github.com/ARISE-Initiative/robosuite.git",
+        "source_commit": "c7d0b51dfea7784c572fc83066cec97bb7386bdc",
+        "source_path_prefix": "robosuite/models/assets",
+        "assets": {key: hashlib.sha256(value).hexdigest() for key, value in assets.items()},
+        "recorded_xml_asset_policy": {"permitted_prefixes": ["robots/", "mounts/", "grippers/", "objects/", "arenas/"],
+                                      "permitted_extensions": [".stl", ".obj"],
+                                      "verification": "two_independent_source_streams_sha256"},
+    }
+    path = root / "config/route_b"; path.mkdir(parents=True)
+    (path / "legacy_panda_visual_asset_lock.json").write_text(json.dumps(payload), encoding="utf-8")
+    return assets
+
+
+def test_recorded_model_asset_preflight_scans_all_selected_xmls_and_double_verifies_dynamic_assets(tmp_path):
+    current = tmp_path / "current-assets"; current.mkdir()
+    compatibility = tmp_path / "compatibility-assets"
+    relative = "mounts/meshes/rethink_mount/unlisted_fixture.stl"
+    xml = ("<mujoco><asset><mesh file=\"/old/robosuite/models/assets/" + relative
+           + "\"/></asset></mujoco>")
+    calls = []
+    assets = _legacy_asset_lock_fixture(tmp_path)
+
+    def fetch(url):
+        calls.append(url)
+        if url.endswith("unlisted_fixture.stl"):
+            return b"fixture-legacy-mesh"
+        for item, contents in assets.items():
+            if url.endswith(item):
+                return contents
+        raise AssertionError(url)
+
+    attestation = provision_recorded_model_xml_assets(
+        compatibility, [xml], current_asset_root=current, root=tmp_path, fetch=fetch,
+    )
+    assert attestation["preflight_complete_before_simulation"] is True
+    assert attestation["missing_current_runtime_assets"][0]["relative_path"] == relative
+    assert attestation["missing_current_runtime_assets"][0]["verification"] == "two_independent_source_streams_sha256"
+    assert sum(url.endswith("unlisted_fixture.stl") for url in calls) == 2
+
+
+def test_recorded_model_asset_preflight_rejects_prohibited_missing_xml_path(tmp_path):
+    current = tmp_path / "current-assets"; current.mkdir()
+    xml = ('<mujoco><asset><mesh file="/old/robosuite/models/assets/textures/not-an-allowed-type.png"/>'
+           '</asset></mujoco>')
+    assets = _legacy_asset_lock_fixture(tmp_path)
+    def fetch(url):
+        for item, contents in assets.items():
+            if url.endswith(item):
+                return contents
+        raise AssertionError("the prohibited path must be rejected before download")
+    with pytest.raises(LegacyAssetError, match="prohibited compatibility asset"):
+        provision_recorded_model_xml_assets(tmp_path / "compatibility-assets", [xml], current_asset_root=current,
+                                            root=tmp_path, fetch=fetch)
 
 
 def test_candidate_split_rejects_leakage_and_wrong_count(tmp_path):

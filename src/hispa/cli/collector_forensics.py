@@ -659,6 +659,24 @@ def candidate_hybrid_audit(root: Path, legacy: Path, derived: Path, bootstrap_ma
         print("FORENSIC_PROGRESS stage=training_only_support_analysis_complete", flush=True)
         metadata = locked_environment_metadata(load_locked_json(root, "runtime_lock.json"),
                                                load_locked_json(root, "controller_lock.json"))
+        # Model XML is structural metadata.  Scan exactly the thirty locked
+        # validation IDs before constructing replay replicas so a missing
+        # legacy asset is reported up front, never after partial evidence.
+        import h5py
+        validation_models: list[str] = []
+        with h5py.File(paths["legacy_hdf5"], "r") as handle:
+            data = handle.get("data")
+            if not isinstance(data, h5py.Group):
+                raise ForensicError("candidate legacy HDF5 has no /data group")
+            for trajectory_id in split["validation"]:
+                if trajectory_id not in data:
+                    raise ForensicError(f"candidate legacy HDF5 lacks validation trajectory {trajectory_id}")
+                model = data[trajectory_id].attrs.get("model_file")
+                if isinstance(model, bytes):
+                    model = model.decode("utf-8")
+                if not isinstance(model, str) or not model:
+                    raise ForensicError(f"candidate legacy HDF5 has no model XML for {trajectory_id}")
+                validation_models.append(model)
         probe = RobosuiteAdapter.build(
             metadata, observation_keys=tuple(keys), enable_legacy_panda_xml_assets=True,
         )
@@ -666,8 +684,12 @@ def candidate_hybrid_audit(root: Path, legacy: Path, derived: Path, bootstrap_ma
             _attest_locked_runtime(root, run, probe)
             if probe.legacy_asset_compatibility is None:
                 raise ForensicError("candidate F03 did not provision the locked legacy Panda XML asset layer")
-            write_forensic_json(directory / "legacy_panda_visual_asset_compatibility.json",
-                                {"scientific_evidence": False, **probe.legacy_asset_compatibility}, run.directory)
+            compatibility = probe.preflight_recorded_model_xml_assets(validation_models)
+            write_forensic_json(directory / "legacy_recorded_model_asset_compatibility.json",
+                                {"scientific_evidence": False, **compatibility,
+                                 "trajectory_ids": list(split["validation"]),
+                                 "locked_test_values_accessed": False}, run.directory)
+            print("FORENSIC_PROGRESS stage=recorded_model_xml_assets_preflight_validated", flush=True)
         finally:
             probe.close()
         transition_rows, transition_summary = legacy_transition_mismatch(
