@@ -132,11 +132,20 @@ def _runtime_metadata_fingerprint(distribution: importlib.metadata.Distribution)
 
 
 def _runtime_payload_fingerprint(distribution: importlib.metadata.Distribution, name: str) -> str:
-    """Identify executable dependency content independently of duplicate dist-info records."""
-    return canonical_json_hash({
-        "metadata": _runtime_metadata_fingerprint(distribution),
-        "payload_hash": _hash_distribution_files(distribution, name, include_metadata=False),
-    })
+    """Identify executable content independently of stale installer metadata."""
+    return _hash_distribution_files(distribution, name, include_metadata=False)
+
+
+def _distribution_record(distribution: importlib.metadata.Distribution) -> dict[str, Any]:
+    """Preserve an ambient metadata record without treating it as executable identity."""
+    direct_url = distribution.read_text("direct_url.json") or "UNRESOLVED"
+    return {
+        "version": str(distribution.version),
+        "requirements": sorted(str(item) for item in (distribution.requires or ())),
+        "direct_url_sha256": hashlib.sha256(direct_url.encode("utf-8")).hexdigest(),
+        "metadata_sha256": _project_metadata_hash(distribution),
+        "has_file_inventory": distribution.files is not None,
+    }
 
 
 def _select_runtime_distribution(
@@ -148,14 +157,23 @@ def _select_runtime_distribution(
     hashable = [candidate for candidate in candidates if candidate.files is not None]
     if not hashable:
         raise V5ProtocolError(f"runtime dependency has no hashable installed payload: {name}")
-    metadata = {_runtime_metadata_fingerprint(candidate) for candidate in candidates}
-    if len(metadata) != 1:
+    # The two source-pinned roots must never be selected through conflicting metadata.
+    if name in {"robosuite", "robomimic"} and len({
+        _runtime_metadata_fingerprint(candidate) for candidate in candidates
+    }) != 1:
         raise V5ProtocolError(f"runtime dependency has ambiguous duplicate metadata: {name}")
+    if len(hashable) > 1 and len({
+        _runtime_metadata_fingerprint(candidate) for candidate in hashable
+    }) != 1:
+        raise V5ProtocolError(f"runtime dependency has ambiguous hashable metadata: {name}")
     fingerprints = {_runtime_payload_fingerprint(candidate, name) for candidate in hashable}
     if len(fingerprints) != 1:
         raise V5ProtocolError(f"runtime dependency has ambiguous duplicate metadata: {name}")
-    # Metadata-only duplicates are ambient installer residue; keep the complete payload record.
-    return min(hashable, key=lambda candidate: _hash_distribution_files(candidate, name, include_metadata=True))
+    # Metadata-only duplicates are ambient installer residue; keep a stable complete payload record.
+    return min(hashable, key=lambda candidate: (
+        str(candidate.version), _project_metadata_hash(candidate),
+        _hash_distribution_files(candidate, name, include_metadata=True),
+    ))
 
 
 def _runtime_distribution_closure(
@@ -191,17 +209,19 @@ def _runtime_distribution_closure(
 
 def _runtime_package_inventory(
     distributions: Any, *, roots: tuple[str, ...] = RUNTIME_ROOT_DISTRIBUTIONS,
-) -> tuple[list[dict[str, str]], dict[str, str], dict[str, str | None], dict[str, Any]]:
+) -> tuple[list[dict[str, str]], dict[str, str], dict[str, str | None], dict[str, Any], dict[str, Any]]:
     """Hash the actual runtime dependency closure and bind project code through Git."""
     packages: list[dict[str, str]] = []
     package_hashes: dict[str, str] = {}
     direct_revisions: dict[str, str | None] = {}
     project_metadata_hashes: list[str] = []
     all_distributions = tuple(distributions)
+    by_name: dict[str, list[importlib.metadata.Distribution]] = {}
     for distribution in all_distributions:
         name = _distribution_name(distribution)
         if name is None:
             continue
+        by_name.setdefault(name, []).append(distribution)
         version = str(distribution.version)
         if name == PROJECT_DISTRIBUTION:
             if version != PROJECT_VERSION:
@@ -221,6 +241,14 @@ def _runtime_package_inventory(
             direct_revisions[name] = direct_value.get("vcs_info", {}).get("commit_id")
     if not project_metadata_hashes:
         raise V5ProtocolError("repository package metadata is missing after editable installation")
+    duplicate_records = {
+        name: sorted(
+            (_distribution_record(candidate) for candidate in by_name[name]),
+            key=lambda item: canonical_json_hash(item),
+        )
+        for name in sorted(closure)
+        if len(by_name.get(name, ())) > 1
+    }
     project_binding = {
         "distribution": PROJECT_DISTRIBUTION,
         "version": PROJECT_VERSION,
@@ -228,7 +256,7 @@ def _runtime_package_inventory(
         "metadata_hashes": sorted(project_metadata_hashes),
         "code_binding": "protocol-lock audit repository_commit plus repository/src import precedence",
     }
-    return packages, package_hashes, direct_revisions, project_binding
+    return packages, package_hashes, direct_revisions, project_binding, duplicate_records
 
 
 def _assert_project_import_precedence() -> str:
@@ -242,6 +270,10 @@ def _assert_project_import_precedence() -> str:
         raise V5ProtocolError("hispa must import from this repository's src directory") from error
 
 
+def _is_sha256(value: Any) -> bool:
+    return isinstance(value, str) and len(value) == 64 and all(character in "0123456789abcdef" for character in value)
+
+
 def validate_runtime_manifest(path: Path) -> dict[str, Any]:
     value = _json(path, "prospective runtime manifest")
     for key, expected in PINNED_RUNTIME.items():
@@ -253,11 +285,47 @@ def validate_runtime_manifest(path: Path) -> dict[str, Any]:
         raise V5ProtocolError("prospective runtime manifest is incomplete")
     if not isinstance(value["packages"], list) or not value["packages"]:
         raise V5ProtocolError("prospective runtime package inventory is empty")
-    if not isinstance(value["package_hashes"], dict) or not value["package_hashes"]:
-        raise V5ProtocolError("prospective runtime package hashes are empty")
+    package_names: list[str] = []
+    for package in value["packages"]:
+        if (not isinstance(package, dict) or set(package) != {"name", "version"}
+                or not isinstance(package["name"], str) or not package["name"]
+                or canonicalize_name(package["name"]) != package["name"]
+                or not isinstance(package["version"], str) or not package["version"]):
+            raise V5ProtocolError("prospective runtime package inventory contains an invalid record")
+        package_names.append(package["name"])
+    if len(package_names) != len(set(package_names)):
+        raise V5ProtocolError("prospective runtime package inventory contains duplicate names")
+    if not set(RUNTIME_ROOT_DISTRIBUTIONS).issubset(package_names):
+        raise V5ProtocolError("prospective runtime package inventory omits a locked runtime root")
+    if (not isinstance(value["package_hashes"], dict) or set(value["package_hashes"]) != set(package_names)
+            or any(not _is_sha256(item) for item in value["package_hashes"].values())):
+        raise V5ProtocolError("prospective runtime package hashes are incomplete or malformed")
     if (value.get("package_inventory_scope") != "resolved_transitive_closure_of_runtime_roots"
             or value.get("runtime_root_distributions") != list(RUNTIME_ROOT_DISTRIBUTIONS)):
         raise V5ProtocolError("prospective runtime package inventory scope is not the locked dependency closure")
+    duplicates = value.get("duplicate_distribution_records")
+    if not isinstance(duplicates, dict) or not set(duplicates).issubset(package_names):
+        raise V5ProtocolError("prospective runtime duplicate-metadata record is malformed")
+    duplicate_keys = {
+        "version", "requirements", "direct_url_sha256", "metadata_sha256", "has_file_inventory",
+    }
+    for name, records in duplicates.items():
+        if not isinstance(records, list) or len(records) < 2:
+            raise V5ProtocolError("prospective runtime duplicate-metadata record is malformed")
+        for record in records:
+            if (not isinstance(record, dict) or set(record) != duplicate_keys
+                    or not isinstance(record["version"], str) or not record["version"]
+                    or not isinstance(record["requirements"], list)
+                    or any(not isinstance(item, str) for item in record["requirements"])
+                    or not _is_sha256(record["direct_url_sha256"])
+                    or not _is_sha256(record["metadata_sha256"])
+                    or not isinstance(record["has_file_inventory"], bool)):
+                raise V5ProtocolError("prospective runtime duplicate-metadata record is malformed")
+    revisions = value.get("source_revisions")
+    if (not isinstance(revisions, dict)
+            or revisions.get("robosuite") != PINNED_RUNTIME["robosuite_commit"]
+            or revisions.get("robomimic") != PINNED_RUNTIME["robomimic_commit"]):
+        raise V5ProtocolError("prospective runtime source revisions do not match the pinned stack")
     project = value.get("project_source_binding")
     if (not isinstance(project, dict)
             or project.get("distribution") != PROJECT_DISTRIBUTION
@@ -266,7 +334,7 @@ def validate_runtime_manifest(path: Path) -> dict[str, Any]:
             or project["metadata_record_count"] < 1
             or not isinstance(project.get("metadata_hashes"), list)
             or len(project["metadata_hashes"]) != project["metadata_record_count"]
-            or any(not isinstance(item, str) or len(item) != 64 for item in project["metadata_hashes"])
+            or any(not _is_sha256(item) for item in project["metadata_hashes"])
             or project.get("code_binding") != "protocol-lock audit repository_commit plus repository/src import precedence"):
         raise V5ProtocolError("prospective runtime project-source binding is incomplete")
     if (not isinstance(value["gpu_model"], list) or len(value["gpu_model"]) != EXPECTED_GPU_COUNT
@@ -287,9 +355,8 @@ def capture_runtime_manifest(destination: Path) -> dict[str, Any]:
     if destination.exists():
         raise V5ProtocolError("refusing to overwrite a prospective runtime manifest")
     _assert_project_import_precedence()
-    packages, package_hashes, direct_revisions, project_binding = _runtime_package_inventory(
-        importlib.metadata.distributions()
-    )
+    (packages, package_hashes, direct_revisions, project_binding,
+     duplicate_records) = _runtime_package_inventory(importlib.metadata.distributions())
     package_versions = {item["name"]: item["version"] for item in packages}
     if package_versions.get("mujoco") != PINNED_RUNTIME["mujoco_version"]:
         raise V5ProtocolError("installed MuJoCo does not match the prospective lock")
@@ -328,6 +395,7 @@ def capture_runtime_manifest(destination: Path) -> dict[str, Any]:
         "package_hashes": dict(sorted(package_hashes.items())),
         "package_inventory_scope": "resolved_transitive_closure_of_runtime_roots",
         "runtime_root_distributions": list(RUNTIME_ROOT_DISTRIBUTIONS),
+        "duplicate_distribution_records": duplicate_records,
         "source_revisions": direct_revisions,
         "project_source_binding": project_binding,
     }

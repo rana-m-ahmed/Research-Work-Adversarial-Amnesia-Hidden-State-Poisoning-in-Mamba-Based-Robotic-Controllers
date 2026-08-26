@@ -91,10 +91,18 @@ def test_runtime_identity_hash_excludes_capture_time_but_detects_runtime_drift(t
         "gpu_model": ["Tesla T4", "Tesla T4"],
         "gpu_driver_inventory": ["0, Tesla T4, 580.159.04", "1, Tesla T4, 580.159.04"],
         "os": "Linux",
-        "packages": [{"name": "mujoco", "version": "3.2.3"}],
-        "package_hashes": {"mujoco": "a" * 64},
+        "packages": [
+            {"name": name, "version": "3.2.3" if name == "mujoco" else "fixture"}
+            for name in v5_protocol.RUNTIME_ROOT_DISTRIBUTIONS
+        ],
+        "package_hashes": {name: "a" * 64 for name in v5_protocol.RUNTIME_ROOT_DISTRIBUTIONS},
         "package_inventory_scope": "resolved_transitive_closure_of_runtime_roots",
         "runtime_root_distributions": list(v5_protocol.RUNTIME_ROOT_DISTRIBUTIONS),
+        "duplicate_distribution_records": {},
+        "source_revisions": {
+            "robosuite": v5_protocol.PINNED_RUNTIME["robosuite_commit"],
+            "robomimic": v5_protocol.PINNED_RUNTIME["robomimic_commit"],
+        },
         "project_source_binding": {
             "distribution": "hispa-robotics",
             "version": "3.1.0",
@@ -139,30 +147,39 @@ def test_runtime_inventory_allows_repository_editable_metadata_duplicates_only(t
     project_one = Distribution("hispa-robotics", "3.1.0", None)
     project_two = Distribution("hispa-robotics", "3.1.0", None)
     dependency = Distribution("example-dependency", "1.0", (payload,))
-    packages, hashes, revisions, binding = v5_protocol._runtime_package_inventory(
+    packages, hashes, revisions, binding, duplicates = v5_protocol._runtime_package_inventory(
         (project_one, project_two, dependency), roots=("example-dependency",)
     )
     assert packages == [{"name": "example-dependency", "version": "1.0"}]
     assert set(hashes) == {"example-dependency"} and revisions == {}
     assert binding["metadata_record_count"] == 2
+    assert duplicates == {}
     # Ambient Kaggle collisions must not broaden the scientific runtime identity.
     ambient_duplicate = Distribution("PyGObject", "3.0", (payload,))
-    packages, _, _, _ = v5_protocol._runtime_package_inventory(
+    packages, _, _, _, duplicates = v5_protocol._runtime_package_inventory(
         (project_one, project_two, dependency, ambient_duplicate, ambient_duplicate),
         roots=("example-dependency",),
     )
     assert packages == [{"name": "example-dependency", "version": "1.0"}]
+    assert duplicates == {}
     # Duplicate dist-info records for the same payload are accepted deterministically.
-    packages, _, _, _ = v5_protocol._runtime_package_inventory(
+    packages, _, _, _, duplicates = v5_protocol._runtime_package_inventory(
         (project_one, dependency, dependency), roots=("example-dependency",)
     )
     assert packages == [{"name": "example-dependency", "version": "1.0"}]
+    assert len(duplicates["example-dependency"]) == 2
     # Kaggle can also expose a metadata-only record beside the installed payload.
-    packages, _, _, _ = v5_protocol._runtime_package_inventory(
-        (project_one, dependency, Distribution("example-dependency", "1.0", None)),
+    packages, _, _, _, duplicates = v5_protocol._runtime_package_inventory(
+        (project_one, dependency, Distribution("example-dependency", "0.9", None)),
         roots=("example-dependency",),
     )
     assert packages == [{"name": "example-dependency", "version": "1.0"}]
+    assert {record["version"] for record in duplicates["example-dependency"]} == {"0.9", "1.0"}
+    with pytest.raises(v5_protocol.V5ProtocolError, match="ambiguous hashable metadata"):
+        v5_protocol._runtime_package_inventory(
+            (project_one, dependency, Distribution("example-dependency", "0.9", (payload,))),
+            roots=("example-dependency",),
+        )
     conflicting_payload = tmp_path / "conflicting_dependency.py"
     conflicting_payload.write_text("x = 2\n", encoding="utf-8")
     with pytest.raises(v5_protocol.V5ProtocolError, match="ambiguous duplicate"):
