@@ -1,0 +1,19 @@
+{
+  "absolute_error": 0.0,
+  "aggregation": "unweighted mean of 30 complete-trajectory run_epoch Loss values",
+  "checkpoint_epoch": 450,
+  "computed_value": 1342070.5875,
+  "exact_value_reproduced": true,
+  "expected_retained_value": 1342070.5875,
+  "loss_concentration": {
+    "maximum_to_median_ratio": 4.950391524862926,
+    "top_1_fraction": 0.12635702740188395,
+    "top_5_fraction": 0.364010163014867
+  },
+  "reconstruction_passed": true,
+  "relative_error": 0.0,
+  "schema_version": "collector-validation-loss-dynamic-reconstruction/v1",
+  "scientific_evidence": false,
+  "tolerance": 1e-06,
+  "trajectory_count": 30
+}

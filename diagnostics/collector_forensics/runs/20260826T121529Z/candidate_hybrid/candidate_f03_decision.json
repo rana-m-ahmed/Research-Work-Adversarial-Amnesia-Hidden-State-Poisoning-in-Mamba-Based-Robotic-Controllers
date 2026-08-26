@@ -1,0 +1,14 @@
+{
+  "authorizes_collection": false,
+  "candidate_valid": true,
+  "cohort_id": "candidate-fc12e898db061f0132d3",
+  "historical_v4_modified": false,
+  "hybrid_mismatch": "SMALL",
+  "locked_test_values_accessed": false,
+  "loss_reconstruction": "PASS",
+  "observation_shift_used_for_route_decision": false,
+  "recorded_model_xml_parity_claim_permitted": false,
+  "recorded_model_xml_transition_restore_mode": "CURRENT_RUNTIME_STATE_ONLY",
+  "schema_version": "route-b-candidate-f03-decision/v1",
+  "scientific_evidence": false
+}

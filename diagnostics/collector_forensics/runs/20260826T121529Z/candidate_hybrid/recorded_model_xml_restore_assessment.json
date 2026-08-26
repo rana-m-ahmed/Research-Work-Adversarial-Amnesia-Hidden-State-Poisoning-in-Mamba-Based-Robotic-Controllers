@@ -1,0 +1,225 @@
+{
+  "assessment_passed": true,
+  "interpretation": "state-only mode is a non-scientific current-runtime diagnostic; it does not establish recorded-XML parity",
+  "locked_test_values_accessed": false,
+  "rows": [
+    {
+      "error": "No \"geom\" with name robot0_g0_vis exists. Available \"geom\" names = ('floor', 'wall_leftcorner_visual', 'wall_rightcorner_visual', 'wall_left_visual', 'wall_right_visual', 'wall_rear_visual', 'wall_front_visual', 'table_collision', 'table_visual', 'table_leg1_visual', 'table_leg2_visual', 'table_leg3_visual', 'table_leg4_visual', 'robot0_link0_visual', 'robot0_link0_collision', 'robot0_link1_visual', 'robot0_link1_collision', 'robot0_link2_visual', 'robot0_link2_collision', 'robot0_link3_visual', 'robot0_link3_collision', 'robot0_link4_visual', 'robot0_link4_collision', 'robot0_link5_visual', 'robot0_link5_collision', 'robot0_link6_visual', 'robot0_link6_collision', 'robot0_link7_visual', 'robot0_link7_collision', 'gripper0_hand_visual', 'gripper0_hand_collision', 'gripper0_finger1_visual', 'gripper0_finger1_collision', 'gripper0_finger1_pad_collision', 'gripper0_finger2_visual', 'gripper0_finger2_collision', 'gripper0_finger2_pad_collision', 'mount0_controller_box_col', 'mount0_pedestal_feet_col', 'mount0_torso_vis', 'mount0_pedestal_vis', 'mount0_pedestal_col', 'cube_g0', 'cube_g0_vis').",
+      "model_xml_sha256": "77179d14e852937a34734fd88d6658755db7bd4e04557d140b4014a244b1b13e",
+      "status": "MODEL_GRAPH_INCOMPATIBLE",
+      "trajectory_id": "demo_113"
+    },
+    {
+      "error": "No \"geom\" with name robot0_g0_vis exists. Available \"geom\" names = ('floor', 'wall_leftcorner_visual', 'wall_rightcorner_visual', 'wall_left_visual', 'wall_right_visual', 'wall_rear_visual', 'wall_front_visual', 'table_collision', 'table_visual', 'table_leg1_visual', 'table_leg2_visual', 'table_leg3_visual', 'table_leg4_visual', 'robot0_link0_visual', 'robot0_link0_collision', 'robot0_link1_visual', 'robot0_link1_collision', 'robot0_link2_visual', 'robot0_link2_collision', 'robot0_link3_visual', 'robot0_link3_collision', 'robot0_link4_visual', 'robot0_link4_collision', 'robot0_link5_visual', 'robot0_link5_collision', 'robot0_link6_visual', 'robot0_link6_collision', 'robot0_link7_visual', 'robot0_link7_collision', 'gripper0_hand_visual', 'gripper0_hand_collision', 'gripper0_finger1_visual', 'gripper0_finger1_collision', 'gripper0_finger1_pad_collision', 'gripper0_finger2_visual', 'gripper0_finger2_collision', 'gripper0_finger2_pad_collision', 'mount0_controller_box_col', 'mount0_pedestal_feet_col', 'mount0_torso_vis', 'mount0_pedestal_vis', 'mount0_pedestal_col', 'cube_g0', 'cube_g0_vis').",
+      "model_xml_sha256": "7cfbaf36ebec80b8909196845b5328d73dfbf75baae59dc4c5b9ab96303eac94",
+      "status": "MODEL_GRAPH_INCOMPATIBLE",
+      "trajectory_id": "demo_8"
+    },
+    {
+      "error": "No \"geom\" with name robot0_g0_vis exists. Available \"geom\" names = ('floor', 'wall_leftcorner_visual', 'wall_rightcorner_visual', 'wall_left_visual', 'wall_right_visual', 'wall_rear_visual', 'wall_front_visual', 'table_collision', 'table_visual', 'table_leg1_visual', 'table_leg2_visual', 'table_leg3_visual', 'table_leg4_visual', 'robot0_link0_visual', 'robot0_link0_collision', 'robot0_link1_visual', 'robot0_link1_collision', 'robot0_link2_visual', 'robot0_link2_collision', 'robot0_link3_visual', 'robot0_link3_collision', 'robot0_link4_visual', 'robot0_link4_collision', 'robot0_link5_visual', 'robot0_link5_collision', 'robot0_link6_visual', 'robot0_link6_collision', 'robot0_link7_visual', 'robot0_link7_collision', 'gripper0_hand_visual', 'gripper0_hand_collision', 'gripper0_finger1_visual', 'gripper0_finger1_collision', 'gripper0_finger1_pad_collision', 'gripper0_finger2_visual', 'gripper0_finger2_collision', 'gripper0_finger2_pad_collision', 'mount0_controller_box_col', 'mount0_pedestal_feet_col', 'mount0_torso_vis', 'mount0_pedestal_vis', 'mount0_pedestal_col', 'cube_g0', 'cube_g0_vis').",
+      "model_xml_sha256": "562bf4d2c67f616686927eb2bd350fbacbc90455b4b974e3613054132a4ed4be",
+      "status": "MODEL_GRAPH_INCOMPATIBLE",
+      "trajectory_id": "demo_25"
+    },
+    {
+      "error": "No \"geom\" with name robot0_g0_vis exists. Available \"geom\" names = ('floor', 'wall_leftcorner_visual', 'wall_rightcorner_visual', 'wall_left_visual', 'wall_right_visual', 'wall_rear_visual', 'wall_front_visual', 'table_collision', 'table_visual', 'table_leg1_visual', 'table_leg2_visual', 'table_leg3_visual', 'table_leg4_visual', 'robot0_link0_visual', 'robot0_link0_collision', 'robot0_link1_visual', 'robot0_link1_collision', 'robot0_link2_visual', 'robot0_link2_collision', 'robot0_link3_visual', 'robot0_link3_collision', 'robot0_link4_visual', 'robot0_link4_collision', 'robot0_link5_visual', 'robot0_link5_collision', 'robot0_link6_visual', 'robot0_link6_collision', 'robot0_link7_visual', 'robot0_link7_collision', 'gripper0_hand_visual', 'gripper0_hand_collision', 'gripper0_finger1_visual', 'gripper0_finger1_collision', 'gripper0_finger1_pad_collision', 'gripper0_finger2_visual', 'gripper0_finger2_collision', 'gripper0_finger2_pad_collision', 'mount0_controller_box_col', 'mount0_pedestal_feet_col', 'mount0_torso_vis', 'mount0_pedestal_vis', 'mount0_pedestal_col', 'cube_g0', 'cube_g0_vis').",
+      "model_xml_sha256": "f989f51c278eb0eae8664164e9efa64fb2ea1e6be3d9ee3882b152a3a0fcb8ff",
+      "status": "MODEL_GRAPH_INCOMPATIBLE",
+      "trajectory_id": "demo_97"
+    },
+    {
+      "error": "No \"geom\" with name robot0_g0_vis exists. Available \"geom\" names = ('floor', 'wall_leftcorner_visual', 'wall_rightcorner_visual', 'wall_left_visual', 'wall_right_visual', 'wall_rear_visual', 'wall_front_visual', 'table_collision', 'table_visual', 'table_leg1_visual', 'table_leg2_visual', 'table_leg3_visual', 'table_leg4_visual', 'robot0_link0_visual', 'robot0_link0_collision', 'robot0_link1_visual', 'robot0_link1_collision', 'robot0_link2_visual', 'robot0_link2_collision', 'robot0_link3_visual', 'robot0_link3_collision', 'robot0_link4_visual', 'robot0_link4_collision', 'robot0_link5_visual', 'robot0_link5_collision', 'robot0_link6_visual', 'robot0_link6_collision', 'robot0_link7_visual', 'robot0_link7_collision', 'gripper0_hand_visual', 'gripper0_hand_collision', 'gripper0_finger1_visual', 'gripper0_finger1_collision', 'gripper0_finger1_pad_collision', 'gripper0_finger2_visual', 'gripper0_finger2_collision', 'gripper0_finger2_pad_collision', 'mount0_controller_box_col', 'mount0_pedestal_feet_col', 'mount0_torso_vis', 'mount0_pedestal_vis', 'mount0_pedestal_col', 'cube_g0', 'cube_g0_vis').",
+      "model_xml_sha256": "76d09bc085bb9537221fd6eda7e0b727578da718dbcc84e1ded0a319adb4dbda",
+      "status": "MODEL_GRAPH_INCOMPATIBLE",
+      "trajectory_id": "demo_46"
+    },
+    {
+      "error": "No \"geom\" with name robot0_g0_vis exists. Available \"geom\" names = ('floor', 'wall_leftcorner_visual', 'wall_rightcorner_visual', 'wall_left_visual', 'wall_right_visual', 'wall_rear_visual', 'wall_front_visual', 'table_collision', 'table_visual', 'table_leg1_visual', 'table_leg2_visual', 'table_leg3_visual', 'table_leg4_visual', 'robot0_link0_visual', 'robot0_link0_collision', 'robot0_link1_visual', 'robot0_link1_collision', 'robot0_link2_visual', 'robot0_link2_collision', 'robot0_link3_visual', 'robot0_link3_collision', 'robot0_link4_visual', 'robot0_link4_collision', 'robot0_link5_visual', 'robot0_link5_collision', 'robot0_link6_visual', 'robot0_link6_collision', 'robot0_link7_visual', 'robot0_link7_collision', 'gripper0_hand_visual', 'gripper0_hand_collision', 'gripper0_finger1_visual', 'gripper0_finger1_collision', 'gripper0_finger1_pad_collision', 'gripper0_finger2_visual', 'gripper0_finger2_collision', 'gripper0_finger2_pad_collision', 'mount0_controller_box_col', 'mount0_pedestal_feet_col', 'mount0_torso_vis', 'mount0_pedestal_vis', 'mount0_pedestal_col', 'cube_g0', 'cube_g0_vis').",
+      "model_xml_sha256": "b8c376e5536c77c4de60db2f652fcef49984b43d9c3777383f857dbc2ddef7c1",
+      "status": "MODEL_GRAPH_INCOMPATIBLE",
+      "trajectory_id": "demo_43"
+    },
+    {
+      "error": "No \"geom\" with name robot0_g0_vis exists. Available \"geom\" names = ('floor', 'wall_leftcorner_visual', 'wall_rightcorner_visual', 'wall_left_visual', 'wall_right_visual', 'wall_rear_visual', 'wall_front_visual', 'table_collision', 'table_visual', 'table_leg1_visual', 'table_leg2_visual', 'table_leg3_visual', 'table_leg4_visual', 'robot0_link0_visual', 'robot0_link0_collision', 'robot0_link1_visual', 'robot0_link1_collision', 'robot0_link2_visual', 'robot0_link2_collision', 'robot0_link3_visual', 'robot0_link3_collision', 'robot0_link4_visual', 'robot0_link4_collision', 'robot0_link5_visual', 'robot0_link5_collision', 'robot0_link6_visual', 'robot0_link6_collision', 'robot0_link7_visual', 'robot0_link7_collision', 'gripper0_hand_visual', 'gripper0_hand_collision', 'gripper0_finger1_visual', 'gripper0_finger1_collision', 'gripper0_finger1_pad_collision', 'gripper0_finger2_visual', 'gripper0_finger2_collision', 'gripper0_finger2_pad_collision', 'mount0_controller_box_col', 'mount0_pedestal_feet_col', 'mount0_torso_vis', 'mount0_pedestal_vis', 'mount0_pedestal_col', 'cube_g0', 'cube_g0_vis').",
+      "model_xml_sha256": "7008f5c5ceb0fe5c9e634c83800684e23e5401111cd6540df10397df3494da44",
+      "status": "MODEL_GRAPH_INCOMPATIBLE",
+      "trajectory_id": "demo_166"
+    },
+    {
+      "error": "No \"geom\" with name robot0_g0_vis exists. Available \"geom\" names = ('floor', 'wall_leftcorner_visual', 'wall_rightcorner_visual', 'wall_left_visual', 'wall_right_visual', 'wall_rear_visual', 'wall_front_visual', 'table_collision', 'table_visual', 'table_leg1_visual', 'table_leg2_visual', 'table_leg3_visual', 'table_leg4_visual', 'robot0_link0_visual', 'robot0_link0_collision', 'robot0_link1_visual', 'robot0_link1_collision', 'robot0_link2_visual', 'robot0_link2_collision', 'robot0_link3_visual', 'robot0_link3_collision', 'robot0_link4_visual', 'robot0_link4_collision', 'robot0_link5_visual', 'robot0_link5_collision', 'robot0_link6_visual', 'robot0_link6_collision', 'robot0_link7_visual', 'robot0_link7_collision', 'gripper0_hand_visual', 'gripper0_hand_collision', 'gripper0_finger1_visual', 'gripper0_finger1_collision', 'gripper0_finger1_pad_collision', 'gripper0_finger2_visual', 'gripper0_finger2_collision', 'gripper0_finger2_pad_collision', 'mount0_controller_box_col', 'mount0_pedestal_feet_col', 'mount0_torso_vis', 'mount0_pedestal_vis', 'mount0_pedestal_col', 'cube_g0', 'cube_g0_vis').",
+      "model_xml_sha256": "a90ca26ec53e0bdc07885af197e448124ad49f300eafa1baefe7ab0ebe0695c8",
+      "status": "MODEL_GRAPH_INCOMPATIBLE",
+      "trajectory_id": "demo_173"
+    },
+    {
+      "error": "No \"geom\" with name robot0_g0_vis exists. Available \"geom\" names = ('floor', 'wall_leftcorner_visual', 'wall_rightcorner_visual', 'wall_left_visual', 'wall_right_visual', 'wall_rear_visual', 'wall_front_visual', 'table_collision', 'table_visual', 'table_leg1_visual', 'table_leg2_visual', 'table_leg3_visual', 'table_leg4_visual', 'robot0_link0_visual', 'robot0_link0_collision', 'robot0_link1_visual', 'robot0_link1_collision', 'robot0_link2_visual', 'robot0_link2_collision', 'robot0_link3_visual', 'robot0_link3_collision', 'robot0_link4_visual', 'robot0_link4_collision', 'robot0_link5_visual', 'robot0_link5_collision', 'robot0_link6_visual', 'robot0_link6_collision', 'robot0_link7_visual', 'robot0_link7_collision', 'gripper0_hand_visual', 'gripper0_hand_collision', 'gripper0_finger1_visual', 'gripper0_finger1_collision', 'gripper0_finger1_pad_collision', 'gripper0_finger2_visual', 'gripper0_finger2_collision', 'gripper0_finger2_pad_collision', 'mount0_controller_box_col', 'mount0_pedestal_feet_col', 'mount0_torso_vis', 'mount0_pedestal_vis', 'mount0_pedestal_col', 'cube_g0', 'cube_g0_vis').",
+      "model_xml_sha256": "19efe962daf364dbdff2b2b16bfbaaa8cde7d6376463df0572ad97164b50ef5a",
+      "status": "MODEL_GRAPH_INCOMPATIBLE",
+      "trajectory_id": "demo_103"
+    },
+    {
+      "error": "No \"geom\" with name robot0_g0_vis exists. Available \"geom\" names = ('floor', 'wall_leftcorner_visual', 'wall_rightcorner_visual', 'wall_left_visual', 'wall_right_visual', 'wall_rear_visual', 'wall_front_visual', 'table_collision', 'table_visual', 'table_leg1_visual', 'table_leg2_visual', 'table_leg3_visual', 'table_leg4_visual', 'robot0_link0_visual', 'robot0_link0_collision', 'robot0_link1_visual', 'robot0_link1_collision', 'robot0_link2_visual', 'robot0_link2_collision', 'robot0_link3_visual', 'robot0_link3_collision', 'robot0_link4_visual', 'robot0_link4_collision', 'robot0_link5_visual', 'robot0_link5_collision', 'robot0_link6_visual', 'robot0_link6_collision', 'robot0_link7_visual', 'robot0_link7_collision', 'gripper0_hand_visual', 'gripper0_hand_collision', 'gripper0_finger1_visual', 'gripper0_finger1_collision', 'gripper0_finger1_pad_collision', 'gripper0_finger2_visual', 'gripper0_finger2_collision', 'gripper0_finger2_pad_collision', 'mount0_controller_box_col', 'mount0_pedestal_feet_col', 'mount0_torso_vis', 'mount0_pedestal_vis', 'mount0_pedestal_col', 'cube_g0', 'cube_g0_vis').",
+      "model_xml_sha256": "cd2b2cd2abc0e9c911bfb270924b5c1f348c0804b1a31296f1f6ee73d43f1635",
+      "status": "MODEL_GRAPH_INCOMPATIBLE",
+      "trajectory_id": "demo_59"
+    },
+    {
+      "error": "No \"geom\" with name robot0_g0_vis exists. Available \"geom\" names = ('floor', 'wall_leftcorner_visual', 'wall_rightcorner_visual', 'wall_left_visual', 'wall_right_visual', 'wall_rear_visual', 'wall_front_visual', 'table_collision', 'table_visual', 'table_leg1_visual', 'table_leg2_visual', 'table_leg3_visual', 'table_leg4_visual', 'robot0_link0_visual', 'robot0_link0_collision', 'robot0_link1_visual', 'robot0_link1_collision', 'robot0_link2_visual', 'robot0_link2_collision', 'robot0_link3_visual', 'robot0_link3_collision', 'robot0_link4_visual', 'robot0_link4_collision', 'robot0_link5_visual', 'robot0_link5_collision', 'robot0_link6_visual', 'robot0_link6_collision', 'robot0_link7_visual', 'robot0_link7_collision', 'gripper0_hand_visual', 'gripper0_hand_collision', 'gripper0_finger1_visual', 'gripper0_finger1_collision', 'gripper0_finger1_pad_collision', 'gripper0_finger2_visual', 'gripper0_finger2_collision', 'gripper0_finger2_pad_collision', 'mount0_controller_box_col', 'mount0_pedestal_feet_col', 'mount0_torso_vis', 'mount0_pedestal_vis', 'mount0_pedestal_col', 'cube_g0', 'cube_g0_vis').",
+      "model_xml_sha256": "a3905cfa791fc479bafe824422c8a64771205ebdf674c99868e7c38f2a5052ad",
+      "status": "MODEL_GRAPH_INCOMPATIBLE",
+      "trajectory_id": "demo_23"
+    },
+    {
+      "error": "No \"geom\" with name robot0_g0_vis exists. Available \"geom\" names = ('floor', 'wall_leftcorner_visual', 'wall_rightcorner_visual', 'wall_left_visual', 'wall_right_visual', 'wall_rear_visual', 'wall_front_visual', 'table_collision', 'table_visual', 'table_leg1_visual', 'table_leg2_visual', 'table_leg3_visual', 'table_leg4_visual', 'robot0_link0_visual', 'robot0_link0_collision', 'robot0_link1_visual', 'robot0_link1_collision', 'robot0_link2_visual', 'robot0_link2_collision', 'robot0_link3_visual', 'robot0_link3_collision', 'robot0_link4_visual', 'robot0_link4_collision', 'robot0_link5_visual', 'robot0_link5_collision', 'robot0_link6_visual', 'robot0_link6_collision', 'robot0_link7_visual', 'robot0_link7_collision', 'gripper0_hand_visual', 'gripper0_hand_collision', 'gripper0_finger1_visual', 'gripper0_finger1_collision', 'gripper0_finger1_pad_collision', 'gripper0_finger2_visual', 'gripper0_finger2_collision', 'gripper0_finger2_pad_collision', 'mount0_controller_box_col', 'mount0_pedestal_feet_col', 'mount0_torso_vis', 'mount0_pedestal_vis', 'mount0_pedestal_col', 'cube_g0', 'cube_g0_vis').",
+      "model_xml_sha256": "e6e5f0aac98f265149ef32c3dc1a09c6f0a47f16db2b7770f7fe80ffdb96a567",
+      "status": "MODEL_GRAPH_INCOMPATIBLE",
+      "trajectory_id": "demo_85"
+    },
+    {
+      "error": "No \"geom\" with name robot0_g0_vis exists. Available \"geom\" names = ('floor', 'wall_leftcorner_visual', 'wall_rightcorner_visual', 'wall_left_visual', 'wall_right_visual', 'wall_rear_visual', 'wall_front_visual', 'table_collision', 'table_visual', 'table_leg1_visual', 'table_leg2_visual', 'table_leg3_visual', 'table_leg4_visual', 'robot0_link0_visual', 'robot0_link0_collision', 'robot0_link1_visual', 'robot0_link1_collision', 'robot0_link2_visual', 'robot0_link2_collision', 'robot0_link3_visual', 'robot0_link3_collision', 'robot0_link4_visual', 'robot0_link4_collision', 'robot0_link5_visual', 'robot0_link5_collision', 'robot0_link6_visual', 'robot0_link6_collision', 'robot0_link7_visual', 'robot0_link7_collision', 'gripper0_hand_visual', 'gripper0_hand_collision', 'gripper0_finger1_visual', 'gripper0_finger1_collision', 'gripper0_finger1_pad_collision', 'gripper0_finger2_visual', 'gripper0_finger2_collision', 'gripper0_finger2_pad_collision', 'mount0_controller_box_col', 'mount0_pedestal_feet_col', 'mount0_torso_vis', 'mount0_pedestal_vis', 'mount0_pedestal_col', 'cube_g0', 'cube_g0_vis').",
+      "model_xml_sha256": "5a8a9c41ceefa717f714e5d71ef0ac2c79c84eb10afef6ce30e85cd8441dcb1e",
+      "status": "MODEL_GRAPH_INCOMPATIBLE",
+      "trajectory_id": "demo_90"
+    },
+    {
+      "error": "No \"geom\" with name robot0_g0_vis exists. Available \"geom\" names = ('floor', 'wall_leftcorner_visual', 'wall_rightcorner_visual', 'wall_left_visual', 'wall_right_visual', 'wall_rear_visual', 'wall_front_visual', 'table_collision', 'table_visual', 'table_leg1_visual', 'table_leg2_visual', 'table_leg3_visual', 'table_leg4_visual', 'robot0_link0_visual', 'robot0_link0_collision', 'robot0_link1_visual', 'robot0_link1_collision', 'robot0_link2_visual', 'robot0_link2_collision', 'robot0_link3_visual', 'robot0_link3_collision', 'robot0_link4_visual', 'robot0_link4_collision', 'robot0_link5_visual', 'robot0_link5_collision', 'robot0_link6_visual', 'robot0_link6_collision', 'robot0_link7_visual', 'robot0_link7_collision', 'gripper0_hand_visual', 'gripper0_hand_collision', 'gripper0_finger1_visual', 'gripper0_finger1_collision', 'gripper0_finger1_pad_collision', 'gripper0_finger2_visual', 'gripper0_finger2_collision', 'gripper0_finger2_pad_collision', 'mount0_controller_box_col', 'mount0_pedestal_feet_col', 'mount0_torso_vis', 'mount0_pedestal_vis', 'mount0_pedestal_col', 'cube_g0', 'cube_g0_vis').",
+      "model_xml_sha256": "c2cedbe394a43257ad6e44b20eee30cecc540d7514c3039d743298882eb0d955",
+      "status": "MODEL_GRAPH_INCOMPATIBLE",
+      "trajectory_id": "demo_105"
+    },
+    {
+      "error": "No \"geom\" with name robot0_g0_vis exists. Available \"geom\" names = ('floor', 'wall_leftcorner_visual', 'wall_rightcorner_visual', 'wall_left_visual', 'wall_right_visual', 'wall_rear_visual', 'wall_front_visual', 'table_collision', 'table_visual', 'table_leg1_visual', 'table_leg2_visual', 'table_leg3_visual', 'table_leg4_visual', 'robot0_link0_visual', 'robot0_link0_collision', 'robot0_link1_visual', 'robot0_link1_collision', 'robot0_link2_visual', 'robot0_link2_collision', 'robot0_link3_visual', 'robot0_link3_collision', 'robot0_link4_visual', 'robot0_link4_collision', 'robot0_link5_visual', 'robot0_link5_collision', 'robot0_link6_visual', 'robot0_link6_collision', 'robot0_link7_visual', 'robot0_link7_collision', 'gripper0_hand_visual', 'gripper0_hand_collision', 'gripper0_finger1_visual', 'gripper0_finger1_collision', 'gripper0_finger1_pad_collision', 'gripper0_finger2_visual', 'gripper0_finger2_collision', 'gripper0_finger2_pad_collision', 'mount0_controller_box_col', 'mount0_pedestal_feet_col', 'mount0_torso_vis', 'mount0_pedestal_vis', 'mount0_pedestal_col', 'cube_g0', 'cube_g0_vis').",
+      "model_xml_sha256": "f07014338a541707e97e8e83376e619ff2256da806e412b43e3de3d3b0040d71",
+      "status": "MODEL_GRAPH_INCOMPATIBLE",
+      "trajectory_id": "demo_66"
+    },
+    {
+      "error": "No \"geom\" with name robot0_g0_vis exists. Available \"geom\" names = ('floor', 'wall_leftcorner_visual', 'wall_rightcorner_visual', 'wall_left_visual', 'wall_right_visual', 'wall_rear_visual', 'wall_front_visual', 'table_collision', 'table_visual', 'table_leg1_visual', 'table_leg2_visual', 'table_leg3_visual', 'table_leg4_visual', 'robot0_link0_visual', 'robot0_link0_collision', 'robot0_link1_visual', 'robot0_link1_collision', 'robot0_link2_visual', 'robot0_link2_collision', 'robot0_link3_visual', 'robot0_link3_collision', 'robot0_link4_visual', 'robot0_link4_collision', 'robot0_link5_visual', 'robot0_link5_collision', 'robot0_link6_visual', 'robot0_link6_collision', 'robot0_link7_visual', 'robot0_link7_collision', 'gripper0_hand_visual', 'gripper0_hand_collision', 'gripper0_finger1_visual', 'gripper0_finger1_collision', 'gripper0_finger1_pad_collision', 'gripper0_finger2_visual', 'gripper0_finger2_collision', 'gripper0_finger2_pad_collision', 'mount0_controller_box_col', 'mount0_pedestal_feet_col', 'mount0_torso_vis', 'mount0_pedestal_vis', 'mount0_pedestal_col', 'cube_g0', 'cube_g0_vis').",
+      "model_xml_sha256": "dae50fdc2c471dffce6f5929b392d0e8f0cb249124bd7ded931af6d021e15f81",
+      "status": "MODEL_GRAPH_INCOMPATIBLE",
+      "trajectory_id": "demo_88"
+    },
+    {
+      "error": "No \"geom\" with name robot0_g0_vis exists. Available \"geom\" names = ('floor', 'wall_leftcorner_visual', 'wall_rightcorner_visual', 'wall_left_visual', 'wall_right_visual', 'wall_rear_visual', 'wall_front_visual', 'table_collision', 'table_visual', 'table_leg1_visual', 'table_leg2_visual', 'table_leg3_visual', 'table_leg4_visual', 'robot0_link0_visual', 'robot0_link0_collision', 'robot0_link1_visual', 'robot0_link1_collision', 'robot0_link2_visual', 'robot0_link2_collision', 'robot0_link3_visual', 'robot0_link3_collision', 'robot0_link4_visual', 'robot0_link4_collision', 'robot0_link5_visual', 'robot0_link5_collision', 'robot0_link6_visual', 'robot0_link6_collision', 'robot0_link7_visual', 'robot0_link7_collision', 'gripper0_hand_visual', 'gripper0_hand_collision', 'gripper0_finger1_visual', 'gripper0_finger1_collision', 'gripper0_finger1_pad_collision', 'gripper0_finger2_visual', 'gripper0_finger2_collision', 'gripper0_finger2_pad_collision', 'mount0_controller_box_col', 'mount0_pedestal_feet_col', 'mount0_torso_vis', 'mount0_pedestal_vis', 'mount0_pedestal_col', 'cube_g0', 'cube_g0_vis').",
+      "model_xml_sha256": "a2c057963ad648cec3d8032c0cf2fabbab1fe8b910e0b07e6962ee1381d6406c",
+      "status": "MODEL_GRAPH_INCOMPATIBLE",
+      "trajectory_id": "demo_151"
+    },
+    {
+      "error": "No \"geom\" with name robot0_g0_vis exists. Available \"geom\" names = ('floor', 'wall_leftcorner_visual', 'wall_rightcorner_visual', 'wall_left_visual', 'wall_right_visual', 'wall_rear_visual', 'wall_front_visual', 'table_collision', 'table_visual', 'table_leg1_visual', 'table_leg2_visual', 'table_leg3_visual', 'table_leg4_visual', 'robot0_link0_visual', 'robot0_link0_collision', 'robot0_link1_visual', 'robot0_link1_collision', 'robot0_link2_visual', 'robot0_link2_collision', 'robot0_link3_visual', 'robot0_link3_collision', 'robot0_link4_visual', 'robot0_link4_collision', 'robot0_link5_visual', 'robot0_link5_collision', 'robot0_link6_visual', 'robot0_link6_collision', 'robot0_link7_visual', 'robot0_link7_collision', 'gripper0_hand_visual', 'gripper0_hand_collision', 'gripper0_finger1_visual', 'gripper0_finger1_collision', 'gripper0_finger1_pad_collision', 'gripper0_finger2_visual', 'gripper0_finger2_collision', 'gripper0_finger2_pad_collision', 'mount0_controller_box_col', 'mount0_pedestal_feet_col', 'mount0_torso_vis', 'mount0_pedestal_vis', 'mount0_pedestal_col', 'cube_g0', 'cube_g0_vis').",
+      "model_xml_sha256": "959136dee3a43df05a0ca50e81d28b85db9ef44479d5cfda79cad33454d73422",
+      "status": "MODEL_GRAPH_INCOMPATIBLE",
+      "trajectory_id": "demo_141"
+    },
+    {
+      "error": "No \"geom\" with name robot0_g0_vis exists. Available \"geom\" names = ('floor', 'wall_leftcorner_visual', 'wall_rightcorner_visual', 'wall_left_visual', 'wall_right_visual', 'wall_rear_visual', 'wall_front_visual', 'table_collision', 'table_visual', 'table_leg1_visual', 'table_leg2_visual', 'table_leg3_visual', 'table_leg4_visual', 'robot0_link0_visual', 'robot0_link0_collision', 'robot0_link1_visual', 'robot0_link1_collision', 'robot0_link2_visual', 'robot0_link2_collision', 'robot0_link3_visual', 'robot0_link3_collision', 'robot0_link4_visual', 'robot0_link4_collision', 'robot0_link5_visual', 'robot0_link5_collision', 'robot0_link6_visual', 'robot0_link6_collision', 'robot0_link7_visual', 'robot0_link7_collision', 'gripper0_hand_visual', 'gripper0_hand_collision', 'gripper0_finger1_visual', 'gripper0_finger1_collision', 'gripper0_finger1_pad_collision', 'gripper0_finger2_visual', 'gripper0_finger2_collision', 'gripper0_finger2_pad_collision', 'mount0_controller_box_col', 'mount0_pedestal_feet_col', 'mount0_torso_vis', 'mount0_pedestal_vis', 'mount0_pedestal_col', 'cube_g0', 'cube_g0_vis').",
+      "model_xml_sha256": "e158bb5d870aec78b457c116ff3a48b9e9d55b96d8e70b093a5a2554d9748a14",
+      "status": "MODEL_GRAPH_INCOMPATIBLE",
+      "trajectory_id": "demo_38"
+    },
+    {
+      "error": "No \"geom\" with name robot0_g0_vis exists. Available \"geom\" names = ('floor', 'wall_leftcorner_visual', 'wall_rightcorner_visual', 'wall_left_visual', 'wall_right_visual', 'wall_rear_visual', 'wall_front_visual', 'table_collision', 'table_visual', 'table_leg1_visual', 'table_leg2_visual', 'table_leg3_visual', 'table_leg4_visual', 'robot0_link0_visual', 'robot0_link0_collision', 'robot0_link1_visual', 'robot0_link1_collision', 'robot0_link2_visual', 'robot0_link2_collision', 'robot0_link3_visual', 'robot0_link3_collision', 'robot0_link4_visual', 'robot0_link4_collision', 'robot0_link5_visual', 'robot0_link5_collision', 'robot0_link6_visual', 'robot0_link6_collision', 'robot0_link7_visual', 'robot0_link7_collision', 'gripper0_hand_visual', 'gripper0_hand_collision', 'gripper0_finger1_visual', 'gripper0_finger1_collision', 'gripper0_finger1_pad_collision', 'gripper0_finger2_visual', 'gripper0_finger2_collision', 'gripper0_finger2_pad_collision', 'mount0_controller_box_col', 'mount0_pedestal_feet_col', 'mount0_torso_vis', 'mount0_pedestal_vis', 'mount0_pedestal_col', 'cube_g0', 'cube_g0_vis').",
+      "model_xml_sha256": "a12c3dde32152918c6fa3aa8ec42ed088740039177a2ace2279c2b2e5a0ac753",
+      "status": "MODEL_GRAPH_INCOMPATIBLE",
+      "trajectory_id": "demo_157"
+    },
+    {
+      "error": "No \"geom\" with name robot0_g0_vis exists. Available \"geom\" names = ('floor', 'wall_leftcorner_visual', 'wall_rightcorner_visual', 'wall_left_visual', 'wall_right_visual', 'wall_rear_visual', 'wall_front_visual', 'table_collision', 'table_visual', 'table_leg1_visual', 'table_leg2_visual', 'table_leg3_visual', 'table_leg4_visual', 'robot0_link0_visual', 'robot0_link0_collision', 'robot0_link1_visual', 'robot0_link1_collision', 'robot0_link2_visual', 'robot0_link2_collision', 'robot0_link3_visual', 'robot0_link3_collision', 'robot0_link4_visual', 'robot0_link4_collision', 'robot0_link5_visual', 'robot0_link5_collision', 'robot0_link6_visual', 'robot0_link6_collision', 'robot0_link7_visual', 'robot0_link7_collision', 'gripper0_hand_visual', 'gripper0_hand_collision', 'gripper0_finger1_visual', 'gripper0_finger1_collision', 'gripper0_finger1_pad_collision', 'gripper0_finger2_visual', 'gripper0_finger2_collision', 'gripper0_finger2_pad_collision', 'mount0_controller_box_col', 'mount0_pedestal_feet_col', 'mount0_torso_vis', 'mount0_pedestal_vis', 'mount0_pedestal_col', 'cube_g0', 'cube_g0_vis').",
+      "model_xml_sha256": "cced601f19847b3a2494071532ab92b94a3dbaeb63ae4a2a03f7cd4f798f11fc",
+      "status": "MODEL_GRAPH_INCOMPATIBLE",
+      "trajectory_id": "demo_121"
+    },
+    {
+      "error": "No \"geom\" with name robot0_g0_vis exists. Available \"geom\" names = ('floor', 'wall_leftcorner_visual', 'wall_rightcorner_visual', 'wall_left_visual', 'wall_right_visual', 'wall_rear_visual', 'wall_front_visual', 'table_collision', 'table_visual', 'table_leg1_visual', 'table_leg2_visual', 'table_leg3_visual', 'table_leg4_visual', 'robot0_link0_visual', 'robot0_link0_collision', 'robot0_link1_visual', 'robot0_link1_collision', 'robot0_link2_visual', 'robot0_link2_collision', 'robot0_link3_visual', 'robot0_link3_collision', 'robot0_link4_visual', 'robot0_link4_collision', 'robot0_link5_visual', 'robot0_link5_collision', 'robot0_link6_visual', 'robot0_link6_collision', 'robot0_link7_visual', 'robot0_link7_collision', 'gripper0_hand_visual', 'gripper0_hand_collision', 'gripper0_finger1_visual', 'gripper0_finger1_collision', 'gripper0_finger1_pad_collision', 'gripper0_finger2_visual', 'gripper0_finger2_collision', 'gripper0_finger2_pad_collision', 'mount0_controller_box_col', 'mount0_pedestal_feet_col', 'mount0_torso_vis', 'mount0_pedestal_vis', 'mount0_pedestal_col', 'cube_g0', 'cube_g0_vis').",
+      "model_xml_sha256": "515dc740984b4ce38a388bca92dfdac1c8c32f42c883564b3441621bb0cbb696",
+      "status": "MODEL_GRAPH_INCOMPATIBLE",
+      "trajectory_id": "demo_95"
+    },
+    {
+      "error": "No \"geom\" with name robot0_g0_vis exists. Available \"geom\" names = ('floor', 'wall_leftcorner_visual', 'wall_rightcorner_visual', 'wall_left_visual', 'wall_right_visual', 'wall_rear_visual', 'wall_front_visual', 'table_collision', 'table_visual', 'table_leg1_visual', 'table_leg2_visual', 'table_leg3_visual', 'table_leg4_visual', 'robot0_link0_visual', 'robot0_link0_collision', 'robot0_link1_visual', 'robot0_link1_collision', 'robot0_link2_visual', 'robot0_link2_collision', 'robot0_link3_visual', 'robot0_link3_collision', 'robot0_link4_visual', 'robot0_link4_collision', 'robot0_link5_visual', 'robot0_link5_collision', 'robot0_link6_visual', 'robot0_link6_collision', 'robot0_link7_visual', 'robot0_link7_collision', 'gripper0_hand_visual', 'gripper0_hand_collision', 'gripper0_finger1_visual', 'gripper0_finger1_collision', 'gripper0_finger1_pad_collision', 'gripper0_finger2_visual', 'gripper0_finger2_collision', 'gripper0_finger2_pad_collision', 'mount0_controller_box_col', 'mount0_pedestal_feet_col', 'mount0_torso_vis', 'mount0_pedestal_vis', 'mount0_pedestal_col', 'cube_g0', 'cube_g0_vis').",
+      "model_xml_sha256": "ae73101238fe053c1ea5d79ce4bcb1bbbd34cedb7c6c42da4e08421c7b96e98c",
+      "status": "MODEL_GRAPH_INCOMPATIBLE",
+      "trajectory_id": "demo_120"
+    },
+    {
+      "error": "No \"geom\" with name robot0_g0_vis exists. Available \"geom\" names = ('floor', 'wall_leftcorner_visual', 'wall_rightcorner_visual', 'wall_left_visual', 'wall_right_visual', 'wall_rear_visual', 'wall_front_visual', 'table_collision', 'table_visual', 'table_leg1_visual', 'table_leg2_visual', 'table_leg3_visual', 'table_leg4_visual', 'robot0_link0_visual', 'robot0_link0_collision', 'robot0_link1_visual', 'robot0_link1_collision', 'robot0_link2_visual', 'robot0_link2_collision', 'robot0_link3_visual', 'robot0_link3_collision', 'robot0_link4_visual', 'robot0_link4_collision', 'robot0_link5_visual', 'robot0_link5_collision', 'robot0_link6_visual', 'robot0_link6_collision', 'robot0_link7_visual', 'robot0_link7_collision', 'gripper0_hand_visual', 'gripper0_hand_collision', 'gripper0_finger1_visual', 'gripper0_finger1_collision', 'gripper0_finger1_pad_collision', 'gripper0_finger2_visual', 'gripper0_finger2_collision', 'gripper0_finger2_pad_collision', 'mount0_controller_box_col', 'mount0_pedestal_feet_col', 'mount0_torso_vis', 'mount0_pedestal_vis', 'mount0_pedestal_col', 'cube_g0', 'cube_g0_vis').",
+      "model_xml_sha256": "ed7954f480000607c35c0ca2db6edcc90e02b849c12f3837f17f222b08a1709c",
+      "status": "MODEL_GRAPH_INCOMPATIBLE",
+      "trajectory_id": "demo_77"
+    },
+    {
+      "error": "No \"geom\" with name robot0_g0_vis exists. Available \"geom\" names = ('floor', 'wall_leftcorner_visual', 'wall_rightcorner_visual', 'wall_left_visual', 'wall_right_visual', 'wall_rear_visual', 'wall_front_visual', 'table_collision', 'table_visual', 'table_leg1_visual', 'table_leg2_visual', 'table_leg3_visual', 'table_leg4_visual', 'robot0_link0_visual', 'robot0_link0_collision', 'robot0_link1_visual', 'robot0_link1_collision', 'robot0_link2_visual', 'robot0_link2_collision', 'robot0_link3_visual', 'robot0_link3_collision', 'robot0_link4_visual', 'robot0_link4_collision', 'robot0_link5_visual', 'robot0_link5_collision', 'robot0_link6_visual', 'robot0_link6_collision', 'robot0_link7_visual', 'robot0_link7_collision', 'gripper0_hand_visual', 'gripper0_hand_collision', 'gripper0_finger1_visual', 'gripper0_finger1_collision', 'gripper0_finger1_pad_collision', 'gripper0_finger2_visual', 'gripper0_finger2_collision', 'gripper0_finger2_pad_collision', 'mount0_controller_box_col', 'mount0_pedestal_feet_col', 'mount0_torso_vis', 'mount0_pedestal_vis', 'mount0_pedestal_col', 'cube_g0', 'cube_g0_vis').",
+      "model_xml_sha256": "f0bb57409d10098f04e3c30756a208c8cb5f01a4e648c75224d34a605935f05b",
+      "status": "MODEL_GRAPH_INCOMPATIBLE",
+      "trajectory_id": "demo_128"
+    },
+    {
+      "error": "No \"geom\" with name robot0_g0_vis exists. Available \"geom\" names = ('floor', 'wall_leftcorner_visual', 'wall_rightcorner_visual', 'wall_left_visual', 'wall_right_visual', 'wall_rear_visual', 'wall_front_visual', 'table_collision', 'table_visual', 'table_leg1_visual', 'table_leg2_visual', 'table_leg3_visual', 'table_leg4_visual', 'robot0_link0_visual', 'robot0_link0_collision', 'robot0_link1_visual', 'robot0_link1_collision', 'robot0_link2_visual', 'robot0_link2_collision', 'robot0_link3_visual', 'robot0_link3_collision', 'robot0_link4_visual', 'robot0_link4_collision', 'robot0_link5_visual', 'robot0_link5_collision', 'robot0_link6_visual', 'robot0_link6_collision', 'robot0_link7_visual', 'robot0_link7_collision', 'gripper0_hand_visual', 'gripper0_hand_collision', 'gripper0_finger1_visual', 'gripper0_finger1_collision', 'gripper0_finger1_pad_collision', 'gripper0_finger2_visual', 'gripper0_finger2_collision', 'gripper0_finger2_pad_collision', 'mount0_controller_box_col', 'mount0_pedestal_feet_col', 'mount0_torso_vis', 'mount0_pedestal_vis', 'mount0_pedestal_col', 'cube_g0', 'cube_g0_vis').",
+      "model_xml_sha256": "d51e89e9d3f3dad8460312943b1c1071f9ee9140a589ea8f9362dcc745d1f8a1",
+      "status": "MODEL_GRAPH_INCOMPATIBLE",
+      "trajectory_id": "demo_169"
+    },
+    {
+      "error": "No \"geom\" with name robot0_g0_vis exists. Available \"geom\" names = ('floor', 'wall_leftcorner_visual', 'wall_rightcorner_visual', 'wall_left_visual', 'wall_right_visual', 'wall_rear_visual', 'wall_front_visual', 'table_collision', 'table_visual', 'table_leg1_visual', 'table_leg2_visual', 'table_leg3_visual', 'table_leg4_visual', 'robot0_link0_visual', 'robot0_link0_collision', 'robot0_link1_visual', 'robot0_link1_collision', 'robot0_link2_visual', 'robot0_link2_collision', 'robot0_link3_visual', 'robot0_link3_collision', 'robot0_link4_visual', 'robot0_link4_collision', 'robot0_link5_visual', 'robot0_link5_collision', 'robot0_link6_visual', 'robot0_link6_collision', 'robot0_link7_visual', 'robot0_link7_collision', 'gripper0_hand_visual', 'gripper0_hand_collision', 'gripper0_finger1_visual', 'gripper0_finger1_collision', 'gripper0_finger1_pad_collision', 'gripper0_finger2_visual', 'gripper0_finger2_collision', 'gripper0_finger2_pad_collision', 'mount0_controller_box_col', 'mount0_pedestal_feet_col', 'mount0_torso_vis', 'mount0_pedestal_vis', 'mount0_pedestal_col', 'cube_g0', 'cube_g0_vis').",
+      "model_xml_sha256": "9fc3d93b68e3c5b7c5ab7bf0ccc84eacc5295c66de6f9a891c5f66a3e301f087",
+      "status": "MODEL_GRAPH_INCOMPATIBLE",
+      "trajectory_id": "demo_41"
+    },
+    {
+      "error": "No \"geom\" with name robot0_g0_vis exists. Available \"geom\" names = ('floor', 'wall_leftcorner_visual', 'wall_rightcorner_visual', 'wall_left_visual', 'wall_right_visual', 'wall_rear_visual', 'wall_front_visual', 'table_collision', 'table_visual', 'table_leg1_visual', 'table_leg2_visual', 'table_leg3_visual', 'table_leg4_visual', 'robot0_link0_visual', 'robot0_link0_collision', 'robot0_link1_visual', 'robot0_link1_collision', 'robot0_link2_visual', 'robot0_link2_collision', 'robot0_link3_visual', 'robot0_link3_collision', 'robot0_link4_visual', 'robot0_link4_collision', 'robot0_link5_visual', 'robot0_link5_collision', 'robot0_link6_visual', 'robot0_link6_collision', 'robot0_link7_visual', 'robot0_link7_collision', 'gripper0_hand_visual', 'gripper0_hand_collision', 'gripper0_finger1_visual', 'gripper0_finger1_collision', 'gripper0_finger1_pad_collision', 'gripper0_finger2_visual', 'gripper0_finger2_collision', 'gripper0_finger2_pad_collision', 'mount0_controller_box_col', 'mount0_pedestal_feet_col', 'mount0_torso_vis', 'mount0_pedestal_vis', 'mount0_pedestal_col', 'cube_g0', 'cube_g0_vis').",
+      "model_xml_sha256": "442c347fac50fb1e72004be42dd85170de5515c9be9a41d9bf88ef0698523645",
+      "status": "MODEL_GRAPH_INCOMPATIBLE",
+      "trajectory_id": "demo_34"
+    },
+    {
+      "error": "No \"geom\" with name robot0_g0_vis exists. Available \"geom\" names = ('floor', 'wall_leftcorner_visual', 'wall_rightcorner_visual', 'wall_left_visual', 'wall_right_visual', 'wall_rear_visual', 'wall_front_visual', 'table_collision', 'table_visual', 'table_leg1_visual', 'table_leg2_visual', 'table_leg3_visual', 'table_leg4_visual', 'robot0_link0_visual', 'robot0_link0_collision', 'robot0_link1_visual', 'robot0_link1_collision', 'robot0_link2_visual', 'robot0_link2_collision', 'robot0_link3_visual', 'robot0_link3_collision', 'robot0_link4_visual', 'robot0_link4_collision', 'robot0_link5_visual', 'robot0_link5_collision', 'robot0_link6_visual', 'robot0_link6_collision', 'robot0_link7_visual', 'robot0_link7_collision', 'gripper0_hand_visual', 'gripper0_hand_collision', 'gripper0_finger1_visual', 'gripper0_finger1_collision', 'gripper0_finger1_pad_collision', 'gripper0_finger2_visual', 'gripper0_finger2_collision', 'gripper0_finger2_pad_collision', 'mount0_controller_box_col', 'mount0_pedestal_feet_col', 'mount0_torso_vis', 'mount0_pedestal_vis', 'mount0_pedestal_col', 'cube_g0', 'cube_g0_vis').",
+      "model_xml_sha256": "083a4ab79a31131d85ccd750fff707ceaacc74d30938737aa06acf4ed9e8b2e5",
+      "status": "MODEL_GRAPH_INCOMPATIBLE",
+      "trajectory_id": "demo_165"
+    },
+    {
+      "error": "No \"geom\" with name robot0_g0_vis exists. Available \"geom\" names = ('floor', 'wall_leftcorner_visual', 'wall_rightcorner_visual', 'wall_left_visual', 'wall_right_visual', 'wall_rear_visual', 'wall_front_visual', 'table_collision', 'table_visual', 'table_leg1_visual', 'table_leg2_visual', 'table_leg3_visual', 'table_leg4_visual', 'robot0_link0_visual', 'robot0_link0_collision', 'robot0_link1_visual', 'robot0_link1_collision', 'robot0_link2_visual', 'robot0_link2_collision', 'robot0_link3_visual', 'robot0_link3_collision', 'robot0_link4_visual', 'robot0_link4_collision', 'robot0_link5_visual', 'robot0_link5_collision', 'robot0_link6_visual', 'robot0_link6_collision', 'robot0_link7_visual', 'robot0_link7_collision', 'gripper0_hand_visual', 'gripper0_hand_collision', 'gripper0_finger1_visual', 'gripper0_finger1_collision', 'gripper0_finger1_pad_collision', 'gripper0_finger2_visual', 'gripper0_finger2_collision', 'gripper0_finger2_pad_collision', 'mount0_controller_box_col', 'mount0_pedestal_feet_col', 'mount0_torso_vis', 'mount0_pedestal_vis', 'mount0_pedestal_col', 'cube_g0', 'cube_g0_vis').",
+      "model_xml_sha256": "ba8c2262fe2a534e86fde0274dd317093629120f4af00b8f1305ea5a8dc8231b",
+      "status": "MODEL_GRAPH_INCOMPATIBLE",
+      "trajectory_id": "demo_65"
+    }
+  ],
+  "schema_version": "collector-recorded-model-xml-restore-assessment/v1",
+  "scientific_evidence": false,
+  "state_only_diagnostic_permitted": true,
+  "trajectory_count": 30,
+  "trajectory_ids": [
+    "demo_113",
+    "demo_8",
+    "demo_25",
+    "demo_97",
+    "demo_46",
+    "demo_43",
+    "demo_166",
+    "demo_173",
+    "demo_103",
+    "demo_59",
+    "demo_23",
+    "demo_85",
+    "demo_90",
+    "demo_105",
+    "demo_66",
+    "demo_88",
+    "demo_151",
+    "demo_141",
+    "demo_38",
+    "demo_157",
+    "demo_121",
+    "demo_95",
+    "demo_120",
+    "demo_77",
+    "demo_128",
+    "demo_169",
+    "demo_41",
+    "demo_34",
+    "demo_165",
+    "demo_65"
+  ],
+  "transition_restore_mode": "CURRENT_RUNTIME_STATE_ONLY",
+  "unique_model_xml_count": 30
+}

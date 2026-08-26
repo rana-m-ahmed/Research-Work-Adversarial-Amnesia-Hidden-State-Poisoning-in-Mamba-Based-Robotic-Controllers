@@ -1,0 +1,18 @@
+{
+  "cohort_id": "candidate-fc12e898db061f0132d3",
+  "historical_v4_substitution": false,
+  "locked_hashes": {
+    "bootstrap_manifest_sha256": "dea94497b2d05d28c25777e2fe2e29c6f367d550875c7e1afa2685b733a06493",
+    "candidate_training_log_sha256": "d7a7a8c741ce5222f8f7c9c00dd4505d4bd142db452ed49bafa8e677bd498e0a",
+    "candidate_training_provenance_sha256": "f20e14131b58757c70164e09250c5af01858ea540b38d70c1e197edb79d0b00d",
+    "checkpoint_sha256": "484146dd0b8b1fc78e680ee8f9c08ec0226db464e8e799b71b945510b9128c1c",
+    "derived_hdf5_sha256": "6a45407960b6048a136b79433fa745266d74b0ea11e5b01dadb26f1b97194faa",
+    "frozen_config_sha256": "0467774dab3ef6d4e62b20262eef6168f4b6d741786c4ffcc3a49254a6376cc1",
+    "legacy_hdf5_sha256": "18106c8c072020672fecdd2a9ffbfe7dc656823cb877f972ade7fad34d2a5b74"
+  },
+  "locked_test_values_accessed": false,
+  "schema_version": "route-b-candidate-input-attestation/v1",
+  "scientific_evidence": false,
+  "train_trajectory_count": 170,
+  "validation_trajectory_count": 30
+}

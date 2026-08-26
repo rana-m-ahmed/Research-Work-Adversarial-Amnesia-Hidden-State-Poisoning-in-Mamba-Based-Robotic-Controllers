@@ -1,0 +1,149 @@
+{
+  "asset_count": 9,
+  "assets": [
+    {
+      "bytes": 1647684,
+      "relative_path": "mounts/meshes/rethink_mount/pedestal.stl",
+      "sha256": "f96ff12bfb347c77580e4392556b15e47ef7228711c45b0f1193b100af22866a"
+    },
+    {
+      "bytes": 1024234,
+      "relative_path": "robots/panda/meshes/link0_vis.stl",
+      "sha256": "7047d9cc40f21d4e23ecba81d731521434e0cb30b278c318d5f12aba48105081"
+    },
+    {
+      "bytes": 625884,
+      "relative_path": "robots/panda/meshes/link1_vis.stl",
+      "sha256": "d24e332dffccf260b91d05dde17c5998bb9559d37da8608a8ee5213d9661f603"
+    },
+    {
+      "bytes": 635884,
+      "relative_path": "robots/panda/meshes/link2_vis.stl",
+      "sha256": "9ca22e40bf92b26d88ae63a180867b2b6d226dac9204d8b749f1bd8337fdc852"
+    },
+    {
+      "bytes": 711734,
+      "relative_path": "robots/panda/meshes/link3_vis.stl",
+      "sha256": "e9765165f24d0551b885bae0ce702448a711da22399c033c5e40bc56ad845b5f"
+    },
+    {
+      "bytes": 731134,
+      "relative_path": "robots/panda/meshes/link4_vis.stl",
+      "sha256": "75f852b23a9cd24735c59feacb12b4cb9ac018c2a1505a84b655144faefbdb30"
+    },
+    {
+      "bytes": 916434,
+      "relative_path": "robots/panda/meshes/link5_vis.stl",
+      "sha256": "179de04c09da7ec80232f17265ed6b49d28aa4491a13aab679da107a74fff50e"
+    },
+    {
+      "bytes": 1081084,
+      "relative_path": "robots/panda/meshes/link6_vis.stl",
+      "sha256": "1a25b11b650d4a1c96b2299a020e38e3caa592f6e3f0f483bee64823495b1688"
+    },
+    {
+      "bytes": 604184,
+      "relative_path": "robots/panda/meshes/link7_vis.stl",
+      "sha256": "9d7ef70426828402935ff2bfac9f8be2f770a0c37dcb43e1e3d5e8c0c0afc5ac"
+    }
+  ],
+  "installed_robosuite_modified": false,
+  "locked_test_values_accessed": false,
+  "missing_current_runtime_asset_count": 9,
+  "missing_current_runtime_assets": [
+    {
+      "bytes": 1647684,
+      "relative_path": "mounts/meshes/rethink_mount/pedestal.stl",
+      "sha256": "f96ff12bfb347c77580e4392556b15e47ef7228711c45b0f1193b100af22866a",
+      "verification": "committed_sha256_lock"
+    },
+    {
+      "bytes": 1024234,
+      "relative_path": "robots/panda/meshes/link0_vis.stl",
+      "sha256": "7047d9cc40f21d4e23ecba81d731521434e0cb30b278c318d5f12aba48105081",
+      "verification": "committed_sha256_lock"
+    },
+    {
+      "bytes": 625884,
+      "relative_path": "robots/panda/meshes/link1_vis.stl",
+      "sha256": "d24e332dffccf260b91d05dde17c5998bb9559d37da8608a8ee5213d9661f603",
+      "verification": "committed_sha256_lock"
+    },
+    {
+      "bytes": 635884,
+      "relative_path": "robots/panda/meshes/link2_vis.stl",
+      "sha256": "9ca22e40bf92b26d88ae63a180867b2b6d226dac9204d8b749f1bd8337fdc852",
+      "verification": "committed_sha256_lock"
+    },
+    {
+      "bytes": 711734,
+      "relative_path": "robots/panda/meshes/link3_vis.stl",
+      "sha256": "e9765165f24d0551b885bae0ce702448a711da22399c033c5e40bc56ad845b5f",
+      "verification": "committed_sha256_lock"
+    },
+    {
+      "bytes": 731134,
+      "relative_path": "robots/panda/meshes/link4_vis.stl",
+      "sha256": "75f852b23a9cd24735c59feacb12b4cb9ac018c2a1505a84b655144faefbdb30",
+      "verification": "committed_sha256_lock"
+    },
+    {
+      "bytes": 916434,
+      "relative_path": "robots/panda/meshes/link5_vis.stl",
+      "sha256": "179de04c09da7ec80232f17265ed6b49d28aa4491a13aab679da107a74fff50e",
+      "verification": "committed_sha256_lock"
+    },
+    {
+      "bytes": 1081084,
+      "relative_path": "robots/panda/meshes/link6_vis.stl",
+      "sha256": "1a25b11b650d4a1c96b2299a020e38e3caa592f6e3f0f483bee64823495b1688",
+      "verification": "committed_sha256_lock"
+    },
+    {
+      "bytes": 604184,
+      "relative_path": "robots/panda/meshes/link7_vis.stl",
+      "sha256": "9d7ef70426828402935ff2bfac9f8be2f770a0c37dcb43e1e3d5e8c0c0afc5ac",
+      "verification": "committed_sha256_lock"
+    }
+  ],
+  "preflight_complete_before_simulation": true,
+  "recorded_model_xml_modified": false,
+  "runtime_cache": "RUNTIME/legacy-recorded-model-assets-v2",
+  "schema_version": "route-b-recorded-model-asset-preflight/v2",
+  "scientific_evidence": false,
+  "selected_model_xml_count": 30,
+  "source_commit": "c7d0b51dfea7784c572fc83066cec97bb7386bdc",
+  "source_repository": "https://github.com/ARISE-Initiative/robosuite.git",
+  "trajectory_ids": [
+    "demo_113",
+    "demo_8",
+    "demo_25",
+    "demo_97",
+    "demo_46",
+    "demo_43",
+    "demo_166",
+    "demo_173",
+    "demo_103",
+    "demo_59",
+    "demo_23",
+    "demo_85",
+    "demo_90",
+    "demo_105",
+    "demo_66",
+    "demo_88",
+    "demo_151",
+    "demo_141",
+    "demo_38",
+    "demo_157",
+    "demo_121",
+    "demo_95",
+    "demo_120",
+    "demo_77",
+    "demo_128",
+    "demo_169",
+    "demo_41",
+    "demo_34",
+    "demo_165",
+    "demo_65"
+  ]
+}

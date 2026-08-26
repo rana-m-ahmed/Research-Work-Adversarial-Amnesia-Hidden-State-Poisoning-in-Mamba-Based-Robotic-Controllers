@@ -1,0 +1,29 @@
+{
+  "absolute_action_residuals": {
+    "count": 9835,
+    "maximum": 2.0,
+    "mean": 0.04389420666275033,
+    "median": 0.00809020921587944,
+    "q99": 0.3446406688570974
+  },
+  "action_residual_policy": "highest_probability_component_mean_for_deterministic_description",
+  "gmm_scales": {
+    "count": 49175,
+    "maximum": 9.999999747378752e-05,
+    "mean": 9.999999747378752e-05,
+    "median": 9.999999747378752e-05,
+    "q99": 9.999999747378752e-05
+  },
+  "invalid_raw_action_count": 0,
+  "mixture_probabilities": {
+    "count": 7025,
+    "maximum": 1.0,
+    "mean": 0.2000000006214971,
+    "median": 1.4979966181272175e-05,
+    "q99": 0.9999997615814209
+  },
+  "schema_version": "route-b-candidate-gmm-diagnostics/v1",
+  "scientific_evidence": false,
+  "timestep_count": 1405,
+  "trajectory_count": 30
+}
