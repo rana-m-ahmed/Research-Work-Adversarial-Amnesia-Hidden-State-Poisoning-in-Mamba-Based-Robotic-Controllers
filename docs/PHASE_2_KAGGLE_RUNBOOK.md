@@ -1,5 +1,11 @@
 # Phase 2 Kaggle Runbook
 
+> **Historical workflow notice:** Do not run these pre-V5 parity/reference
+> instructions as the active prospective workflow. Follow
+> `docs/plans/V5_TO_G4_PROSPECTIVE_EXECUTION_ROADMAP.md`; new-dataset parity and
+> reference execution require dedicated V5 implementation, QA, authorization,
+> and private-output custody first.
+
 Phase 2 uses two clean Kaggle sessions. Notebook 01 produces and pushes Route B derivation and parity evidence. Notebook 02 starts from that pushed commit, regenerates the derived dataset, trains the reference policy, audits G0, and pushes final evidence. Neither notebook changes governance flags.
 
 ## Kaggle settings

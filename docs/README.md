@@ -18,3 +18,8 @@ reference material; its contents do not authorize execution by themselves.
 Scientific results, gate outputs, checkpoints, and raw datasets remain outside
 the active documentation tree unless explicitly approved as small, hashed
 artifacts.
+
+The active prospective execution map is
+[`plans/V5_TO_G4_PROSPECTIVE_EXECUTION_ROADMAP.md`](plans/V5_TO_G4_PROSPECTIVE_EXECUTION_ROADMAP.md).
+It supersedes older runbooks only for V5 execution and defines the mandatory
+private-artifact custody handoffs.

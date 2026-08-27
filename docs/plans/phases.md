@@ -1,5 +1,14 @@
 # HiSPA Robotics v3.1 — Phase-Wise Execution Strategy
 
+> **Current V5 execution notice:** This document predates the independently
+> reviewed V5 Route B protocol. For the active prospective run, use
+> `V5_TO_G4_PROSPECTIVE_EXECUTION_ROADMAP.md` as the execution and
+> artifact-handoff map. The original v3.0 scientific boundary remains
+> controlling: scientific Mamba seeds are 17 and 29, seed 43 remains unopened,
+> G4 is a validation-only mechanism pilot, and locked-test access remains false.
+> Earlier passages below that prescribe three scientific seeds or opening the
+> locked test are historical and are not authorized for V5.
+
 **Project:** Adversarial Amnesia: Continuous-Value Hidden-State Poisoning in Mamba-Based Robotic Controllers
 **Primary source of truth:** `HiSPA_Robotics_Hardened_Pilot_Plan_v3.1.md`
 **Document role:** Operational phase map, dependency plan, execution strategy, and evidence handoff guide

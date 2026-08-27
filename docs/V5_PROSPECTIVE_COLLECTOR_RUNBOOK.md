@@ -39,10 +39,20 @@ the immutable runtime manifest. It then verifies both private inputs twice,
 executes exactly the two locked seeds, audits the public run, and pushes only
 the public evidence directory.
 
-Download `hispa-v5-prospective-collector-training.zip` or save the complete
-`/kaggle/working/hispa-v5-prospective-collector-training` directory as a new
-private Kaggle Dataset. It contains the selected checkpoint and both retained
-attempts. A public `PASS` is not qualification authorization.
+Before closing the session, do **all** of the following:
+
+1. verify the pushed public evidence commit on remote `main`;
+2. download and CRC-test `hispa-v5-prospective-collector-training.zip`;
+3. save the complete
+   `/kaggle/working/hispa-v5-prospective-collector-training` directory as a
+   versioned private Kaggle Dataset;
+4. confirm it contains the selected checkpoint, both retained attempts, full
+   logs, and the private manifest;
+5. save the executed notebook version; and
+6. record the run ID, public commit, private Dataset slug/version, filenames,
+   sizes, and SHA-256 hashes.
+
+A public `PASS` is not qualification authorization.
 
 ## 4. Qualify
 
@@ -52,8 +62,13 @@ After a fresh-clone audit of the pushed training run, make a separate
 private training output, then run
 `notebooks/prospective/KAGGLE_V5_COLLECTOR_QUALIFICATION.ipynb`.
 
-Retain its private ZIP. The notebook pushes public qualification diagnostics
-for all 50 locked states and both repetitions. A `FAIL` terminates this route.
+Retain and CRC-test its private ZIP, save the complete qualification output as
+a versioned private Kaggle Dataset, preserve the executed notebook, and record
+the run/public-commit/private-version handoff. Verify that the private copy
+contains the selected checkpoint binding, all state/XML material, both
+repetitions, full telemetry, canary traces, and the private manifest. The
+notebook pushes public qualification diagnostics for all 50 locked states and
+both repetitions. A `FAIL` terminates this route.
 An `INVALID` may be rerun only after a documented infrastructure correction
 that does not change a locked scientific decision.
 
@@ -71,11 +86,21 @@ retain:
 - `SR-PG-Lift-all-valid-attempts.hdf5`;
 - every per-attempt trajectory artifact.
 
+Also preserve every rejection reason and ledger, logs and manifests, terminal
+JSON, and the executed notebook. Record and verify the Dataset slug/version and
+all file sizes and hashes before the session ends. Do not assume the public
+evidence commit can reconstruct these private bytes.
+
 The public evidence contains only hashes, bindings, decisions, and the
 hash-chained attempt ledger. No HDF5, checkpoint, state/XML payload, secret, or
 blob over 50 MiB is eligible for Git delivery.
 
 ## 6. Fail-closed continuation
+
+If any required private output is lost, incomplete, or fails hash verification,
+stop. Mark the handoff `INVALID` or infrastructure-incomplete and rerun only the
+unchanged authorized stage when its rerun policy allows. Never substitute a
+similar checkpoint, HDF5, state set, log, or manifest.
 
 Only an independently audited collection `PASS` permits a separate Phase 1
 authorization. The next chain is fresh Phase 1 requalification, parity, full

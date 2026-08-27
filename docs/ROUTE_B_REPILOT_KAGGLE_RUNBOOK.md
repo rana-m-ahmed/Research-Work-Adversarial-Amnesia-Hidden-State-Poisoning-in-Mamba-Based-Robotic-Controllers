@@ -1,5 +1,9 @@
 # Route B Re-Pilot Kaggle Runbook
 
+> **Immutable V4 historical workflow:** This runbook belongs to the failed V4
+> re-pilot and must not be used to execute V5. The active path is
+> `docs/plans/V5_TO_G4_PROSPECTIVE_EXECUTION_ROADMAP.md`.
+
 Use a private Kaggle notebook with Internet enabled and two Tesla T4 GPUs. Each Route B notebook automatically authenticates to the fixed repository URL, verifies its existing clone is clean and has the expected origin, fetches `main`, and fast-forwards before installing the exact pinned packages. It hardcodes `/kaggle/working/hispa-route-b-private` as its external-data directory. Large HDF5 files and private simulator states remain there and are never committed.
 
 Create one Kaggle Secret named `GITHUB_TOKEN` with read/write access to the fixed repository. It is used only for one-shot Git HTTP headers during clone, fetch, and evidence push; it is never printed, stored in Git configuration, or committed. No other environment variable is required.
