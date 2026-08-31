@@ -23,3 +23,6 @@ The active prospective execution map is
 [`plans/V5_TO_G4_PROSPECTIVE_EXECUTION_ROADMAP.md`](plans/V5_TO_G4_PROSPECTIVE_EXECUTION_ROADMAP.md).
 It supersedes older runbooks only for V5 execution and defines the mandatory
 private-artifact custody handoffs.
+
+The execution-only Antigravity handoff is
+[`governance/ANTIGRAVITY_EXECUTION_HANDOFF_V5.md`](governance/ANTIGRAVITY_EXECUTION_HANDOFF_V5.md).

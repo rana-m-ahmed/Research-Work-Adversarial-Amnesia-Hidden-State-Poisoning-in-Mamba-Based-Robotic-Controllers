@@ -91,6 +91,7 @@ REQUIRED += (
     "notebooks/prospective/KAGGLE_V5_DATASET_COLLECTION.ipynb",
     "docs/V5_PROSPECTIVE_COLLECTOR_RUNBOOK.md",
     "docs/plans/V5_TO_G4_PROSPECTIVE_EXECUTION_ROADMAP.md",
+    "docs/governance/ANTIGRAVITY_EXECUTION_HANDOFF_V5.md",
 )
 REQUIRED += tuple(
     f"diagnostics/collector_forensics/bootstrap/{name}.json" for name in (

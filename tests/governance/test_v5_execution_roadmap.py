@@ -66,3 +66,39 @@ def test_pre_v5_runbooks_are_marked_historical() -> None:
         text = (ROOT / relative).read_text(encoding="utf-8")
         assert notice in text[:1_000]
         assert "V5_TO_G4_PROSPECTIVE_EXECUTION_ROADMAP.md" in text[:1_000]
+
+
+def test_antigravity_handoff_and_agent_contract_are_execution_fail_closed() -> None:
+    handoff = (ROOT / "docs/governance/ANTIGRAVITY_EXECUTION_HANDOFF_V5.md").read_text(
+        encoding="utf-8"
+    )
+    agents = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
+    authorization = json.loads(
+        (ROOT / "config/route_b/v5_authorization_state.json").read_text(encoding="utf-8")
+    )
+
+    assert authorization["collector_training_authorized"] is True
+    for key, value in authorization.items():
+        if key.endswith("_authorized") and key != "collector_training_authorized":
+            assert value is False
+    for required in (
+        "hispa-robotics-v3",
+        "Research-Work-Adversarial-Amnesia-Hidden-State-Poisoning-in-Mamba-Based-Robotic-Controllers.git",
+        "ResearchWork-on-Mamba-HSPA-Robotics",
+        "KAGGLE_V5_COLLECTOR_TRAINING.ipynb",
+        "collector_training_derived.hdf5",
+        "6a45407960b6048a136b79433fa745266d74b0ea11e5b01dadb26f1b97194faa",
+        "bootstrap_training_manifest.json",
+        "dea94497b2d05d28c25777e2fe2e29c6f367d550875c7e1afa2685b733a06493",
+        "private Kaggle Dataset",
+        "Do not advance the gate",
+    ):
+        assert required in handoff
+    for required in (
+        "Antigravity V5 execution contract",
+        "collector_training_authorized",
+        "KAGGLE_V5_COLLECTOR_TRAINING.ipynb",
+        "Do not grant the next gate",
+        "ANTIGRAVITY_EXECUTION_HANDOFF_V5.md",
+    ):
+        assert required in agents
