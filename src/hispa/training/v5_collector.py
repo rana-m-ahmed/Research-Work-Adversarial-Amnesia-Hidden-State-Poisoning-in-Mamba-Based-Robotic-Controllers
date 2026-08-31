@@ -14,6 +14,7 @@ from hispa.artifacts.v5 import V5ArtifactError, V5Run, audit_v5_run
 from hispa.governance.v5_protocol import (
     RUNTIME_MANIFEST_RELATIVE,
     attest_current_runtime,
+    validate_runtime_manifest,
     validate_v5_authorization,
 )
 from hispa.training.prospective_collector import (
@@ -32,6 +33,7 @@ TRAINING_STAGE = "collector_training"
 TRAINING_REQUIRED = {
     "run_manifest.json",
     "input_manifest.json",
+    "runtime_reconciliation.json",
     "data_access_ledger.json",
     "training_decision.json",
     "artifact_hashes.sha256",
@@ -75,6 +77,36 @@ def _contract_record(contract: V5DatasetContract) -> dict[str, Any]:
     }
 
 
+def _runtime_reconciliation_record(root: Path, path: Path) -> dict[str, Any]:
+    resolved = path.resolve(strict=True)
+    if root.resolve() == resolved or root.resolve() in resolved.parents:
+        raise V5CollectorTrainingError(
+            "runtime reconciliation record must be produced outside the Git repository"
+        )
+    try:
+        value = json.loads(resolved.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        raise V5CollectorTrainingError(
+            "runtime reconciliation record is missing or malformed"
+        ) from error
+    runtime_manifest = root / RUNTIME_MANIFEST_RELATIVE
+    if (
+        not isinstance(value, dict)
+        or value.get("schema_version") != "hispa-v5-runtime-reconciliation/v1"
+        or value.get("decision")
+        not in {"RUNTIME_ALREADY_ATTESTED", "RUNTIME_RECONCILED"}
+        or value.get("scientific_evidence") is not False
+        or value.get("immutable_runtime_manifest_sha256")
+        != sha256_file(runtime_manifest)
+        or value.get("runtime_hash")
+        != validate_runtime_manifest(runtime_manifest)["runtime_hash"]
+    ):
+        raise V5CollectorTrainingError(
+            "runtime reconciliation record does not bind the immutable V5 runtime"
+        )
+    return value
+
+
 def train_v5_collector(
     root: Path,
     dataset: Path,
@@ -83,6 +115,7 @@ def train_v5_collector(
     *,
     run_id: str | None = None,
     device: str = "cuda",
+    runtime_reconciliation: Path | None = None,
 ) -> dict[str, Any]:
     root = root.resolve()
     state = validate_v5_authorization(root)
@@ -101,7 +134,16 @@ def train_v5_collector(
         raise V5CollectorTrainingError(
             "collector training started after a prohibited downstream transition"
         )
-    attest_current_runtime(root / RUNTIME_MANIFEST_RELATIVE)
+    runtime_attestation = attest_current_runtime(root / RUNTIME_MANIFEST_RELATIVE)
+    if runtime_reconciliation is None:
+        raise V5CollectorTrainingError(
+            "collector training requires a preflight runtime reconciliation record"
+        )
+    reconciliation = _runtime_reconciliation_record(root, runtime_reconciliation)
+    if reconciliation.get("runtime_hash") != runtime_attestation["runtime_hash"]:
+        raise V5CollectorTrainingError(
+            "runtime reconciliation record differs from the executing attested runtime"
+        )
     contract = inspect_candidate_dataset(dataset, bootstrap_manifest)
     private_root = _ensure_private_root(root, private_output)
     run = V5Run.create(
@@ -115,10 +157,12 @@ def train_v5_collector(
             Path(__file__).with_name("v5_data.py"),
             root / "src/hispa/forensics/mitigation.py",
             root / "src/hispa/artifacts/v5.py",
+            root / "src/hispa/governance/v5_protocol.py",
         ),
         run_id=run_id,
     )
     run.write_json("input_manifest.json", _contract_record(contract))
+    run.write_json("runtime_reconciliation.json", reconciliation)
     run.write_json(
         "data_access_ledger.json",
         {
@@ -288,6 +332,9 @@ def audit_training_run(root: Path, run_directory: Path) -> dict[str, Any]:
     decision = json.loads(
         (run_directory / "training_decision.json").read_text(encoding="utf-8")
     )
+    reconciliation = json.loads(
+        (run_directory / "runtime_reconciliation.json").read_text(encoding="utf-8")
+    )
     if (
         manifest["scientific_evidence"] is not False
         or manifest["decision"] != decision.get("decision")
@@ -310,6 +357,15 @@ def audit_training_run(root: Path, run_directory: Path) -> dict[str, Any]:
         != "earliest minimum trajectory-level validation loss"
         or decision.get("rollout_based_selection") is not False
         or decision.get("locked_test_values_accessed") is not False
+        or reconciliation.get("schema_version")
+        != "hispa-v5-runtime-reconciliation/v1"
+        or reconciliation.get("decision")
+        not in {"RUNTIME_ALREADY_ATTESTED", "RUNTIME_RECONCILED"}
+        or reconciliation.get("scientific_evidence") is not False
+        or reconciliation.get("immutable_runtime_manifest_sha256")
+        != sha256_file(root / RUNTIME_MANIFEST_RELATIVE)
+        or reconciliation.get("runtime_hash")
+        != validate_runtime_manifest(root / RUNTIME_MANIFEST_RELATIVE)["runtime_hash"]
     ):
         raise V5ArtifactError(
             "collector-training evidence violates the locked V5 contract"

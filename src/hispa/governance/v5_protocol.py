@@ -30,6 +30,17 @@ PINNED_RUNTIME = {
     "robomimic_commit": "7c66e7a41b5d9dcc905b1a68346bfee1b49b79c9",
     "mujoco_version": "3.2.3",
 }
+_PYTORCH_CUDA_INDEX = "https://download.pytorch.org/whl/cu128"
+_SOURCE_RUNTIME_INSTALLS = {
+    "robosuite": (
+        "git+https://github.com/ARISE-Initiative/robosuite.git@"
+        "51cc01785bab80ffeed20da15e67d7dd4140e76a"
+    ),
+    "robomimic": (
+        "git+https://github.com/ARISE-Initiative/robomimic.git@"
+        "7c66e7a41b5d9dcc905b1a68346bfee1b49b79c9"
+    ),
+}
 EXPECTED_GPU_MODEL = "Tesla T4"
 EXPECTED_GPU_COUNT = 2
 PROJECT_DISTRIBUTION = "hispa-robotics"
@@ -494,15 +505,8 @@ def validate_runtime_manifest(path: Path) -> dict[str, Any]:
     return value
 
 
-def attest_current_runtime(path: Path) -> dict[str, Any]:
-    """Prove that the executing process matches the immutable Kaggle runtime.
-
-    ``validate_runtime_manifest`` verifies the retained record itself. Scientific
-    commands additionally call this function so a valid old manifest cannot be
-    used while executing under a changed package, CUDA, driver, GPU, Python, or
-    operating-system environment.
-    """
-    locked = validate_runtime_manifest(path)
+def _current_runtime_fields() -> dict[str, Any]:
+    """Capture every runtime field that a scientific V5 command must match."""
     _assert_project_import_precedence()
     (
         packages,
@@ -533,7 +537,7 @@ def attest_current_runtime(path: Path) -> dict[str, Any]:
     )
     if driver.returncode or not driver.stdout.strip():
         raise V5ProtocolError("prospective runtime GPU driver inventory is unavailable")
-    current = {
+    return {
         "python_version": sys.version,
         "pytorch_version": torch.__version__,
         "cuda_runtime": torch.version.cuda,
@@ -549,17 +553,157 @@ def attest_current_runtime(path: Path) -> dict[str, Any]:
         "package_inventory_scope": "resolved_transitive_closure_of_runtime_roots",
         "runtime_root_distributions": list(RUNTIME_ROOT_DISTRIBUTIONS),
     }
+
+
+def runtime_attestation_diagnostic(path: Path) -> dict[str, Any]:
+    """Return a serializable, non-scientific explanation of an attestation result."""
+    locked = validate_runtime_manifest(path)
+    current = _current_runtime_fields()
     changed = sorted(key for key, value in current.items() if locked.get(key) != value)
+    locked_hashes = locked["package_hashes"]
+    current_hashes = current["package_hashes"]
+    package_hash_differences = [
+        {
+            "name": name,
+            "expected_sha256": locked_hashes.get(name, "UNRESOLVED"),
+            "actual_sha256": current_hashes.get(name, "UNRESOLVED"),
+        }
+        for name in sorted(set(locked_hashes) | set(current_hashes))
+        if locked_hashes.get(name) != current_hashes.get(name)
+    ]
+    return {
+        "schema_version": "hispa-v5-runtime-attestation-diagnostic/v1",
+        "decision": "RUNTIME_ATTESTED" if not changed else "RUNTIME_MISMATCH",
+        "scientific_evidence": False,
+        "runtime_hash": locked["runtime_hash"],
+        "changed_fields": changed,
+        "package_hash_differences": package_hash_differences,
+        "locked_package_count": len(locked_hashes),
+        "current_package_count": len(current_hashes),
+    }
+
+
+def reconcile_runtime_package_hashes(
+    path: Path,
+    destination: Path,
+    *,
+    python_executable: str | None = None,
+) -> dict[str, Any]:
+    """Reinstall only hash-mismatched locked packages, then require re-attestation.
+
+    This never updates the immutable manifest and refuses every mismatch other
+    than installed package bytes. The final attestation remains the sole gate.
+    """
+    destination = destination.resolve()
+    if destination.exists():
+        raise V5ProtocolError("refusing to overwrite runtime reconciliation record")
+    before = runtime_attestation_diagnostic(path)
+    attempts: list[dict[str, Any]] = []
+    result: dict[str, Any] = {
+        "schema_version": "hispa-v5-runtime-reconciliation/v1",
+        "scientific_evidence": False,
+        "immutable_runtime_manifest_sha256": sha256_file(path),
+        "runtime_hash": before["runtime_hash"],
+        "before": before,
+        "attempts": attempts,
+    }
+    if before["decision"] == "RUNTIME_ATTESTED":
+        result["decision"] = "RUNTIME_ALREADY_ATTESTED"
+        atomic_json_write(destination, result)
+        return result
+    if before["changed_fields"] != ["package_hashes"]:
+        result["decision"] = "RUNTIME_RECONCILIATION_REFUSED"
+        result["reason"] = "only an installed-package hash mismatch is repairable"
+        atomic_json_write(destination, result)
+        return result
+    locked = validate_runtime_manifest(path)
+    versions = {item["name"]: item["version"] for item in locked["packages"]}
+    interpreter = python_executable or sys.executable
+    differences = before["package_hash_differences"]
+    print(
+        "V5_RUNTIME_PROGRESS phase=reconciliation_start "
+        f"mismatched_packages={len(differences)}",
+        flush=True,
+    )
+    for index, difference in enumerate(differences, start=1):
+        name = difference["name"]
+        if name not in versions:
+            result["decision"] = "RUNTIME_RECONCILIATION_REFUSED"
+            result["reason"] = f"mismatched package is absent from immutable inventory: {name}"
+            atomic_json_write(destination, result)
+            return result
+        specification = _SOURCE_RUNTIME_INSTALLS.get(name, f"{name}=={versions[name]}")
+        command = [
+            interpreter,
+            "-m",
+            "pip",
+            "install",
+            "--quiet",
+            "--disable-pip-version-check",
+            "--no-deps",
+            "--force-reinstall",
+        ]
+        if name in {"torch", "torchvision"}:
+            command += ["--extra-index-url", _PYTORCH_CUDA_INDEX]
+        command.append(specification)
+        print(
+            "V5_RUNTIME_PROGRESS phase=reinstall "
+            f"package={name} index={index}/{len(differences)}",
+            flush=True,
+        )
+        completed = subprocess.run(command, text=True, capture_output=True)
+        attempts.append(
+            {
+                "package": name,
+                "specification": specification,
+                "returncode": completed.returncode,
+                "stdout_sha256": hashlib.sha256(completed.stdout.encode("utf-8")).hexdigest(),
+                "stderr_sha256": hashlib.sha256(completed.stderr.encode("utf-8")).hexdigest(),
+            }
+        )
+        if completed.returncode:
+            print(
+                "V5_RUNTIME_PROGRESS phase=reinstall_failed "
+                f"package={name}",
+                flush=True,
+            )
+            result["decision"] = "RUNTIME_RECONCILIATION_FAILED"
+            result["after"] = runtime_attestation_diagnostic(path)
+            atomic_json_write(destination, result)
+            return result
+    after = runtime_attestation_diagnostic(path)
+    result["after"] = after
+    result["decision"] = (
+        "RUNTIME_RECONCILED"
+        if after["decision"] == "RUNTIME_ATTESTED"
+        else "RUNTIME_RECONCILIATION_FAILED"
+    )
+    print(
+        "V5_RUNTIME_PROGRESS phase=reconciliation_complete "
+        f"decision={result['decision']}",
+        flush=True,
+    )
+    atomic_json_write(destination, result)
+    return result
+
+
+def attest_current_runtime(path: Path) -> dict[str, Any]:
+    """Prove that the executing process matches the immutable Kaggle runtime."""
+    diagnostic = runtime_attestation_diagnostic(path)
+    changed = diagnostic["changed_fields"]
     if changed:
+        packages = [item["name"] for item in diagnostic["package_hash_differences"]]
+        suffix = "" if not packages else "; differing packages=" + ",".join(packages)
         raise V5ProtocolError(
             "executing runtime differs from the immutable V5 manifest: "
             + ", ".join(changed)
+            + suffix
         )
     return {
         "decision": "RUNTIME_ATTESTED",
         "scientific_evidence": False,
-        "runtime_hash": locked["runtime_hash"],
-        "matched_fields": sorted(current),
+        "runtime_hash": diagnostic["runtime_hash"],
+        "matched_fields": sorted(_current_runtime_fields()),
     }
 
 

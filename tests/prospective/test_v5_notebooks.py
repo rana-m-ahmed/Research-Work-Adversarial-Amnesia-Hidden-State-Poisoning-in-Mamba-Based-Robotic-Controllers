@@ -34,7 +34,8 @@ def test_v5_notebook_is_output_free_self_contained_and_pushes_only_its_stage(
     source = "\n".join("".join(cell["source"]) for cell in code)
     assert REPOSITORY_URL in source and "GITHUB_TOKEN" in source
     assert "merge','--ff-only'" in source and "git pull" not in source.lower()
-    assert "force" not in source.lower() and "rebase" not in source.lower()
+    assert "rebase" not in source.lower()
+    assert "push','--force" not in source.lower() and "push', '--force" not in source.lower()
     assert DERIVED_DATASET_SHA256 in source and BOOTSTRAP_MANIFEST_SHA256 in source
     assert "mujoco==3.2.3" in source
     assert "51cc01785bab80ffeed20da15e67d7dd4140e76a" in source
@@ -42,6 +43,10 @@ def test_v5_notebook_is_output_free_self_contained_and_pushes_only_its_stage(
     assert f"stage='{stage}'" in source and f"'{command}'" in source
     assert "push_v5_evidence" in source and "parse_cli_result" in source
     assert "FileLink" in source and "test_access_authorized" in source
+    assert "reconcile_runtime_package_hashes" in source
+    assert "RUNTIME_RECONCILIATION" in source
+    if name == "KAGGLE_V5_COLLECTOR_TRAINING.ipynb":
+        assert "--runtime-reconciliation" in source
     assert "C:\\Users" not in source and "D:\\research" not in source
 
 

@@ -15,6 +15,7 @@ from hispa.training.prospective_collector import (
     select_seed_attempt,
 )
 from hispa.training import v5_data
+from hispa.training import v5_collector
 
 
 def _candidate_fixture(
@@ -193,3 +194,36 @@ def test_delivery_rejects_private_data_token_and_oversized_blob(tmp_path: Path) 
         handle.truncate(50 * 1024 * 1024 + 1)
     with pytest.raises(RuntimeError, match="small artifact"):
         v5_delivery._validate_files(tmp_path, (large.name,))
+
+
+def test_training_runtime_reconciliation_record_binds_the_locked_manifest(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = tmp_path / "repository"
+    manifest = root / "governance/v5/runtime_manifest.json"
+    manifest.parent.mkdir(parents=True)
+    manifest.write_text('{"runtime_hash":"locked"}\n', encoding="utf-8")
+    record = tmp_path / "runtime_reconciliation.json"
+    record.write_text(
+        json.dumps(
+            {
+                "schema_version": "hispa-v5-runtime-reconciliation/v1",
+                "decision": "RUNTIME_RECONCILED",
+                "scientific_evidence": False,
+                "immutable_runtime_manifest_sha256": sha256_file(manifest),
+                "runtime_hash": "locked",
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(
+        v5_collector, "validate_runtime_manifest", lambda path: {"runtime_hash": "locked"}
+    )
+
+    value = v5_collector._runtime_reconciliation_record(root, record)
+
+    assert value["decision"] == "RUNTIME_RECONCILED"
+    value["runtime_hash"] = "different"
+    record.write_text(json.dumps(value), encoding="utf-8")
+    with pytest.raises(v5_collector.V5CollectorTrainingError, match="immutable V5 runtime"):
+        v5_collector._runtime_reconciliation_record(root, record)

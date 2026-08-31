@@ -192,8 +192,104 @@ def test_current_runtime_attestation_detects_executing_package_drift(
     result = v5_protocol.attest_current_runtime(Path("runtime.json"))
     assert result["decision"] == "RUNTIME_ATTESTED"
     locked["package_hashes"] = {"numpy": "b" * 64}
+    diagnostic = v5_protocol.runtime_attestation_diagnostic(Path("runtime.json"))
+    assert diagnostic["decision"] == "RUNTIME_MISMATCH"
+    assert diagnostic["changed_fields"] == ["package_hashes"]
+    assert diagnostic["package_hash_differences"] == [
+        {
+            "name": "numpy",
+            "expected_sha256": "b" * 64,
+            "actual_sha256": "a" * 64,
+        }
+    ]
     with pytest.raises(v5_protocol.V5ProtocolError, match="package_hashes"):
         v5_protocol.attest_current_runtime(Path("runtime.json"))
+
+
+def test_runtime_reconciliation_refuses_non_package_drift(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    mismatch = {
+        "decision": "RUNTIME_MISMATCH",
+        "runtime_hash": "a" * 64,
+        "changed_fields": ["gpu_model", "package_hashes"],
+        "package_hash_differences": [],
+    }
+    monkeypatch.setattr(v5_protocol, "runtime_attestation_diagnostic", lambda path: mismatch)
+    manifest = tmp_path / "runtime_manifest.json"
+    manifest.write_text("{}\n", encoding="utf-8")
+    destination = tmp_path / "runtime_reconciliation.json"
+
+    result = v5_protocol.reconcile_runtime_package_hashes(
+        manifest, destination
+    )
+
+    assert result["decision"] == "RUNTIME_RECONCILIATION_REFUSED"
+    assert json.loads(destination.read_text(encoding="utf-8"))["before"] == mismatch
+
+
+def test_runtime_reconciliation_reinstalls_only_the_locked_mismatched_package(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    before = {
+        "decision": "RUNTIME_MISMATCH",
+        "runtime_hash": "a" * 64,
+        "changed_fields": ["package_hashes"],
+        "package_hash_differences": [
+            {
+                "name": "numpy",
+                "expected_sha256": "b" * 64,
+                "actual_sha256": "c" * 64,
+            }
+        ],
+    }
+    after = before | {
+        "decision": "RUNTIME_ATTESTED",
+        "changed_fields": [],
+        "package_hash_differences": [],
+    }
+    diagnostics = iter((before, after))
+    monkeypatch.setattr(
+        v5_protocol, "runtime_attestation_diagnostic", lambda path: next(diagnostics)
+    )
+    monkeypatch.setattr(
+        v5_protocol,
+        "validate_runtime_manifest",
+        lambda path: {"packages": [{"name": "numpy", "version": "2.0.2"}]},
+    )
+    commands: list[list[str]] = []
+    monkeypatch.setattr(
+        v5_protocol.subprocess,
+        "run",
+        lambda command, **kwargs: (
+            commands.append(command)
+            or SimpleNamespace(returncode=0, stdout="installed", stderr="")
+        ),
+    )
+    manifest = tmp_path / "runtime_manifest.json"
+    manifest.write_text("{}\n", encoding="utf-8")
+    destination = tmp_path / "runtime_reconciliation.json"
+
+    result = v5_protocol.reconcile_runtime_package_hashes(
+        manifest, destination, python_executable="python"
+    )
+
+    assert result["decision"] == "RUNTIME_RECONCILED"
+    assert result["attempts"][0]["package"] == "numpy"
+    assert commands == [
+        [
+            "python",
+            "-m",
+            "pip",
+            "install",
+            "--quiet",
+            "--disable-pip-version-check",
+            "--no-deps",
+            "--force-reinstall",
+            "numpy==2.0.2",
+        ]
+    ]
+    assert json.loads(destination.read_text(encoding="utf-8"))["decision"] == "RUNTIME_RECONCILED"
 
 
 def test_runtime_inventory_allows_repository_editable_metadata_duplicates_only(tmp_path: Path) -> None:

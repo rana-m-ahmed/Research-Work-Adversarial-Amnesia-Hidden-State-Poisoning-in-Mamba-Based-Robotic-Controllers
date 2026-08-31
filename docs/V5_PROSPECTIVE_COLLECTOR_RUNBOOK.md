@@ -39,6 +39,18 @@ the immutable runtime manifest. It then verifies both private inputs twice,
 executes exactly the two locked seeds, audits the public run, and pushes only
 the public evidence directory.
 
+If the Kaggle image has only installed-package hash drift, the notebook
+reinstalls exactly the mismatched package versions or source commits from the
+immutable V5 manifest and then re-attests the full runtime. It never changes the
+manifest. If re-attestation still fails, or any non-package runtime field differs,
+the notebook displays a downloadable `hispa-v5-runtime-reconciliation.json` and
+stops before dataset access or training. Preserve that diagnostic and report it;
+do not weaken the attestation or manually modify packages.
+
+On an attested run, this reconciliation record is copied into the allowlisted
+public training evidence and verified by the independent audit. Retain the
+original private copy as well.
+
 Before closing the session, do **all** of the following:
 
 1. verify the pushed public evidence commit on remote `main`;

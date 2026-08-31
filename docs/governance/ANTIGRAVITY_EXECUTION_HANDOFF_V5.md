@@ -110,6 +110,19 @@ result, and pushes only allowlisted public evidence. It emits one parseable
 terminal JSON result. Do not alter or run cells out of order. Do not expose,
 print, store, or commit the token.
 
+The bootstrap handles only one recoverable drift class: installed-package hashes.
+It reinstalls each mismatched package at the immutable manifest's exact version
+or source commit and demands a second full attestation. It never edits the V5
+manifest. If it produces `RUNTIME_RECONCILIATION_FAILED` or
+`RUNTIME_RECONCILIATION_REFUSED`, download
+`hispa-v5-runtime-reconciliation.json`, stop before data access, and report the
+diagnostic. Python, CUDA, GPU, driver, OS, package-version, source-revision, or
+project-binding drift is never repairable in place.
+
+On an attested training run, the reconciliation record is copied into the
+allowlisted public evidence and verified by its independent audit; retain the
+original private copy too.
+
 ## 5. Mandatory result custody before Kaggle ends
 
 The public evidence commit is necessary but insufficient. Before ending the

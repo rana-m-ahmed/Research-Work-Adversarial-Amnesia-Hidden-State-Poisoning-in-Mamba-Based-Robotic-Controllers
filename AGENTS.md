@@ -37,6 +37,12 @@ Never treat a Kaggle session, a console message, a hash, or a public Git commit
 as a replacement for missing private HDF5, checkpoint, state/XML, telemetry,
 log, manifest, or executed-notebook bytes.
 
+The notebook may reconcile only installed-package hash drift by reinstalling
+manifest-pinned package bytes and then re-attesting. It must never edit the
+runtime manifest or bypass Python, CUDA, GPU, driver, OS, package-version,
+source-revision, or project-binding drift. On any failed/refused reconciliation,
+download the generated diagnostic and stop before data access.
+
 After execution, perform evidence analysis only. Do not grant the next gate,
 make a governance transition, retry a failed run with altered inputs, or repair
 results. Report the public evidence commit, the exact private Kaggle Dataset
