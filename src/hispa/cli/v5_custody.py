@@ -14,20 +14,25 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     record = commands.add_parser("record")
-    record.add_argument("--private-root", type=Path, required=True)
+    record.add_argument("--root", type=Path, required=True)
+    record.add_argument("--private-dataset-root", type=Path, required=True)
+    record.add_argument("--private-payload-root", type=Path, required=True)
     record.add_argument("--archive", type=Path, required=True)
     record.add_argument("--archive-sidecar", type=Path, required=True)
+    record.add_argument("--executed-notebook", type=Path, required=True)
+    record.add_argument("--private-handoff", type=Path, required=True)
     record.add_argument("--output", type=Path, required=True)
     record.add_argument("--stage", required=True)
     record.add_argument("--run-id", required=True)
     record.add_argument("--public-evidence-commit", required=True)
-    record.add_argument("--public-evidence-decision-sha256", required=True)
+    record.add_argument("--public-decision", type=Path, required=True)
     record.add_argument("--private-dataset-slug", required=True)
     record.add_argument("--private-dataset-version", required=True)
     record.add_argument("--executed-notebook-sha256", required=True)
     audit = commands.add_parser("audit")
+    audit.add_argument("--root", type=Path, required=True)
     audit.add_argument("--receipt", type=Path, required=True)
-    audit.add_argument("--private-root", type=Path, required=True)
+    audit.add_argument("--private-dataset-root", type=Path, required=True)
     push = commands.add_parser("push")
     push.add_argument("--root", type=Path, required=True)
     push.add_argument("--stage", required=True)
@@ -38,15 +43,16 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "record":
             result = create_custody_receipt(
-                args.private_root, args.archive, args.archive_sidecar, args.output, stage=args.stage,
+                args.root, args.private_dataset_root, args.private_payload_root, args.archive,
+                args.archive_sidecar, args.executed_notebook, args.private_handoff, args.output, stage=args.stage,
                 run_id=args.run_id, public_evidence_commit=args.public_evidence_commit,
-                public_evidence_decision_sha256=args.public_evidence_decision_sha256,
+                public_decision=args.public_decision,
                 private_dataset_slug=args.private_dataset_slug,
                 private_dataset_version=args.private_dataset_version,
                 executed_notebook_sha256=args.executed_notebook_sha256,
             )
         elif args.command == "audit":
-            result = audit_custody_receipt(args.receipt, args.private_root)
+            result = audit_custody_receipt(args.receipt, args.private_dataset_root, args.root)
         else:
             commit = push_v5_custody(
                 args.root, stage=args.stage, run_id=args.run_id,

@@ -12,6 +12,7 @@ import numpy as np
 
 from hispa.artifacts.records import canonical_json_hash, sha256_file
 from hispa.artifacts.v5 import V5ArtifactError, V5Run, audit_v5_run
+from hispa.artifacts.v5_custody import validate_successor_private_input
 from hispa.collection.attempt_ledger import AttemptLedger, AttemptRecord, GENESIS_HASH
 from hispa.collection.collector import execute_attempt
 from hispa.collection.dataset_finalizer import finalize_datasets
@@ -67,7 +68,9 @@ def collect_v5_dataset(
     root: Path,
     checkpoint: Path,
     training_run: Path,
+    training_private_dataset: Path,
     qualification_run: Path,
+    qualification_private_dataset: Path,
     dataset: Path,
     bootstrap_manifest: Path,
     private_output: Path,
@@ -104,6 +107,27 @@ def collect_v5_dataset(
         raise V5CollectionError(
             "training and qualification checkpoint identities disagree"
         )
+    training_decision = training_run / "training_decision.json"
+    qualification_decision = qualification_run / "qualification_decision.json"
+    try:
+        training_custody = validate_successor_private_input(
+            root, stage="collector_training", run_id=training_run.name,
+            decision_sha256=sha256_file(training_decision),
+            private_dataset_root=training_private_dataset,
+            required_relative_path="selected_collector.pth",
+            required_sha256=str(selected["checkpoint_sha256"]),
+        )
+        qualification_custody = validate_successor_private_input(
+            root, stage="collector_qualification", run_id=qualification_run.name,
+            decision_sha256=sha256_file(qualification_decision),
+            private_dataset_root=qualification_private_dataset,
+        )
+    except Exception as error:
+        raise V5CollectionError("upstream private custody is not bound to authorized evidence") from error
+    if checkpoint.resolve(strict=True) != training_custody["required_private_input"]:
+        raise V5CollectionError("collection checkpoint is not the custody-bound selected checkpoint")
+    if qualification_custody["stage"] != "collector_qualification":
+        raise V5CollectionError("qualification custody stage is invalid")
     contract = inspect_candidate_dataset(dataset, bootstrap_manifest)
     policy = _load_policy(
         checkpoint, contract.observation_keys, selected["checkpoint_sha256"]

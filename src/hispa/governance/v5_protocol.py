@@ -1292,6 +1292,18 @@ def authorize_transition(
     else:
         if state.get("protocol_locked") is not True:
             raise V5ProtocolError("prospective protocol is not locked")
+        if transition == "collection":
+            # C3 creates the irreversible scientific substrate. Require every
+            # downstream V5 workflow to exist before results can influence an
+            # improvised implementation.
+            from hispa.cli.qa_v5 import full_route_readiness
+
+            ready, missing = full_route_readiness(root)
+            if not ready:
+                raise V5ProtocolError(
+                    "collection is blocked until dedicated V5 D1-G4 workflows are implementation-ready: "
+                    + ", ".join(missing)
+                )
         mapping = {
             "collector-training": ("collector_training_authorized", ()),
             "collector-qualification": ("collector_qualification_authorized", ()),

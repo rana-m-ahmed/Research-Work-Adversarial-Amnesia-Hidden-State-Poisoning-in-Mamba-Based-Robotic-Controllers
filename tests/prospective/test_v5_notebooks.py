@@ -80,7 +80,7 @@ def test_training_notebook_runs_two_attempt_workflow_without_old_v4_notebooks() 
     assert "private_handoff.json" in source and "executed_notebook_sha256" in source
 
 
-def test_qualification_and_collection_support_hash_checked_private_training_zip() -> (
+def test_qualification_and_collection_require_receipt_bound_private_inputs() -> (
     None
 ):
     for name in (
@@ -88,9 +88,9 @@ def test_qualification_and_collection_support_hash_checked_private_training_zip(
         "KAGGLE_V5_DATASET_COLLECTION.ipynb",
     ):
         source = (ROOT / "notebooks/prospective" / name).read_text(encoding="utf-8")
-        assert "hispa-v5-prospective-collector-training.zip" in source
+        assert "validate_successor_private_input" in source
         assert "selected_collector.pth" in source and "CHECKPOINT_HASH" in source
-        assert "unsafe member" in source
-        assert "PASS_PENDING_CUSTODY" in source and "FAIL_PENDING_CUSTODY" in source
+        assert "hispa-v5-private-handoff/v2" in source
+        assert "PASS_PENDING_CUSTODY" in source and "FAIL_PENDING_CUSTODY" in source and "CUSTODY_INCOMPLETE" in source
         assert "testzip()" in source and ".zip.sha256" in source
         assert "private_handoff.json" in source and "executed_notebook_sha256" in source

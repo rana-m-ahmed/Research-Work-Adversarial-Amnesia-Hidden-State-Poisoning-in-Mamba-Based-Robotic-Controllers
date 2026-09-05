@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import subprocess
 from pathlib import Path
 
 import numpy as np
@@ -233,53 +234,91 @@ def test_training_execution_attestation_record_is_copied_only_after_attestation(
 
 
 def test_private_custody_receipt_rejects_changed_private_bytes(tmp_path: Path) -> None:
-    private = tmp_path / "private"
-    private.mkdir()
+    root = tmp_path / "repository"
+    decision = root / "evidence/v5/collector_training/runs/20260831T010203Z/training_decision.json"
+    decision.parent.mkdir(parents=True)
+    decision.write_text('{"decision":"PASS"}\n', encoding="utf-8")
+    for command in (("init",), ("config", "user.email", "test@example.invalid"), ("config", "user.name", "Test"), ("add", "."), ("commit", "-m", "evidence")):
+        subprocess.run(["git", *command], cwd=root, check=True, capture_output=True)
+    commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=root, check=True, text=True, capture_output=True).stdout.strip()
+    subprocess.run(["git", "update-ref", "refs/remotes/origin/main", commit], cwd=root, check=True, capture_output=True)
+    committed_decision_hash = __import__("hashlib").sha256(
+        subprocess.run(["git", "show", f"{commit}:{decision.relative_to(root).as_posix()}"], cwd=root, check=True, capture_output=True).stdout
+    ).hexdigest()
+    dataset = tmp_path / "dataset"
+    private = dataset / "payload"
+    private.mkdir(parents=True)
     (private / "selected_collector.pth").write_bytes(b"checkpoint")
-    archive = tmp_path / "private.zip"
+    archive = dataset / "private.zip"
     import zipfile
     with zipfile.ZipFile(archive, "w") as bundle:
         bundle.write(private / "selected_collector.pth", "selected_collector.pth")
-    sidecar = tmp_path / "private.zip.sha256"
+    sidecar = dataset / "private.zip.sha256"
     sidecar.write_text(f"{sha256_file(archive)}  {archive.name}\n", encoding="utf-8")
+    notebook = dataset / "executed.ipynb"
+    notebook.write_text("{}\n", encoding="utf-8")
+    handoff = dataset / "private_handoff.json"
+    handoff.write_text(json.dumps({
+        "schema_version": "hispa-v5-private-handoff/v2", "stage": "collector_training",
+        "run_id": "20260831T010203Z", "scientific_decision": "PASS",
+        "public_evidence_commit": commit,
+        "public_decision_path": decision.relative_to(root).as_posix(),
+        "public_evidence_decision_sha256": committed_decision_hash,
+        "archive_filename": archive.name, "archive_sha256": sha256_file(archive),
+        "archive_sidecar_filename": sidecar.name, "archive_sidecar_sha256": sha256_file(sidecar),
+        "executed_notebook_filename": notebook.name, "executed_notebook_sha256": sha256_file(notebook),
+    }), encoding="utf-8")
     receipt = tmp_path / "receipt.json"
     create_custody_receipt(
-        private, archive, sidecar, receipt, stage="collector_training", run_id="20260831T010203Z",
-        public_evidence_commit="a" * 40, private_dataset_slug="owner/dataset",
-        public_evidence_decision_sha256="c" * 64,
-        private_dataset_version="3", executed_notebook_sha256="b" * 64,
+        root, dataset, private, archive, sidecar, notebook, handoff, receipt,
+        stage="collector_training", run_id="20260831T010203Z", public_evidence_commit=commit,
+        public_decision=decision, private_dataset_slug="owner/dataset", private_dataset_version="3",
     )
-    assert audit_custody_receipt(receipt, private)["decision"] == "CUSTODY_AUDITED"
+    assert audit_custody_receipt(receipt, dataset, root)["decision"] == "CUSTODY_AUDITED"
     (private / "selected_collector.pth").write_bytes(b"changed")
     with pytest.raises(RuntimeError, match="differs"):
-        audit_custody_receipt(receipt, private)
+        audit_custody_receipt(receipt, dataset, root)
 
 
 def test_public_custody_receipt_requires_the_exact_upstream_decision(
     tmp_path: Path,
 ) -> None:
     root = tmp_path / "repository"
+    decision = root / "evidence/v5/collector_training/runs/20260831T010203Z/training_decision.json"
+    decision.parent.mkdir(parents=True)
+    decision.write_text('{"decision":"PASS"}\n', encoding="utf-8")
+    for command in (("init",), ("config", "user.email", "test@example.invalid"), ("config", "user.name", "Test"), ("add", "."), ("commit", "-m", "evidence")):
+        subprocess.run(["git", *command], cwd=root, check=True, capture_output=True)
+    commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=root, check=True, text=True, capture_output=True).stdout.strip()
+    subprocess.run(["git", "update-ref", "refs/remotes/origin/main", commit], cwd=root, check=True, capture_output=True)
+    committed_decision_hash = __import__("hashlib").sha256(
+        subprocess.run(["git", "show", f"{commit}:{decision.relative_to(root).as_posix()}"], cwd=root, check=True, capture_output=True).stdout
+    ).hexdigest()
     receipt = root / "evidence/v5/custody/collector_training/runs/20260831T010203Z/custody_receipt.json"
     receipt.parent.mkdir(parents=True)
     value = {
-        "schema_version": "hispa-v5-private-custody-receipt/v1",
+        "schema_version": "hispa-v5-private-custody-receipt/v2",
         "decision": "CUSTODY_RECORDED", "scientific_evidence": False,
         "stage": "collector_training", "run_id": "20260831T010203Z",
         "recorded_utc": "2026-08-31T01:02:03+00:00",
         "private_dataset_slug": "owner/dataset", "private_dataset_version": "3",
-        "public_evidence_commit": "a" * 40,
-        "public_evidence_decision_sha256": "b" * 64,
-        "executed_notebook_sha256": "c" * 64,
-        "archive_filename": "private.zip", "archive_sha256": "d" * 64,
-        "archive_sidecar_filename": "private.zip.sha256", "archive_sidecar_sha256": "e" * 64,
-        "inventory": {"selected_collector.pth": {"size_bytes": 10, "sha256": "f" * 64}},
+        "public_evidence_commit": commit,
+        "public_decision_path": decision.relative_to(root).as_posix(),
+        "public_evidence_decision_sha256": committed_decision_hash,
+        "private_payload_relative": "payload", "archive_relative": "private.zip", "archive_sha256": "d" * 64,
+        "archive_sidecar_relative": "private.zip.sha256", "archive_sidecar_sha256": "e" * 64,
+        "executed_notebook_relative": "executed.ipynb", "executed_notebook_sha256": "c" * 64,
+        "private_handoff_relative": "private_handoff.json",
+        "payload_inventory": {"selected_collector.pth": {"size_bytes": 10, "sha256": "f" * 64}},
+        "dataset_inventory": {"payload/selected_collector.pth": {"size_bytes": 10, "sha256": "f" * 64}},
     }
-    value["inventory_hash"] = canonical_json_hash(value["inventory"])
+    value["payload_inventory_hash"] = canonical_json_hash(value["payload_inventory"])
+    value["dataset_inventory_hash"] = canonical_json_hash(value["dataset_inventory"])
     receipt.write_text(json.dumps(value), encoding="utf-8")
     assert validate_public_custody_receipt(
-        root, stage="collector_training", run_id="20260831T010203Z", decision_sha256="b" * 64
+        root, stage="collector_training", run_id="20260831T010203Z", decision_sha256=committed_decision_hash
     )["run_id"] == "20260831T010203Z"
-    with pytest.raises(RuntimeError, match="exact contract"):
+    with pytest.raises(RuntimeError, match="exact upstream decision"):
         validate_public_custody_receipt(
             root, stage="collector_training", run_id="20260831T010203Z", decision_sha256="0" * 64
         )

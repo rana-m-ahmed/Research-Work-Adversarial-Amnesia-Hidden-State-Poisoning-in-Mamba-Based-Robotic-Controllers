@@ -303,6 +303,14 @@ def audit_v5_run(
             "collection_authorized",
         ),
         "collection": ("collection_authorized", "phase1_authorized"),
+        "phase1": ("phase1_authorized", "parity_authorized"),
+        "parity": ("parity_authorized", "reference_authorized"),
+        "reference": ("reference_authorized", "g0_authorized"),
+        "g0": ("reference_authorized", "g0_authorized"),
+        "g1": ("g1_authorized", "training_authorized"),
+        "g2": ("training_authorized", "history_authorized"),
+        "g3": ("history_authorized", "attack_validation_authorized"),
+        "g4": ("attack_validation_authorized", "test_access_authorized"),
     }
     if manifest["stage"] in stage_requirements:
         required_true, required_false = stage_requirements[manifest["stage"]]

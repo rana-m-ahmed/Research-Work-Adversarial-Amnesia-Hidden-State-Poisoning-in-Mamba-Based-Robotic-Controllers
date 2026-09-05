@@ -6,6 +6,7 @@ __pycache__/
 .pytest_cache/
 .pytest-tmp/
 .pytest-*/
+.pytest_temp/
 .coverage
 .ipynb_checkpoints/
 datasets/**

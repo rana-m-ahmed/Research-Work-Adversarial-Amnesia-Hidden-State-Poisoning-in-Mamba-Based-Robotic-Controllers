@@ -99,7 +99,8 @@ for name,digest in EXPECTED.items():
     matches=sorted(path for path in Path('/kaggle/input').rglob(name) if path.is_file() and not path.is_symlink() and sha256_file(path)==digest)
     if len(matches)!=1 or sha256_file(matches[0])!=digest: raise RuntimeError(f'expected exactly one double-hash-valid {name}')
     INPUTS[name]=matches[0]
-PRIVATE_OUTPUT=Path('/kaggle/working/hispa-v5-prospective-collector-training')
+CUSTODY_ROOT=Path('/kaggle/working/hispa-v5-custody-collector-training')
+PRIVATE_OUTPUT=CUSTODY_ROOT/'payload'
 print('PASS: C1 runtime, authorization, and exact private inputs verified')"""),
     cell("""command=[sys.executable,'-m','hispa.cli.v5_collector','--root',str(ROOT),'train','--dataset',str(INPUTS['collector_training_derived.hdf5']),'--bootstrap-manifest',str(INPUTS['bootstrap_training_manifest.json']),'--private-output',str(PRIVATE_OUTPUT),'--device','cuda']
 process=subprocess.Popen(command,cwd=ROOT,text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,bufsize=1)
@@ -117,15 +118,11 @@ os.environ['GITHUB_TOKEN']=secret
 try: EVIDENCE_COMMIT=push_v5_evidence(ROOT,stage='collector_training',run_directory=RUN_DIRECTORY,base_commit=SOURCE_COMMIT)
 finally: os.environ.pop('GITHUB_TOKEN',None); secret=None
 print('PUBLIC_EVIDENCE_COMMIT',EVIDENCE_COMMIT)"""),
-    cell("""import hashlib, json, zipfile
+    cell("""import hashlib, json, shutil, zipfile
 from IPython.display import FileLink, HTML, display
-archive=Path('/kaggle/working/hispa-v5-prospective-collector-training.zip')
+CUSTODY_ROOT.mkdir(parents=True,exist_ok=True)
+archive=CUSTODY_ROOT/'hispa-v5-prospective-collector-training.zip'
 if archive.exists(): raise RuntimeError('start a fresh Kaggle session; refusing to overwrite private training archive')
-executed=Path('/kaggle/working/__notebook__.ipynb')
-if not executed.is_file(): raise RuntimeError('executed Kaggle notebook export is unavailable; stop before private custody packaging')
-handoff=PRIVATE_OUTPUT/'private_handoff.json'
-if handoff.exists(): raise RuntimeError('private training output already contains a custody handoff')
-handoff.write_text(json.dumps({'schema_version':'hispa-v5-private-handoff/v1','stage':'collector_training','run_id':RESULT['run_id'],'scientific_decision':RESULT['decision'],'public_evidence_commit':EVIDENCE_COMMIT,'public_evidence_decision_sha256':sha256_file(RUN_DIRECTORY/'training_decision.json'),'executed_notebook_sha256':sha256_file(executed),'archive_filename':archive.name},sort_keys=True,separators=(',',':'))+'\\n',encoding='utf-8')
 expected=sorted(path.relative_to(PRIVATE_OUTPUT).as_posix() for path in PRIVATE_OUTPUT.rglob('*') if path.is_file())
 with zipfile.ZipFile(archive,'w',compression=zipfile.ZIP_DEFLATED) as bundle:
     for relative in expected: bundle.write(PRIVATE_OUTPUT/relative,relative)
@@ -135,9 +132,17 @@ archive_sha=sha256_file(archive); sidecar=archive.with_suffix('.zip.sha256'); si
 relative=RUN_DIRECTORY.relative_to(ROOT).as_posix(); web=REPOSITORY_URL.removesuffix('.git')
 display(HTML(f\"<a href='{web}/commit/{EVIDENCE_COMMIT}' target='_blank'>Verified public C1 evidence commit</a><br><a href='{web}/tree/{EVIDENCE_COMMIT}/{relative}' target='_blank'>Public C1 evidence directory</a>\"))
 display(FileLink(str(archive))); display(FileLink(str(sidecar)))
-NOTEBOOK_DECISION=('PASS_PENDING_CUSTODY' if RESULT['decision']=='PASS' else 'FAIL_PENDING_CUSTODY')
-print('HISPA_C1_RESULT_JSON='+json.dumps({'decision':NOTEBOOK_DECISION,'scientific_decision':RESULT['decision'],'run_id':RESULT['run_id'],'public_evidence_commit':EVIDENCE_COMMIT,'private_archive_sha256':archive_sha,'custody_required':True},sort_keys=True,separators=(',',':')))
-print('STOP: save the ZIP, sidecar, executed notebook export, and complete PRIVATE_OUTPUT as one versioned private Kaggle Dataset. Fresh-clone custody audit and separate C2 authorization are mandatory; do not run C2.')"""),
+executed_source=Path('/kaggle/working/__notebook__.ipynb'); executed=CUSTODY_ROOT/'executed_notebook.ipynb'
+custody_complete=executed_source.is_file()
+if custody_complete:
+    shutil.copyfile(executed_source,executed)
+    handoff=CUSTODY_ROOT/'private_handoff.json'
+    handoff.write_text(json.dumps({'schema_version':'hispa-v5-private-handoff/v2','stage':'collector_training','run_id':RESULT['run_id'],'scientific_decision':RESULT['decision'],'public_evidence_commit':EVIDENCE_COMMIT,'public_decision_path':relative,'public_evidence_decision_sha256':sha256_file(RUN_DIRECTORY/'training_decision.json'),'archive_filename':archive.name,'archive_sha256':archive_sha,'archive_sidecar_filename':sidecar.name,'archive_sidecar_sha256':sha256_file(sidecar),'executed_notebook_filename':executed.name,'executed_notebook_sha256':sha256_file(executed)},sort_keys=True,separators=(',',':'))+'\\n',encoding='utf-8')
+    NOTEBOOK_DECISION='PASS_PENDING_CUSTODY' if RESULT['decision']=='PASS' else 'FAIL_PENDING_CUSTODY'
+else:
+    NOTEBOOK_DECISION='CUSTODY_INCOMPLETE'
+print('HISPA_C1_RESULT_JSON='+json.dumps({'decision':NOTEBOOK_DECISION,'scientific_decision':RESULT['decision'],'run_id':RESULT['run_id'],'public_evidence_commit':EVIDENCE_COMMIT,'public_decision_path':relative,'private_dataset_root':str(CUSTODY_ROOT),'private_payload_root':str(PRIVATE_OUTPUT),'private_archive_filename':archive.name,'private_archive_sha256':archive_sha,'private_archive_sidecar_filename':sidecar.name,'private_archive_sidecar_sha256':sha256_file(sidecar),'executed_notebook_export_available':custody_complete,'custody_required':True},sort_keys=True,separators=(',',':')))
+print('SAVE VERSION: preserve the whole displayed private_dataset_root as a versioned private Kaggle Dataset. File links are convenience-only; record its slug/version, then perform fresh-clone custody audit. Do not run C2.')"""),
 ]))
 
 
@@ -169,50 +174,106 @@ print('PASS: approved V5 execution payload baseline attested before data access'
             "assert validate_repository()==0; state=validate_v5_authorization(ROOT); validate_runtime_manifest(ROOT/'governance/v5/runtime_manifest.json')",
             'assert validate_repository()==0; state=validate_v5_authorization(ROOT); attest_execution_runtime(ROOT)',
         )
+        if name == 'KAGGLE_V5_COLLECTOR_QUALIFICATION.ipynb' and "checkpoints=sorted(" in source:
+            source = source.replace(
+                "PRIVATE_OUTPUT=Path('/kaggle/working/hispa-v5-prospective-collector-qualification')",
+                "CUSTODY_ROOT=Path('/kaggle/working/hispa-v5-custody-collector-qualification'); PRIVATE_OUTPUT=CUSTODY_ROOT/'payload'",
+            )
+        elif name == 'KAGGLE_V5_DATASET_COLLECTION.ipynb' and "checkpoints=sorted(" in source:
+            source = source.replace(
+                "PRIVATE_OUTPUT=Path('/kaggle/working/hispa-v5-sr-pg-lift-200')",
+                "CUSTODY_ROOT=Path('/kaggle/working/hispa-v5-custody-collection'); PRIVATE_OUTPUT=CUSTODY_ROOT/'payload'",
+            )
+        if name == 'KAGGLE_V5_COLLECTOR_QUALIFICATION.ipynb' and "checkpoints=sorted(" in source:
+            start = source.index("checkpoints=sorted(")
+            end = source.index("CHECKPOINT=checkpoints[0];", start)
+            end = source.index("\n", end) + 1
+            source = source[:start] + '''from hispa.artifacts.v5_custody import validate_successor_private_input
+handoffs=sorted(path for path in Path('/kaggle/input').rglob('private_handoff.json') if path.is_file() and not path.is_symlink())
+training_handoffs=[]
+for handoff in handoffs:
+    try: value=json.loads(handoff.read_text(encoding='utf-8'))
+    except (OSError,json.JSONDecodeError): continue
+    if value.get('schema_version')=='hispa-v5-private-handoff/v2' and value.get('stage')=='collector_training' and value.get('run_id')==TRAINING_RUN.name: training_handoffs.append(handoff)
+if len(training_handoffs)!=1: raise RuntimeError('attach exactly one custody-complete private C1 Dataset with its v2 handoff')
+TRAINING_PRIVATE_DATASET=training_handoffs[0].parent
+TRAINING_CUSTODY=validate_successor_private_input(ROOT,stage='collector_training',run_id=TRAINING_RUN.name,decision_sha256=sha256_file(matches[0]),private_dataset_root=TRAINING_PRIVATE_DATASET,required_relative_path='selected_collector.pth',required_sha256=CHECKPOINT_HASH)
+CHECKPOINT=TRAINING_CUSTODY['required_private_input']; print('PASS: exact C1 receipt-bound Dataset, checkpoint, authorization, and data verified')
+''' + source[end:]
+        elif name == 'KAGGLE_V5_DATASET_COLLECTION.ipynb' and "checkpoints=sorted(" in source:
+            start = source.index("checkpoints=sorted(")
+            end = source.index("CHECKPOINT=checkpoints[0];", start)
+            end = source.index("\n", end) + 1
+            source = source[:start] + '''from hispa.artifacts.v5_custody import validate_successor_private_input
+handoffs=sorted(path for path in Path('/kaggle/input').rglob('private_handoff.json') if path.is_file() and not path.is_symlink())
+by_stage={}
+for handoff in handoffs:
+    try: value=json.loads(handoff.read_text(encoding='utf-8'))
+    except (OSError,json.JSONDecodeError): continue
+    if value.get('schema_version')=='hispa-v5-private-handoff/v2': by_stage[(value.get('stage'),value.get('run_id'))]=handoff
+training_handoff=by_stage.get(('collector_training',TRAINING_RUN.name)); qualification_handoff=by_stage.get(('collector_qualification',QUALIFICATION_RUN.name))
+if training_handoff is None or qualification_handoff is None: raise RuntimeError('attach the exact custody-complete private C1 and C2 Datasets with v2 handoffs')
+TRAINING_PRIVATE_DATASET=training_handoff.parent; QUALIFICATION_PRIVATE_DATASET=qualification_handoff.parent
+TRAINING_CUSTODY=validate_successor_private_input(ROOT,stage='collector_training',run_id=TRAINING_RUN.name,decision_sha256=sha256_file(training_matches[0]),private_dataset_root=TRAINING_PRIVATE_DATASET,required_relative_path='selected_collector.pth',required_sha256=CHECKPOINT_HASH)
+QUALIFICATION_CUSTODY=validate_successor_private_input(ROOT,stage='collector_qualification',run_id=QUALIFICATION_RUN.name,decision_sha256=sha256_file(qualification_matches[0]),private_dataset_root=QUALIFICATION_PRIVATE_DATASET)
+CHECKPOINT=TRAINING_CUSTODY['required_private_input']; print('PASS: exact C1/C2 receipt-bound Datasets, checkpoint, authorization, and data verified')
+''' + source[end:]
+        if name == 'KAGGLE_V5_COLLECTOR_QUALIFICATION.ipynb':
+            source = source.replace(
+                "'--training-run',str(TRAINING_RUN),",
+                "'--training-run',str(TRAINING_RUN),'--training-private-dataset',str(TRAINING_PRIVATE_DATASET),",
+            )
+        elif name == 'KAGGLE_V5_DATASET_COLLECTION.ipynb':
+            source = source.replace(
+                "'--training-run',str(TRAINING_RUN),'--qualification-run',str(QUALIFICATION_RUN),",
+                "'--training-run',str(TRAINING_RUN),'--training-private-dataset',str(TRAINING_PRIVATE_DATASET),'--qualification-run',str(QUALIFICATION_RUN),'--qualification-private-dataset',str(QUALIFICATION_PRIVATE_DATASET),",
+            )
         item['source'] = [line + '\n' for line in source.splitlines()]
     final = existing['cells'][-1]
     if name == 'KAGGLE_V5_COLLECTOR_QUALIFICATION.ipynb':
-        source = '''import zipfile
+        source = '''import json, shutil, zipfile
 from IPython.display import FileLink,HTML,display
-archive=Path('/kaggle/working/hispa-v5-prospective-collector-qualification.zip')
+CUSTODY_ROOT.mkdir(parents=True,exist_ok=True)
+archive=CUSTODY_ROOT/'hispa-v5-prospective-collector-qualification.zip'
 if archive.exists(): raise RuntimeError('start a fresh Kaggle session; refusing to overwrite private qualification archive')
-executed=Path('/kaggle/working/__notebook__.ipynb')
-if not executed.is_file(): raise RuntimeError('executed Kaggle notebook export is unavailable; stop before private custody packaging')
-handoff=PRIVATE_OUTPUT/'private_handoff.json'
-if handoff.exists(): raise RuntimeError('private qualification output already contains a custody handoff')
-handoff.write_text(json.dumps({'schema_version':'hispa-v5-private-handoff/v1','stage':'collector_qualification','run_id':RUN_DIRECTORY.name,'scientific_decision':AUDITED['decision'],'public_evidence_commit':EVIDENCE_COMMIT,'public_evidence_decision_sha256':sha256_file(RUN_DIRECTORY/'qualification_decision.json'),'executed_notebook_sha256':sha256_file(executed),'archive_filename':archive.name},sort_keys=True,separators=(',',':'))+'\\n',encoding='utf-8')
 expected=sorted(path.relative_to(PRIVATE_OUTPUT).as_posix() for path in PRIVATE_OUTPUT.rglob('*') if path.is_file())
 with zipfile.ZipFile(archive,'w',compression=zipfile.ZIP_DEFLATED) as bundle:
     for relative in expected: bundle.write(PRIVATE_OUTPUT/relative,relative)
 with zipfile.ZipFile(archive,'r') as bundle:
     if bundle.testzip() is not None or sorted(bundle.namelist())!=expected: raise RuntimeError('private ZIP inventory or CRC validation failed')
-archive_sha=sha256_file(archive); archive.with_suffix('.zip.sha256').write_text(archive_sha+'  '+archive.name+'\\n',encoding='utf-8')
+archive_sha=sha256_file(archive); sidecar=archive.with_suffix('.zip.sha256'); sidecar.write_text(archive_sha+'  '+archive.name+'\\n',encoding='utf-8')
 web=REPOSITORY_URL.removesuffix('.git'); relative=RUN_DIRECTORY.relative_to(ROOT).as_posix()
-display(HTML(f"<a href='{web}/commit/{EVIDENCE_COMMIT}' target='_blank'>Verified public C2 evidence commit</a><br><a href='{web}/tree/{EVIDENCE_COMMIT}/{relative}' target='_blank'>Public C2 evidence directory</a>")); display(FileLink(str(archive)))
+display(HTML(f"<a href='{web}/commit/{EVIDENCE_COMMIT}' target='_blank'>Verified public C2 evidence commit</a><br><a href='{web}/tree/{EVIDENCE_COMMIT}/{relative}' target='_blank'>Public C2 evidence directory</a>")); display(FileLink(str(archive))); display(FileLink(str(sidecar)))
+executed_source=Path('/kaggle/working/__notebook__.ipynb'); executed=CUSTODY_ROOT/'executed_notebook.ipynb'; custody_complete=executed_source.is_file()
+if custody_complete:
+    shutil.copyfile(executed_source,executed)
+    (CUSTODY_ROOT/'private_handoff.json').write_text(json.dumps({'schema_version':'hispa-v5-private-handoff/v2','stage':'collector_qualification','run_id':RUN_DIRECTORY.name,'scientific_decision':AUDITED['decision'],'public_evidence_commit':EVIDENCE_COMMIT,'public_decision_path':relative,'public_evidence_decision_sha256':sha256_file(RUN_DIRECTORY/'qualification_decision.json'),'archive_filename':archive.name,'archive_sha256':archive_sha,'archive_sidecar_filename':sidecar.name,'archive_sidecar_sha256':sha256_file(sidecar),'executed_notebook_filename':executed.name,'executed_notebook_sha256':sha256_file(executed)},sort_keys=True,separators=(',',':'))+'\\n',encoding='utf-8')
 decision='PASS_PENDING_CUSTODY' if AUDITED['decision']=='PASS' else 'FAIL_PENDING_CUSTODY'
-print('HISPA_C2_RESULT_JSON='+json.dumps({'decision':decision,'scientific_decision':AUDITED['decision'],'public_evidence_commit':EVIDENCE_COMMIT,'private_archive_sha256':archive_sha,'custody_required':True},sort_keys=True,separators=(',',':')))
-print('STOP: preserve the complete private Dataset and executed notebook; fresh-clone audit precedes any authorization.')'''
+if not custody_complete: decision='CUSTODY_INCOMPLETE'
+print('HISPA_C2_RESULT_JSON='+json.dumps({'decision':decision,'scientific_decision':AUDITED['decision'],'run_id':RUN_DIRECTORY.name,'public_evidence_commit':EVIDENCE_COMMIT,'public_decision_path':relative,'private_dataset_root':str(CUSTODY_ROOT),'private_payload_root':str(PRIVATE_OUTPUT),'private_archive_filename':archive.name,'private_archive_sha256':archive_sha,'private_archive_sidecar_filename':sidecar.name,'private_archive_sidecar_sha256':sha256_file(sidecar),'executed_notebook_export_available':custody_complete,'custody_required':True},sort_keys=True,separators=(',',':')))
+print('SAVE VERSION: preserve the whole private_dataset_root as a versioned private Kaggle Dataset. File links are convenience-only; fresh-clone custody audit precedes any authorization.')'''
         final['source'] = [line + '\n' for line in source.splitlines()]
     else:
-        source = '''import zipfile
+        source = '''import json, shutil, zipfile
 from IPython.display import FileLink,HTML,display
-archive=Path('/kaggle/working/hispa-v5-sr-pg-lift-200.zip')
+CUSTODY_ROOT.mkdir(parents=True,exist_ok=True)
+archive=CUSTODY_ROOT/'hispa-v5-sr-pg-lift-200.zip'
 if archive.exists(): raise RuntimeError('start a fresh Kaggle session; refusing to overwrite private collection archive')
-executed=Path('/kaggle/working/__notebook__.ipynb')
-if not executed.is_file(): raise RuntimeError('executed Kaggle notebook export is unavailable; stop before private custody packaging')
-handoff=PRIVATE_OUTPUT/'private_handoff.json'
-if handoff.exists(): raise RuntimeError('private collection output already contains a custody handoff')
-handoff.write_text(json.dumps({'schema_version':'hispa-v5-private-handoff/v1','stage':'collection','run_id':RUN_DIRECTORY.name,'scientific_decision':AUDITED['decision'],'public_evidence_commit':EVIDENCE_COMMIT,'public_evidence_decision_sha256':sha256_file(RUN_DIRECTORY/'collection_decision.json'),'executed_notebook_sha256':sha256_file(executed),'archive_filename':archive.name},sort_keys=True,separators=(',',':'))+'\\n',encoding='utf-8')
 expected=sorted(path.relative_to(PRIVATE_OUTPUT).as_posix() for path in PRIVATE_OUTPUT.rglob('*') if path.is_file())
 with zipfile.ZipFile(archive,'w',compression=zipfile.ZIP_DEFLATED) as bundle:
     for relative in expected: bundle.write(PRIVATE_OUTPUT/relative,relative)
 with zipfile.ZipFile(archive,'r') as bundle:
     if bundle.testzip() is not None or sorted(bundle.namelist())!=expected: raise RuntimeError('private ZIP inventory or CRC validation failed')
-archive_sha=sha256_file(archive); archive.with_suffix('.zip.sha256').write_text(archive_sha+'  '+archive.name+'\\n',encoding='utf-8')
+archive_sha=sha256_file(archive); sidecar=archive.with_suffix('.zip.sha256'); sidecar.write_text(archive_sha+'  '+archive.name+'\\n',encoding='utf-8')
 web=REPOSITORY_URL.removesuffix('.git'); relative=RUN_DIRECTORY.relative_to(ROOT).as_posix()
-display(HTML(f"<a href='{web}/commit/{EVIDENCE_COMMIT}' target='_blank'>Verified public C3 evidence commit</a><br><a href='{web}/tree/{EVIDENCE_COMMIT}/{relative}' target='_blank'>Public C3 evidence directory</a>")); display(FileLink(str(archive)))
+display(HTML(f"<a href='{web}/commit/{EVIDENCE_COMMIT}' target='_blank'>Verified public C3 evidence commit</a><br><a href='{web}/tree/{EVIDENCE_COMMIT}/{relative}' target='_blank'>Public C3 evidence directory</a>")); display(FileLink(str(archive))); display(FileLink(str(sidecar)))
+executed_source=Path('/kaggle/working/__notebook__.ipynb'); executed=CUSTODY_ROOT/'executed_notebook.ipynb'; custody_complete=executed_source.is_file()
+if custody_complete:
+    shutil.copyfile(executed_source,executed)
+    (CUSTODY_ROOT/'private_handoff.json').write_text(json.dumps({'schema_version':'hispa-v5-private-handoff/v2','stage':'collection','run_id':RUN_DIRECTORY.name,'scientific_decision':AUDITED['decision'],'public_evidence_commit':EVIDENCE_COMMIT,'public_decision_path':relative,'public_evidence_decision_sha256':sha256_file(RUN_DIRECTORY/'collection_decision.json'),'archive_filename':archive.name,'archive_sha256':archive_sha,'archive_sidecar_filename':sidecar.name,'archive_sidecar_sha256':sha256_file(sidecar),'executed_notebook_filename':executed.name,'executed_notebook_sha256':sha256_file(executed)},sort_keys=True,separators=(',',':'))+'\\n',encoding='utf-8')
 decision='PASS_PENDING_CUSTODY' if AUDITED['decision']=='PASS' else 'FAIL_PENDING_CUSTODY'
-print('HISPA_C3_RESULT_JSON='+json.dumps({'decision':decision,'scientific_decision':AUDITED['decision'],'public_evidence_commit':EVIDENCE_COMMIT,'private_archive_sha256':archive_sha,'custody_required':True},sort_keys=True,separators=(',',':')))
-print('STOP: preserve the complete private Dataset and executed notebook; fresh-clone audit precedes any Phase 1 authorization.')'''
+if not custody_complete: decision='CUSTODY_INCOMPLETE'
+print('HISPA_C3_RESULT_JSON='+json.dumps({'decision':decision,'scientific_decision':AUDITED['decision'],'run_id':RUN_DIRECTORY.name,'public_evidence_commit':EVIDENCE_COMMIT,'public_decision_path':relative,'private_dataset_root':str(CUSTODY_ROOT),'private_payload_root':str(PRIVATE_OUTPUT),'private_archive_filename':archive.name,'private_archive_sha256':archive_sha,'private_archive_sidecar_filename':sidecar.name,'private_archive_sidecar_sha256':sha256_file(sidecar),'executed_notebook_export_available':custody_complete,'custody_required':True},sort_keys=True,separators=(',',':')))
+print('SAVE VERSION: preserve the whole private_dataset_root as a versioned private Kaggle Dataset. File links are convenience-only; fresh-clone custody audit precedes any Phase 1 authorization.')'''
         final['source'] = [line + '\n' for line in source.splitlines()]
     path.write_text(json.dumps(existing, indent=1) + '\n', encoding='utf-8')

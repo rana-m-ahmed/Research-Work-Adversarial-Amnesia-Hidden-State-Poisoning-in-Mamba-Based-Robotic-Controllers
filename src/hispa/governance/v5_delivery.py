@@ -100,12 +100,28 @@ _EVIDENCE_MESSAGES = {
     "collector_training": "evidence(v5): record prospective collector training",
     "collector_qualification": "evidence(v5): record prospective collector qualification",
     "collection": "evidence(v5): record same-runtime dataset collection",
+    "phase1": "evidence(v5): record prospective Phase 1",
+    "parity": "evidence(v5): record prospective transition parity",
+    "reference": "evidence(v5): record prospective reference qualification",
+    "g0": "evidence(v5): finalize prospective G0",
+    "g1": "evidence(v5): record Mamba fidelity",
+    "g2": "evidence(v5): record clean Mamba competence",
+    "g3": "evidence(v5): record causal history eligibility",
+    "g4": "evidence(v5): record validation-only adversarial-amnesia test",
 }
 
 _CUSTODY_MESSAGES = {
     "collector_training": "custody(v5): record prospective collector training",
     "collector_qualification": "custody(v5): record prospective collector qualification",
     "collection": "custody(v5): record same-runtime dataset collection",
+    "phase1": "custody(v5): record prospective Phase 1",
+    "parity": "custody(v5): record prospective transition parity",
+    "reference": "custody(v5): record prospective reference qualification",
+    "g0": "custody(v5): record prospective G0",
+    "g1": "custody(v5): record Mamba fidelity",
+    "g2": "custody(v5): record clean Mamba competence",
+    "g3": "custody(v5): record causal history eligibility",
+    "g4": "custody(v5): record validation-only adversarial-amnesia test",
 }
 
 

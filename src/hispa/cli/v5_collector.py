@@ -42,6 +42,7 @@ def build_parser() -> argparse.ArgumentParser:
     _common_input(qualify)
     qualify.add_argument("--checkpoint", type=_path, required=True)
     qualify.add_argument("--training-run", type=_path, required=True)
+    qualify.add_argument("--training-private-dataset", type=_path, required=True)
     qualify.add_argument("--private-output", type=_path, required=True)
     qualify.add_argument("--run-id")
     audit_qualification = commands.add_parser("audit-qualification")
@@ -50,7 +51,9 @@ def build_parser() -> argparse.ArgumentParser:
     _common_input(collect)
     collect.add_argument("--checkpoint", type=_path, required=True)
     collect.add_argument("--training-run", type=_path, required=True)
+    collect.add_argument("--training-private-dataset", type=_path, required=True)
     collect.add_argument("--qualification-run", type=_path, required=True)
+    collect.add_argument("--qualification-private-dataset", type=_path, required=True)
     collect.add_argument("--private-output", type=_path, required=True)
     collect.add_argument("--run-id")
     audit_collection = commands.add_parser("audit-collection")
@@ -77,6 +80,7 @@ def _execute(args: argparse.Namespace) -> dict[str, Any]:
             root,
             args.checkpoint,
             args.training_run,
+            args.training_private_dataset,
             args.dataset,
             args.bootstrap_manifest,
             args.private_output,
@@ -89,7 +93,9 @@ def _execute(args: argparse.Namespace) -> dict[str, Any]:
             root,
             args.checkpoint,
             args.training_run,
+            args.training_private_dataset,
             args.qualification_run,
+            args.qualification_private_dataset,
             args.dataset,
             args.bootstrap_manifest,
             args.private_output,

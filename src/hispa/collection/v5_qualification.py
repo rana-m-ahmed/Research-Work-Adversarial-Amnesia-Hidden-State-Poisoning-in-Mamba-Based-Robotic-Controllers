@@ -11,6 +11,7 @@ import numpy as np
 
 from hispa.artifacts.records import atomic_json_write, sha256_file
 from hispa.artifacts.v5 import V5ArtifactError, V5Run, audit_v5_run
+from hispa.artifacts.v5_custody import validate_successor_private_input
 from hispa.collection.collector_qualification import qualify_prospective_collector
 from hispa.collection.prospective_policy import BoundedDeterministicBCRNNPolicy
 from hispa.environment.phase2 import RobosuiteAdapter, require_real_environment
@@ -254,6 +255,7 @@ def qualify_v5_collector(
     root: Path,
     checkpoint: Path,
     training_run: Path,
+    training_private_dataset: Path,
     dataset: Path,
     bootstrap_manifest: Path,
     private_output: Path,
@@ -287,6 +289,21 @@ def qualify_v5_collector(
     selected = training.get("selected")
     if not isinstance(selected, dict):
         raise V5QualificationError("training evidence has no selected checkpoint")
+    try:
+        custody = validate_successor_private_input(
+            root,
+            stage="collector_training",
+            run_id=training_run.name,
+            decision_sha256=sha256_file(training_decision),
+            private_dataset_root=training_private_dataset,
+            required_relative_path="selected_collector.pth",
+            required_sha256=str(selected["checkpoint_sha256"]),
+        )
+    except Exception as error:
+        raise V5QualificationError("training private custody is not bound to the authorized evidence") from error
+    expected_checkpoint = custody["required_private_input"]
+    if checkpoint.resolve(strict=True) != expected_checkpoint:
+        raise V5QualificationError("qualification checkpoint is not the custody-bound selected checkpoint")
     data_contract = inspect_candidate_dataset(dataset, bootstrap_manifest)
     if data_contract.schema_hash != training.get("schema_hash"):
         raise V5QualificationError(
