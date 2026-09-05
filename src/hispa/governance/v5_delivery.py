@@ -10,13 +10,16 @@ from typing import Iterable
 
 from hispa.governance.v5_protocol import (
     AUTHORIZATION_RELATIVE,
+    EXECUTION_ATTESTATION_RELATIVE,
     PROTOCOL_LOCK_AUDIT_RELATIVE,
     RUNTIME_MANIFEST_RELATIVE,
     V5ProtocolError,
     validate_runtime_manifest,
+    validate_execution_attestation,
     validate_v5_authorization,
 )
 from hispa.artifacts.v5 import V5_EVIDENCE_RELATIVE, audit_v5_run
+from hispa.artifacts.v5_custody import custody_receipt_path, validate_public_custody_receipt
 
 
 REPOSITORY_URL = (
@@ -33,6 +36,10 @@ _STAGES = {
             {PROTOCOL_LOCK_AUDIT_RELATIVE.as_posix(), AUTHORIZATION_RELATIVE.as_posix()}
         ),
         "governance(v5): lock prospective collector protocol",
+    ),
+    "execution-runtime-amendment": (
+        frozenset({EXECUTION_ATTESTATION_RELATIVE.as_posix()}),
+        "governance(v5): approve execution runtime attestation",
     ),
     "authorize-collector-training": (
         frozenset({AUTHORIZATION_RELATIVE.as_posix()}),
@@ -93,6 +100,12 @@ _EVIDENCE_MESSAGES = {
     "collector_training": "evidence(v5): record prospective collector training",
     "collector_qualification": "evidence(v5): record prospective collector qualification",
     "collection": "evidence(v5): record same-runtime dataset collection",
+}
+
+_CUSTODY_MESSAGES = {
+    "collector_training": "custody(v5): record prospective collector training",
+    "collector_qualification": "custody(v5): record prospective collector qualification",
+    "collection": "custody(v5): record same-runtime dataset collection",
 }
 
 
@@ -186,6 +199,8 @@ def push_v5_governance(
     _validate_files(root, allowed)
     if stage == "runtime-capture":
         validate_runtime_manifest(root / RUNTIME_MANIFEST_RELATIVE)
+    elif stage == "execution-runtime-amendment":
+        validate_execution_attestation(root)
     elif stage == "protocol-lock":
         state = validate_v5_authorization(root)
         if (
@@ -346,4 +361,58 @@ def push_v5_evidence(
         raise V5ProtocolError("remote V5 evidence commit verification failed")
     if _git(root, ["status", "--porcelain=v1", "--untracked-files=all"]):
         raise V5ProtocolError("V5 evidence delivery did not leave a clean repository")
+    return commit
+
+
+def push_v5_custody(
+    root: Path,
+    *,
+    stage: str,
+    run_id: str,
+    decision_sha256: str,
+    base_commit: str,
+    branch: str = "main",
+    token_env: str = "GITHUB_TOKEN",
+    repository_url: str = REPOSITORY_URL,
+) -> str:
+    """Commit one public, fresh-clone-audited private-custody receipt."""
+    if stage not in _CUSTODY_MESSAGES or branch != "main":
+        raise V5ProtocolError("unknown custody stage or non-main delivery")
+    root = root.resolve()
+    receipt = custody_receipt_path(root, stage, run_id)
+    validate_public_custody_receipt(
+        root, stage=stage, run_id=run_id, decision_sha256=decision_sha256
+    )
+    allowed = {receipt.relative_to(root).as_posix()}
+    _validate_files(root, allowed)
+    token = os.environ.get(token_env)
+    if not token:
+        raise V5ProtocolError(f"{token_env} is required only during V5 custody delivery")
+    header = _authorization_header(token)
+    remote = _git(root, ["remote", "get-url", "origin"])
+    if remote.rstrip("/").removesuffix(".git") != repository_url.rstrip("/").removesuffix(".git"):
+        raise V5ProtocolError("origin does not match the fixed V5 repository")
+    _git(root, ["fetch", "origin", branch], header=header)
+    if _git(root, ["rev-parse", "HEAD"]) != base_commit or _git(root, ["rev-parse", f"origin/{branch}"]) != base_commit:
+        raise V5ProtocolError("local or remote main moved; refusing non-fast-forward custody delivery")
+    if _git(root, ["diff", "--cached", "--name-only"]):
+        raise V5ProtocolError("unrelated staged paths prevent V5 custody delivery")
+    dirty = _dirty_paths(_git(root, ["status", "--porcelain=v1", "--untracked-files=all"]))
+    if dirty != allowed:
+        raise V5ProtocolError(
+            f"working-tree paths differ from the {stage} custody allowlist: expected={sorted(allowed)}, actual={sorted(dirty)}"
+        )
+    _git(root, ["config", "--local", "user.name", "HiSPA Custody Bot"])
+    _git(root, ["config", "--local", "user.email", "hispa-custody-bot@users.noreply.github.com"])
+    _git(root, ["add", "--", *sorted(allowed)])
+    if set(_git(root, ["diff", "--cached", "--name-only"]).splitlines()) != allowed:
+        raise V5ProtocolError("staged paths differ from the exact V5 custody allowlist")
+    _git(root, ["commit", "-m", f"{_CUSTODY_MESSAGES[stage]} {run_id}"])
+    commit = _git(root, ["rev-parse", "HEAD"])
+    _git(root, ["push", "origin", f"HEAD:{branch}"], header=header)
+    _git(root, ["fetch", "origin", branch], header=header)
+    if _git(root, ["rev-parse", f"origin/{branch}"]) != commit:
+        raise V5ProtocolError("remote V5 custody commit verification failed")
+    if _git(root, ["status", "--porcelain=v1", "--untracked-files=all"]):
+        raise V5ProtocolError("V5 custody delivery did not leave a clean repository")
     return commit

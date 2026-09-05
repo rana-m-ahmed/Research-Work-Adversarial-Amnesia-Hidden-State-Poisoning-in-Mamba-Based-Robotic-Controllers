@@ -2,7 +2,8 @@
 
 Status date: 2026-08-27
 
-Current gate: collector training authorized; every later authorization false
+Current gate: C0 execution-runtime baseline required; collector training is the
+only authorized scientific stage after its reviewed amendment.
 
 Current route: `BOUNDED_DETERMINISTIC_BC_RNN_ON_CANDIDATE_HYBRID`
 
@@ -94,7 +95,22 @@ locked stage when its rerun policy permits.
 
 ## 4. Stage register and exact handoffs
 
-### V5-C1 — Collector training: ready to execute
+### V5-C0 — Execution runtime baseline: ready to execute
+
+Run `notebooks/prospective/KAGGLE_V5_RUNTIME_BASELINE.ipynb` twice in separate
+fresh private Kaggle sessions without attaching or opening data. Save the first
+candidate as `hispa-v5-execution-runtime-candidate-a.json`, attach it to the
+second session, and require an exact C0 payload-baseline match. The match binds
+all non-installer package bytes, package versions, source revisions, Python,
+PyTorch, CUDA, cuDNN, OS, GPU, driver, repository commit, original runtime
+manifest, and protocol lock. Installer metadata is diagnostic only.
+
+An independent reviewer alone may approve the match into the tracked execution
+attestation and deliver one `execution-runtime-amendment` governance commit. A
+difference is `INVALID_EXECUTION_BASELINE`; do not install around it or open C1
+inputs. The original runtime manifest and V5 scientific contracts remain intact.
+
+### V5-C1 — Collector training: ready after C0 amendment
 
 Run `notebooks/prospective/KAGGLE_V5_COLLECTOR_TRAINING.ipynb` with exactly:
 
@@ -104,7 +120,8 @@ Run `notebooks/prospective/KAGGLE_V5_COLLECTOR_TRAINING.ipynb` with exactly:
   `dea94497b2d05d28c25777e2fe2e29c6f367d550875c7e1afa2685b733a06493`
 
 Retain both locked-seed attempts, logs, selected checkpoint, configuration, and
-data-access records. Before closing Kaggle, preserve and verify
+data-access records. C1 performs one payload-baseline attestation before input
+discovery and never reinstalls runtime packages. Before closing Kaggle, preserve and verify
 `hispa-v5-prospective-collector-training.zip`, the full output directory, the
 executed notebook, and private Dataset version. Qualification stays unauthorized
 until a fresh-clone audit validates the public evidence and private hashes.

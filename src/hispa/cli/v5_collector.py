@@ -34,7 +34,6 @@ def build_parser() -> argparse.ArgumentParser:
     train = commands.add_parser("train")
     _common_input(train)
     train.add_argument("--private-output", type=_path, required=True)
-    train.add_argument("--runtime-reconciliation", type=_path, required=True)
     train.add_argument("--run-id")
     train.add_argument("--device", default="cuda")
     audit_training = commands.add_parser("audit-training")
@@ -70,7 +69,6 @@ def _execute(args: argparse.Namespace) -> dict[str, Any]:
             args.private_output,
             run_id=args.run_id,
             device=args.device,
-            runtime_reconciliation=args.runtime_reconciliation,
         )
     if args.command == "audit-training":
         return audit_training_run(root, args.run_directory.resolve(strict=True))

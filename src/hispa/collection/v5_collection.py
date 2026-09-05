@@ -28,7 +28,7 @@ from hispa.environment.phase2 import (
 )
 from hispa.governance.v5_protocol import (
     RUNTIME_MANIFEST_RELATIVE,
-    attest_current_runtime,
+    attest_execution_runtime,
     validate_runtime_manifest,
     validate_v5_authorization,
 )
@@ -85,7 +85,7 @@ def collect_v5_dataset(
         raise V5CollectionError(
             "collection started after a prohibited downstream transition"
         )
-    attest_current_runtime(root / RUNTIME_MANIFEST_RELATIVE)
+    attest_execution_runtime(root)
     training = audit_training_run(root, training_run.resolve(strict=True))
     qualification = audit_qualification_run(
         root, qualification_run.resolve(strict=True)

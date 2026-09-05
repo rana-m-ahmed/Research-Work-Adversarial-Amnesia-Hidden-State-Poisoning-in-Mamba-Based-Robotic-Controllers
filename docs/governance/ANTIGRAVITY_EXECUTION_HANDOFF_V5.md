@@ -28,7 +28,7 @@ git status --short
 git rev-parse HEAD
 git rev-parse origin/main
 python -m hispa.cli.validate_repository
-pytest -q
+python -m hispa.cli.qa_v5 --stage c0
 git diff --check
 ```
 
@@ -76,11 +76,23 @@ attack_validation_authorized = false
 test_access_authorized = false
 ```
 
-Therefore the only permitted scientific operation is V5-C1 collector training.
+V5-C0 is a required non-scientific, no-data runtime-baseline exercise. It must
+complete before the currently authorized V5-C1 collector training can begin.
 Do not run V5-C2, V5-C3, old V4 notebooks, old Phase 1/Phase 2 notebooks,
 Mamba training, history diagnostics, attacks, or any test-split workflow.
 
-## 4. Authorized Kaggle execution: V5-C1 collector training
+## 4. Required C0 runtime baseline, then V5-C1
+
+Run `notebooks/prospective/KAGGLE_V5_RUNTIME_BASELINE.ipynb` twice in fresh
+private Kaggle sessions. Preserve Session A's candidate using the required
+`hispa-v5-execution-runtime-candidate-a.json` filename and attach it to Session
+B. A Session-B payload match permits an independent reviewer to approve the
+tracked execution attestation and make the one separate governance-only
+`execution-runtime-amendment` commit. No data may be attached or opened in C0.
+
+Do not run C1 until `governance/v5/execution_runtime_attestation.json` is
+present, reviewed, committed, and validates. This is the only permitted runtime
+reset. The original metadata-inclusive runtime manifest stays immutable.
 
 Run exactly this output-free notebook:
 
@@ -110,18 +122,12 @@ result, and pushes only allowlisted public evidence. It emits one parseable
 terminal JSON result. Do not alter or run cells out of order. Do not expose,
 print, store, or commit the token.
 
-The bootstrap handles only one recoverable drift class: installed-package hashes.
-It reinstalls each mismatched package at the immutable manifest's exact version
-or source commit and demands a second full attestation. It never edits the V5
-manifest. If it produces `RUNTIME_RECONCILIATION_FAILED` or
-`RUNTIME_RECONCILIATION_REFUSED`, download
-`hispa-v5-runtime-reconciliation.json`, stop before data access, and report the
-diagnostic. Python, CUDA, GPU, driver, OS, package-version, source-revision, or
-project-binding drift is never repairable in place.
-
-On an attested training run, the reconciliation record is copied into the
-allowlisted public evidence and verified by its independent audit; retain the
-original private copy too.
+The C1 bootstrap never reinstalls packages. It attests normalized executable
+payload hashes, package versions, direct source revisions, Python, CUDA, GPU,
+driver, and OS before input discovery. Installer metadata is diagnostic only.
+The reviewed C0 source commit is an ancestor requirement; the exact C1 commit
+is separately recorded in the run manifest. Any material drift stops before
+data access and cannot be repaired from inside C1.
 
 ## 5. Mandatory result custody before Kaggle ends
 
@@ -144,6 +150,12 @@ session, complete every item:
 7. Record a handoff record with Kaggle run/version ID, repository commit, public
    evidence commit, private Dataset slug/version, private filename, byte size,
    and SHA-256 hash.
+
+The private output includes `private_handoff.json`. In a fresh clean clone,
+use it, the unmodified archive and sidecar, and the mounted private Dataset to
+create and audit a public custody receipt. Push only that receipt with
+`python -m hispa.cli.v5_custody push`. The later collector-qualification
+authorization checks that its receipt binds the exact public training decision.
 
 If private output is absent, unreadable, incomplete, or hash-mismatched, report
 `INVALID` or infrastructure-incomplete. Do not substitute a similar file,
@@ -210,6 +222,6 @@ The fixed future scientific boundary is:
 
 ## 9. Completion condition for this handoff
 
-The next handoff is complete only when V5-C1 yields an auditable terminal
-`PASS`/`FAIL`/`INVALID` and all custody records, or stops cleanly at preflight.
-In every case, stop after reporting the result. Do not advance the gate.
+The next handoff is complete only when C0 produces the reviewed amendment or
+V5-C1 yields `PASS_PENDING_CUSTODY`/`FAIL_PENDING_CUSTODY` followed by a
+fresh-clone custody audit. In every case, stop after reporting the result. Do not advance the gate.

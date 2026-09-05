@@ -15,8 +15,7 @@ from hispa.collection.collector_qualification import qualify_prospective_collect
 from hispa.collection.prospective_policy import BoundedDeterministicBCRNNPolicy
 from hispa.environment.phase2 import RobosuiteAdapter, require_real_environment
 from hispa.governance.v5_protocol import (
-    RUNTIME_MANIFEST_RELATIVE,
-    attest_current_runtime,
+    attest_execution_runtime,
     validate_fresh_namespace,
     validate_v5_authorization,
 )
@@ -274,7 +273,7 @@ def qualify_v5_collector(
         raise V5QualificationError(
             "qualification started after a prohibited downstream transition"
         )
-    attest_current_runtime(root / RUNTIME_MANIFEST_RELATIVE)
+    attest_execution_runtime(root)
     training = audit_training_run(root, training_run.resolve(strict=True))
     if training.get("decision") != "PASS":
         raise V5QualificationError("collector training evidence is not PASS")

@@ -1,56 +1,47 @@
-# v3.1 Governance Instructions
+# HiSPA V5 Agent Instructions
 
-The hardened v3.1 plan is authoritative. No downstream gate may run before its
-upstream authorization. Never hand-write observation order, identify a dataset
-by filename alone, create mocked/synthetic gate evidence, default missing
-metrics, clip actions in an evaluator, pool arm and gripper RMSE, use an
-unbounded arm head, or apply Sigmoid before BCEWithLogitsLoss. Do not execute an
-attack before G3, access locked test data before attack lock, alter configuration
-after test access, or use old v2 evidence as v3 evidence. Every artifact needs
-hashes and provenance. Use thin notebooks that call `src/hispa` modules.
+## Active Repository
+
+- Use only `D:\research-work\hispa-robotics-v3` and its configured `origin/main`.
+- Never import code or evidence from `ResearchWork-on-Mamba-HSPA-Robotics`.
+- Read `docs/governance/ANTIGRAVITY_EXECUTION_HANDOFF_V5.md` before V5 work.
+- Treat V4 evidence and the locked V5 scientific contracts as immutable.
 
 ## Antigravity V5 execution contract
 
-This repository is the only authorized execution target for the current
-prospective Route B work:
+- Current authorization is in `config/route_b/v5_authorization_state.json`; only `collector_training_authorized` is true.
+- C0 runtime baseline is non-scientific; C1 is the only currently authorized scientific stage after the C0 amendment is approved.
+- The current C1 entry point is `notebooks/prospective/KAGGLE_V5_COLLECTOR_TRAINING.ipynb`.
+- Do not run C2/C3/D1/G0/G1/G2/G3/G4, old Route B notebooks, or test-split work until separately authorized.
+- A valid `FAIL` is a final bounded outcome; never retry for a better result or alter a scientific lock after observing it.
+- Do not grant the next gate; only a fresh-clone evidence audit and separate governance commit may do so.
 
-`https://github.com/rana-m-ahmed/Research-Work-Adversarial-Amnesia-Hidden-State-Poisoning-in-Mamba-Based-Robotic-Controllers.git`
+## Runtime and Evidence
 
-Do not copy, merge, or substitute evidence from similarly named repositories,
-including `ResearchWork-on-Mamba-HSPA-Robotics`. Before any execution, fetch
-`origin/main`, require a clean fast-forwarded working tree, and read
-`docs/governance/ANTIGRAVITY_EXECUTION_HANDOFF_V5.md` in full.
+- Run two fresh C0 captures with `python -m hispa.cli.v5_runtime capture-candidate`; compare before approval.
+- Runtime identity uses exact environment/package versions/source commits and payload hashes; installer metadata is diagnostic only.
+- Never force-reinstall packages inside C1 or edit either runtime manifest from a notebook.
+- Use thin, output-free notebooks; only `GITHUB_TOKEN` may be read as a Kaggle secret.
+- Keep HDF5, checkpoints, state/XML, raw telemetry, ZIP private outputs, and secrets out of Git.
+- A successor stage requires an audited handoff naming the exact private Kaggle Dataset version and verified hashes.
+- Record and push the allowlisted public custody receipt before requesting the successor authorization; public evidence alone is insufficient.
 
-The current V5 authorization state is machine-readable at
-`config/route_b/v5_authorization_state.json`. At handoff, **only**
-`collector_training_authorized` is true. The only authorized Kaggle notebook is
-`notebooks/prospective/KAGGLE_V5_COLLECTOR_TRAINING.ipynb`. Do not run the
-qualification, collection, historical V4, old Phase 1/2, G1, G2, G3, or G4
-workflows until their separate authorization state permits it.
+## Validation
 
-For an authorized execution, do not edit scientific code, locks, configuration,
-authorization state, notebook source, or the V5 protocol. Run the notebook from
-top to bottom in a fresh private Kaggle session. It may use only the
-`GITHUB_TOKEN` secret. Validate the terminal JSON; preserve public evidence and
-all required private output according to the handoff before ending the session.
-Never treat a Kaggle session, a console message, a hash, or a public Git commit
-as a replacement for missing private HDF5, checkpoint, state/XML, telemetry,
-log, manifest, or executed-notebook bytes.
+```text
+python -m hispa.cli.validate_repository
+python -m hispa.cli.qa_v5 --stage <stage>
+pytest -q --basetemp <new-isolated-directory>
+git diff --check
+git status --short
+```
 
-The notebook may reconcile only installed-package hash drift by reinstalling
-manifest-pinned package bytes and then re-attesting. It must never edit the
-runtime manifest or bypass Python, CUDA, GPU, driver, OS, package-version,
-source-revision, or project-binding drift. On any failed/refused reconciliation,
-download the generated diagnostic and stop before data access.
+## Key Conventions
 
-After execution, perform evidence analysis only. Do not grant the next gate,
-make a governance transition, retry a failed run with altered inputs, or repair
-results. Report the public evidence commit, the exact private Kaggle Dataset
-slug/version, terminal JSON, and preserved artifact hashes for independent audit.
+- Generate the 55-D observation contract; never hand-write feature order.
+- Never evaluator-clip actions, silently repair non-finite outputs, pool arm and gripper metrics, or create synthetic gate evidence.
+- Delivery is main-only, fast-forward-only, allowlisted, token-redacted, and remote-verified.
 
-For any future implementation stage, first follow the state machine in
-`docs/plans/V5_TO_G4_PROSPECTIVE_EXECUTION_ROADMAP.md`: implementation, local
-QA, independent audit, separate authorization, execution, private custody,
-fresh-clone evidence audit, then next authorization. No branch, tag, force push,
-rebase, test-data access, hidden clipping, synthetic gate evidence, or silent
-fallback is permitted.
+## Commit Attribution
+
+AI commits include an accurate `Co-Authored-By` trailer when the executing agent identity is known.

@@ -6,7 +6,12 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from hispa.artifacts.records import sha256_file
+from hispa.artifacts.records import canonical_json_hash, sha256_file
+from hispa.artifacts.v5_custody import (
+    audit_custody_receipt,
+    create_custody_receipt,
+    validate_public_custody_receipt,
+)
 from hispa.collection.collector_qualification import qualify_prospective_collector
 from hispa.collection.v5_collection import _collection_seeds
 from hispa.governance import v5_delivery
@@ -196,34 +201,85 @@ def test_delivery_rejects_private_data_token_and_oversized_blob(tmp_path: Path) 
         v5_delivery._validate_files(tmp_path, (large.name,))
 
 
-def test_training_runtime_reconciliation_record_binds_the_locked_manifest(
+def test_training_execution_attestation_record_is_copied_only_after_attestation(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     root = tmp_path / "repository"
-    manifest = root / "governance/v5/runtime_manifest.json"
+    manifest = root / "governance/v5/execution_runtime_attestation.json"
     manifest.parent.mkdir(parents=True)
-    manifest.write_text('{"runtime_hash":"locked"}\n', encoding="utf-8")
-    record = tmp_path / "runtime_reconciliation.json"
-    record.write_text(
+    manifest.write_text(
         json.dumps(
             {
-                "schema_version": "hispa-v5-runtime-reconciliation/v1",
-                "decision": "RUNTIME_RECONCILED",
+                "schema_version": "route-b-v5-execution-runtime-attestation/v2",
+                "decision": "EXECUTION_RUNTIME_APPROVED",
                 "scientific_evidence": False,
-                "immutable_runtime_manifest_sha256": sha256_file(manifest),
-                "runtime_hash": "locked",
+                "payload_hash": "a" * 64,
             }
         ),
         encoding="utf-8",
     )
-    monkeypatch.setattr(
-        v5_collector, "validate_runtime_manifest", lambda path: {"runtime_hash": "locked"}
+    monkeypatch.setattr(v5_collector, "attest_execution_runtime", lambda path: {
+        "decision": "EXECUTION_RUNTIME_ATTESTED", "payload_hash": "a" * 64
+    })
+
+    value = v5_collector._execution_attestation_record(root)
+
+    assert value["decision"] == "EXECUTION_RUNTIME_APPROVED"
+    monkeypatch.setattr(v5_collector, "attest_execution_runtime", lambda path: {
+        "decision": "EXECUTION_RUNTIME_ATTESTED", "payload_hash": "b" * 64
+    })
+    with pytest.raises(v5_collector.V5CollectorTrainingError, match="changed during preflight"):
+        v5_collector._execution_attestation_record(root)
+
+
+def test_private_custody_receipt_rejects_changed_private_bytes(tmp_path: Path) -> None:
+    private = tmp_path / "private"
+    private.mkdir()
+    (private / "selected_collector.pth").write_bytes(b"checkpoint")
+    archive = tmp_path / "private.zip"
+    import zipfile
+    with zipfile.ZipFile(archive, "w") as bundle:
+        bundle.write(private / "selected_collector.pth", "selected_collector.pth")
+    sidecar = tmp_path / "private.zip.sha256"
+    sidecar.write_text(f"{sha256_file(archive)}  {archive.name}\n", encoding="utf-8")
+    receipt = tmp_path / "receipt.json"
+    create_custody_receipt(
+        private, archive, sidecar, receipt, stage="collector_training", run_id="20260831T010203Z",
+        public_evidence_commit="a" * 40, private_dataset_slug="owner/dataset",
+        public_evidence_decision_sha256="c" * 64,
+        private_dataset_version="3", executed_notebook_sha256="b" * 64,
     )
+    assert audit_custody_receipt(receipt, private)["decision"] == "CUSTODY_AUDITED"
+    (private / "selected_collector.pth").write_bytes(b"changed")
+    with pytest.raises(RuntimeError, match="differs"):
+        audit_custody_receipt(receipt, private)
 
-    value = v5_collector._runtime_reconciliation_record(root, record)
 
-    assert value["decision"] == "RUNTIME_RECONCILED"
-    value["runtime_hash"] = "different"
-    record.write_text(json.dumps(value), encoding="utf-8")
-    with pytest.raises(v5_collector.V5CollectorTrainingError, match="immutable V5 runtime"):
-        v5_collector._runtime_reconciliation_record(root, record)
+def test_public_custody_receipt_requires_the_exact_upstream_decision(
+    tmp_path: Path,
+) -> None:
+    root = tmp_path / "repository"
+    receipt = root / "evidence/v5/custody/collector_training/runs/20260831T010203Z/custody_receipt.json"
+    receipt.parent.mkdir(parents=True)
+    value = {
+        "schema_version": "hispa-v5-private-custody-receipt/v1",
+        "decision": "CUSTODY_RECORDED", "scientific_evidence": False,
+        "stage": "collector_training", "run_id": "20260831T010203Z",
+        "recorded_utc": "2026-08-31T01:02:03+00:00",
+        "private_dataset_slug": "owner/dataset", "private_dataset_version": "3",
+        "public_evidence_commit": "a" * 40,
+        "public_evidence_decision_sha256": "b" * 64,
+        "executed_notebook_sha256": "c" * 64,
+        "archive_filename": "private.zip", "archive_sha256": "d" * 64,
+        "archive_sidecar_filename": "private.zip.sha256", "archive_sidecar_sha256": "e" * 64,
+        "inventory": {"selected_collector.pth": {"size_bytes": 10, "sha256": "f" * 64}},
+    }
+    value["inventory_hash"] = canonical_json_hash(value["inventory"])
+    receipt.write_text(json.dumps(value), encoding="utf-8")
+    assert validate_public_custody_receipt(
+        root, stage="collector_training", run_id="20260831T010203Z", decision_sha256="b" * 64
+    )["run_id"] == "20260831T010203Z"
+    with pytest.raises(RuntimeError, match="exact contract"):
+        validate_public_custody_receipt(
+            root, stage="collector_training", run_id="20260831T010203Z", decision_sha256="0" * 64
+        )

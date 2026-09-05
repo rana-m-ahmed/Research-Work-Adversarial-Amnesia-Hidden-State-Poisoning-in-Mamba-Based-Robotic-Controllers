@@ -206,6 +206,33 @@ def test_current_runtime_attestation_detects_executing_package_drift(
         v5_protocol.attest_current_runtime(Path("runtime.json"))
 
 
+def test_execution_payload_attestation_accepts_only_descendant_governance_commit(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
+) -> None:
+    baseline = {
+        "execution_repository_commit": "a" * 40,
+        "python_version": "3.12", "pytorch_version": "2.10", "cuda_runtime": "12.8",
+        "cudnn_version": 1, "gpu_model": ["Tesla T4", "Tesla T4"],
+        "gpu_driver_inventory": ["0", "1"], "os": "Linux",
+        "packages": [{"name": "numpy", "version": "2"}],
+        "package_payload_hashes": {"numpy": "b" * 64},
+        "source_revisions": {"robosuite": v5_protocol.PINNED_RUNTIME["robosuite_commit"], "robomimic": v5_protocol.PINNED_RUNTIME["robomimic_commit"]},
+        "package_inventory_scope": "resolved_transitive_closure_of_runtime_roots",
+        "runtime_root_distributions": list(v5_protocol.RUNTIME_ROOT_DISTRIBUTIONS),
+        "payload_hash": "c" * 64,
+    }
+    current = baseline | {"execution_repository_commit": "d" * 40}
+    monkeypatch.setattr(v5_protocol, "validate_execution_attestation", lambda root: baseline)
+    monkeypatch.setattr(v5_protocol, "_current_execution_payload_fields", lambda root: current)
+    monkeypatch.setattr(v5_protocol.subprocess, "run", lambda *args, **kwargs: SimpleNamespace(returncode=0, stdout=""))
+    result = v5_protocol.attest_execution_runtime(tmp_path)
+    assert result["execution_baseline_repository_commit"] == "a" * 40
+    assert result["execution_repository_commit"] == "d" * 40
+    current["package_payload_hashes"] = {"numpy": "e" * 64}
+    with pytest.raises(v5_protocol.V5ProtocolError, match="package_payload_hashes"):
+        v5_protocol.attest_execution_runtime(tmp_path)
+
+
 def test_runtime_reconciliation_refuses_non_package_drift(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

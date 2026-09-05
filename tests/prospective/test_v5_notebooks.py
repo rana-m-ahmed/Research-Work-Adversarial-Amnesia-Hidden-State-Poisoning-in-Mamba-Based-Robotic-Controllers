@@ -43,10 +43,26 @@ def test_v5_notebook_is_output_free_self_contained_and_pushes_only_its_stage(
     assert f"stage='{stage}'" in source and f"'{command}'" in source
     assert "push_v5_evidence" in source and "parse_cli_result" in source
     assert "FileLink" in source and "test_access_authorized" in source
-    assert "reconcile_runtime_package_hashes" in source
-    assert "RUNTIME_RECONCILIATION" in source
-    if name == "KAGGLE_V5_COLLECTOR_TRAINING.ipynb":
-        assert "--runtime-reconciliation" in source
+    assert "attest_execution_runtime" in source
+    assert "reconcile_runtime_package_hashes" not in source
+
+
+def test_c0_runtime_baseline_notebook_is_output_free_and_cannot_open_data() -> None:
+    path = ROOT / "notebooks/prospective/KAGGLE_V5_RUNTIME_BASELINE.ipynb"
+    notebook = json.loads(path.read_text(encoding="utf-8"))
+    code = [cell for cell in notebook["cells"] if cell["cell_type"] == "code"]
+    assert code and all(
+        cell["execution_count"] is None and cell["outputs"] == [] for cell in code
+    )
+    source = "\n".join("".join(cell["source"]) for cell in code)
+    for item in code:
+        compile("".join(item["source"]), "KAGGLE_V5_RUNTIME_BASELINE.ipynb:cell", "exec")
+    assert "capture-candidate" in source and "compare" in source
+    assert "collector_training_derived.hdf5" not in source
+    assert "bootstrap_training_manifest.json" not in source
+    assert "KAGGLE_V5_COLLECTOR_TRAINING" not in source
+    assert "RUNTIME_RECONCILIATION" not in source
+    assert "--runtime-reconciliation" not in source
     assert "C:\\Users" not in source and "D:\\research" not in source
 
 
@@ -59,6 +75,9 @@ def test_training_notebook_runs_two_attempt_workflow_without_old_v4_notebooks() 
         "route_b_repilot" not in source
         and "01a_train_bootstrap_collector" not in source
     )
+    assert "PASS_PENDING_CUSTODY" in source and "FAIL_PENDING_CUSTODY" in source
+    assert "testzip()" in source and ".zip.sha256" in source
+    assert "private_handoff.json" in source and "executed_notebook_sha256" in source
 
 
 def test_qualification_and_collection_support_hash_checked_private_training_zip() -> (
@@ -72,3 +91,6 @@ def test_qualification_and_collection_support_hash_checked_private_training_zip(
         assert "hispa-v5-prospective-collector-training.zip" in source
         assert "selected_collector.pth" in source and "CHECKPOINT_HASH" in source
         assert "unsafe member" in source
+        assert "PASS_PENDING_CUSTODY" in source and "FAIL_PENDING_CUSTODY" in source
+        assert "testzip()" in source and ".zip.sha256" in source
+        assert "private_handoff.json" in source and "executed_notebook_sha256" in source

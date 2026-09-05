@@ -1,0 +1,66 @@
+"""Record and fresh-clone-audit V5 private Kaggle artifact custody."""
+
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+
+from hispa.artifacts.v5_custody import audit_custody_receipt, create_custody_receipt
+from hispa.cli.result import emit_cli_result
+from hispa.governance.v5_delivery import push_v5_custody
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    record = commands.add_parser("record")
+    record.add_argument("--private-root", type=Path, required=True)
+    record.add_argument("--archive", type=Path, required=True)
+    record.add_argument("--archive-sidecar", type=Path, required=True)
+    record.add_argument("--output", type=Path, required=True)
+    record.add_argument("--stage", required=True)
+    record.add_argument("--run-id", required=True)
+    record.add_argument("--public-evidence-commit", required=True)
+    record.add_argument("--public-evidence-decision-sha256", required=True)
+    record.add_argument("--private-dataset-slug", required=True)
+    record.add_argument("--private-dataset-version", required=True)
+    record.add_argument("--executed-notebook-sha256", required=True)
+    audit = commands.add_parser("audit")
+    audit.add_argument("--receipt", type=Path, required=True)
+    audit.add_argument("--private-root", type=Path, required=True)
+    push = commands.add_parser("push")
+    push.add_argument("--root", type=Path, required=True)
+    push.add_argument("--stage", required=True)
+    push.add_argument("--run-id", required=True)
+    push.add_argument("--decision-sha256", required=True)
+    push.add_argument("--base-commit", required=True)
+    args = parser.parse_args(argv)
+    try:
+        if args.command == "record":
+            result = create_custody_receipt(
+                args.private_root, args.archive, args.archive_sidecar, args.output, stage=args.stage,
+                run_id=args.run_id, public_evidence_commit=args.public_evidence_commit,
+                public_evidence_decision_sha256=args.public_evidence_decision_sha256,
+                private_dataset_slug=args.private_dataset_slug,
+                private_dataset_version=args.private_dataset_version,
+                executed_notebook_sha256=args.executed_notebook_sha256,
+            )
+        elif args.command == "audit":
+            result = audit_custody_receipt(args.receipt, args.private_root)
+        else:
+            commit = push_v5_custody(
+                args.root, stage=args.stage, run_id=args.run_id,
+                decision_sha256=args.decision_sha256, base_commit=args.base_commit,
+            )
+            result = {"decision": "CUSTODY_PUSHED", "scientific_evidence": False,
+                      "commit": commit, "stage": args.stage, "run_id": args.run_id}
+    except Exception as error:
+        emit_cli_result({"decision": "INVALID", "scientific_evidence": False,
+                         "error_type": type(error).__name__, "error": str(error)})
+        return 1
+    emit_cli_result(result)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

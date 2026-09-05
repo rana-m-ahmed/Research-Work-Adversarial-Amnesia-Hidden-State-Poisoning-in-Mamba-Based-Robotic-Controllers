@@ -4,7 +4,29 @@ This runbook begins after the independently reviewed V5 protocol lock. It does
 not modify the immutable V4 `FAIL`, authorize locked-test access, or permit a
 notebook to authorize its own successor.
 
-## 1. Collector-training authorization
+## 1. C0 execution-runtime baseline
+
+Before C1, run `notebooks/prospective/KAGGLE_V5_RUNTIME_BASELINE.ipynb` in two
+fresh private Kaggle sessions. The first session writes a no-data candidate;
+save it as a private Dataset using the exact filename
+`hispa-v5-execution-runtime-candidate-a.json` and attach it to the second
+session. The second session captures and compares its candidate.
+
+Only an exact payload-baseline match permits an independent reviewer to run
+`python -m hispa.cli.v5_runtime approve --first <A> --second <B>` from a clean
+repository, inspect the resulting
+`governance/v5/execution_runtime_attestation.json`, and deliver the separate
+`execution-runtime-amendment` governance commit. This amendment never changes
+the original runtime manifest or any scientific V5 contract. A mismatch is
+`INVALID_EXECUTION_BASELINE`; stop before data access and do not retry beyond
+the two locked fresh sessions.
+
+Payload hashes exclude installer metadata but bind every non-metadata package
+file, exact package closure, source revisions, Python, PyTorch, CUDA, cuDNN,
+OS, two Tesla T4 GPUs, driver, repository commit, original runtime-manifest
+hash, and protocol-lock hash.
+
+## 2. Collector-training authorization
 
 From a clean, freshly pulled `main`, independently review the collector
 implementation and run the repository validator and complete test suite. Then
@@ -15,7 +37,7 @@ protocol audit as its evidence. The transition and its push must change only:
 
 All later authorization flags must remain false.
 
-## 2. Private Kaggle input
+## 3. Private Kaggle input
 
 Create one private Kaggle Dataset containing exactly these two files at any
 mount depth:
@@ -29,7 +51,7 @@ Do not attach the historical V4 checkpoint as a collector. Enable Internet,
 select exactly two Tesla T4 GPUs, and expose only the `GITHUB_TOKEN` Kaggle
 Secret. Never place the token in a notebook, Dataset, output, or Git remote.
 
-## 3. Train
+## 4. Train
 
 Run every cell in
 `notebooks/prospective/KAGGLE_V5_COLLECTOR_TRAINING.ipynb` in order. The
@@ -39,17 +61,12 @@ the immutable runtime manifest. It then verifies both private inputs twice,
 executes exactly the two locked seeds, audits the public run, and pushes only
 the public evidence directory.
 
-If the Kaggle image has only installed-package hash drift, the notebook
-reinstalls exactly the mismatched package versions or source commits from the
-immutable V5 manifest and then re-attests the full runtime. It never changes the
-manifest. If re-attestation still fails, or any non-package runtime field differs,
-the notebook displays a downloadable `hispa-v5-runtime-reconciliation.json` and
-stops before dataset access or training. Preserve that diagnostic and report it;
-do not weaken the attestation or manually modify packages.
-
-On an attested run, this reconciliation record is copied into the allowlisted
-public training evidence and verified by the independent audit. Retain the
-original private copy as well.
+The notebook attests the approved C0 payload baseline once before it resolves
+any input. It never force-reinstalls a package. Any payload, package-version,
+source-revision, Python, CUDA, GPU, driver, or OS drift stops the run before
+data access and requires a new C0 decision, not a C1 workaround. The C0
+baseline commit and the exact C1 execution commit are both recorded; the C1
+commit must descend from the reviewed C0 source baseline.
 
 Before closing the session, do **all** of the following:
 
@@ -64,9 +81,21 @@ Before closing the session, do **all** of the following:
 6. record the run ID, public commit, private Dataset slug/version, filenames,
    sizes, and SHA-256 hashes.
 
-A public `PASS` is not qualification authorization.
+A final notebook result of `PASS_PENDING_CUSTODY` or `FAIL_PENDING_CUSTODY` is
+an execution result, not permission for C2. The archive includes a
+`private_handoff.json` binding its run ID, public decision hash, public commit,
+and executed-notebook hash. In a fresh clean clone, mount the saved private
+Dataset, validate its archive/sidecar and handoff with `hispa.cli.v5_custody
+record`, then deliver only the generated public custody receipt with
+`hispa.cli.v5_custody push`. A public `PASS` is not qualification authorization.
 
-## 4. Qualify
+The receipt must name the exact private Kaggle Dataset slug and version. The
+collector-qualification authorization fails closed unless the receipt matches
+the exact `training_decision.json` SHA-256. This is deliberately a separate
+custody step: Kaggle cannot know a Dataset version that is created only after
+the C1 run has finished.
+
+## 5. Qualify
 
 After a fresh-clone audit of the pushed training run, make a separate
 `collector-qualification` governance transition bound to the exact public
@@ -84,7 +113,7 @@ both repetitions. A `FAIL` terminates this route.
 An `INVALID` may be rerun only after a documented infrastructure correction
 that does not change a locked scientific decision.
 
-## 5. Collect
+## 6. Collect
 
 After a fresh-clone qualification audit and a separate `collection`
 authorization commit, attach the two-file Dataset and the private training
@@ -107,7 +136,7 @@ The public evidence contains only hashes, bindings, decisions, and the
 hash-chained attempt ledger. No HDF5, checkpoint, state/XML payload, secret, or
 blob over 50 MiB is eligible for Git delivery.
 
-## 6. Fail-closed continuation
+## 7. Fail-closed continuation
 
 If any required private output is lost, incomplete, or fails hash verification,
 stop. Mark the handoff `INVALID` or infrastructure-incomplete and rerun only the

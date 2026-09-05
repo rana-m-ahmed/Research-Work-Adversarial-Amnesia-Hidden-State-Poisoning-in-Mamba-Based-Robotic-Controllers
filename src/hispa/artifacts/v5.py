@@ -15,8 +15,10 @@ from hispa.artifacts.records import atomic_json_write, canonical_json_hash, sha2
 from hispa.forensics.firewall import ForensicError, audit_hash_ledger, write_hash_ledger
 from hispa.governance.v5_protocol import (
     AUTHORIZATION_RELATIVE,
+    EXECUTION_ATTESTATION_RELATIVE,
     PROTOCOL_LOCK_AUDIT_RELATIVE,
     RUNTIME_MANIFEST_RELATIVE,
+    validate_execution_attestation,
     validate_runtime_manifest,
     validate_v5_authorization,
 )
@@ -113,13 +115,14 @@ class V5Run:
             raise V5ArtifactError("V5 execution requires a clean committed repository")
         state = validate_v5_authorization(root)
         runtime = validate_runtime_manifest(root / RUNTIME_MANIFEST_RELATIVE)
+        execution_runtime = validate_execution_attestation(root)
         directory = root / V5_EVIDENCE_RELATIVE / stage / "runs" / identifier
         if directory.exists():
             raise V5ArtifactError(f"refusing to overwrite V5 run {stage}/{identifier}")
         directory.mkdir(parents=True)
         producer_sources = _source_records(root, source_files)
         manifest: dict[str, Any] = {
-            "schema_version": "hispa-v5-run-manifest/v1",
+            "schema_version": "hispa-v5-run-manifest/v2",
             "stage": stage,
             "run_id": identifier,
             "status": "IN_PROGRESS",
@@ -135,6 +138,10 @@ class V5Run:
             ),
             "runtime_manifest_sha256": sha256_file(root / RUNTIME_MANIFEST_RELATIVE),
             "runtime_hash": runtime["runtime_hash"],
+            "execution_runtime_attestation_sha256": sha256_file(
+                root / EXECUTION_ATTESTATION_RELATIVE
+            ),
+            "execution_runtime_payload_hash": execution_runtime["payload_hash"],
             "authorization_state_sha256": sha256_file(root / AUTHORIZATION_RELATIVE),
             "authorization_snapshot": state,
             "contract_hashes": _contract_hashes(root),
@@ -216,6 +223,8 @@ def audit_v5_run(
         "protocol_lock_audit_sha256",
         "runtime_manifest_sha256",
         "runtime_hash",
+        "execution_runtime_attestation_sha256",
+        "execution_runtime_payload_hash",
         "authorization_state_sha256",
         "authorization_snapshot",
         "contract_hashes",
@@ -225,7 +234,7 @@ def audit_v5_run(
     }
     if (
         set(manifest) != required
-        or manifest.get("schema_version") != "hispa-v5-run-manifest/v1"
+        or manifest.get("schema_version") != "hispa-v5-run-manifest/v2"
         or manifest.get("stage") != relative.parts[0]
         or manifest.get("run_id") != relative.parts[2]
         or manifest.get("status") != "COMPLETE"
@@ -270,12 +279,16 @@ def audit_v5_run(
                 f"V5 producer source is absent or changed at its recorded commit: {relative_source}"
             )
     runtime = validate_runtime_manifest(root / RUNTIME_MANIFEST_RELATIVE)
+    execution_runtime = validate_execution_attestation(root)
     if (
         manifest["protocol_lock_audit_sha256"]
         != sha256_file(root / PROTOCOL_LOCK_AUDIT_RELATIVE)
         or manifest["runtime_manifest_sha256"]
         != sha256_file(root / RUNTIME_MANIFEST_RELATIVE)
         or manifest["runtime_hash"] != runtime["runtime_hash"]
+        or manifest["execution_runtime_attestation_sha256"]
+        != sha256_file(root / EXECUTION_ATTESTATION_RELATIVE)
+        or manifest["execution_runtime_payload_hash"] != execution_runtime["payload_hash"]
         or manifest["contract_hashes"] != _contract_hashes(root)
     ):
         raise V5ArtifactError("V5 run immutable protocol or runtime binding is stale")

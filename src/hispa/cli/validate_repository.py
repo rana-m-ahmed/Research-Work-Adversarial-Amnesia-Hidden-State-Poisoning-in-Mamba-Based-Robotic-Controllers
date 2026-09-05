@@ -40,8 +40,9 @@ REQUIRED += (
     "src/hispa/forensics/prospective.py", "src/hispa/cli/prospective_cohort.py",
     "src/hispa/governance/v5_review.py", "src/hispa/cli/v5_review.py",
     "src/hispa/governance/v5_protocol.py", "src/hispa/cli/v5_protocol.py",
+    "src/hispa/cli/v5_runtime.py", "src/hispa/cli/qa_v5.py", "src/hispa/cli/v5_custody.py",
     "src/hispa/governance/v5_delivery.py",
-    "src/hispa/artifacts/v5.py", "src/hispa/cli/v5_collector.py",
+    "src/hispa/artifacts/v5.py", "src/hispa/artifacts/v5_custody.py", "src/hispa/cli/v5_collector.py",
     "src/hispa/training/v5_data.py", "src/hispa/training/v5_collector.py",
     "src/hispa/collection/v5_qualification.py", "src/hispa/collection/v5_collection.py",
     "src/hispa/forensics/candidate.py", "src/hispa/forensics/causal.py",
@@ -86,12 +87,14 @@ REQUIRED += (
 REQUIRED += (
     "notebooks/prospective/KAGGLE_V5_DRAFT_COHORT_INTAKE.ipynb",
     "notebooks/prospective/KAGGLE_V5_PROTOCOL_LOCK.ipynb",
+    "notebooks/prospective/KAGGLE_V5_RUNTIME_BASELINE.ipynb",
     "notebooks/prospective/KAGGLE_V5_COLLECTOR_TRAINING.ipynb",
     "notebooks/prospective/KAGGLE_V5_COLLECTOR_QUALIFICATION.ipynb",
     "notebooks/prospective/KAGGLE_V5_DATASET_COLLECTION.ipynb",
     "docs/V5_PROSPECTIVE_COLLECTOR_RUNBOOK.md",
     "docs/plans/V5_TO_G4_PROSPECTIVE_EXECUTION_ROADMAP.md",
     "docs/governance/ANTIGRAVITY_EXECUTION_HANDOFF_V5.md",
+    "scripts/generate_v5_execution_reset_notebooks.py",
 )
 REQUIRED += tuple(
     f"diagnostics/collector_forensics/bootstrap/{name}.json" for name in (
