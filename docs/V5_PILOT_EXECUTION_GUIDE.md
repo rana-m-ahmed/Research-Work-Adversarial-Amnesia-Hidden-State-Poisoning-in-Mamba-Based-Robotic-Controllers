@@ -1,7 +1,9 @@
 # V5 Pilot Execution Guide
 
-Status date: 2026-09-05  
-Active repository: `D:\research-work\hispa-robotics-v3`  
+Status date: 2026-09-05
+
+Active repository: `D:\research-work\hispa-robotics-v3`
+
 Active branch: `main`
 
 ## 1. Outcome and authority
