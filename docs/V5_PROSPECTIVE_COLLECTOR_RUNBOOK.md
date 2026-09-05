@@ -12,6 +12,12 @@ save it as a private Dataset using the exact filename
 `hispa-v5-execution-runtime-candidate-a.json` and attach it to the second
 session. The second session captures and compares its candidate.
 
+Session A now uses the exact `-a.json` filename. On a match, Session B packages
+candidate A, candidate B, and the comparison into
+`hispa-v5-c0-review-bundle.zip`, CRC-checks it, and writes a SHA-256 sidecar.
+Preserve the whole Session-B output with **Save Version**; notebook file links
+are convenience only.
+
 Only an exact payload-baseline match permits an independent reviewer to run
 `python -m hispa.cli.v5_runtime approve --first <A> --second <B>` from a clean
 repository, inspect the resulting
@@ -62,6 +68,12 @@ the executing dependency, CUDA, GPU, driver, Python, and OS identity against
 the immutable runtime manifest. It then verifies both private inputs twice,
 executes exactly the two locked seeds, audits the public run, and pushes only
 the public evidence directory.
+
+Before installing the scientific runtime or discovering any attachment, the
+first code cell checks that the approved C0 attestation is present in the
+freshly fast-forwarded clone. If it is absent or malformed, the notebook emits
+`INVALID_PREREQUISITE` with `data_accessed=false` and all later cells become
+no-ops. Do not interpret that outcome as a collector result.
 
 The notebook attests the approved C0 payload baseline once before it resolves
 any input. It never force-reinstalls a package. Any payload, package-version,

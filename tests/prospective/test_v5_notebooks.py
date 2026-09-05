@@ -63,6 +63,10 @@ def test_c0_runtime_baseline_notebook_is_output_free_and_cannot_open_data() -> N
     assert "KAGGLE_V5_COLLECTOR_TRAINING" not in source
     assert "RUNTIME_RECONCILIATION" not in source
     assert "--runtime-reconciliation" not in source
+    assert "hispa-v5-execution-runtime-candidate-a.json" in source
+    assert "hispa-v5-execution-runtime-candidate-b.json" in source
+    assert "hispa-v5-c0-review-bundle.zip" in source
+    assert "testzip" in source and "Save Version" in source
     assert "C:\\Users" not in source and "D:\\research" not in source
 
 
@@ -78,6 +82,9 @@ def test_training_notebook_runs_two_attempt_workflow_without_old_v4_notebooks() 
     assert "PASS_PENDING_CUSTODY" in source and "FAIL_PENDING_CUSTODY" in source
     assert "package_pending_custody" in source and "SAVE VERSION" in source
     assert "executed_notebook_source" in source and "CUSTODY_ROOT" in source
+    assert "INVALID_PREREQUISITE" in source
+    assert "data_accessed':False" in source
+    assert source.index("execution_runtime_attestation.json") < source.index("pip','install")
 
 
 def test_qualification_and_collection_require_receipt_bound_private_inputs() -> (
@@ -94,3 +101,8 @@ def test_qualification_and_collection_require_receipt_bound_private_inputs() -> 
         assert "PASS_PENDING_CUSTODY" in source and "FAIL_PENDING_CUSTODY" in source and "CUSTODY_INCOMPLETE" in source
         assert "package_pending_custody" in source and "SAVE VERSION" in source
         assert "executed_notebook_source" in source and "CUSTODY_ROOT" in source
+    qualification = (ROOT / "notebooks/prospective/KAGGLE_V5_COLLECTOR_QUALIFICATION.ipynb").read_text(encoding="utf-8")
+    assert qualification.count("'--training-private-dataset'") == 1
+    collection = (ROOT / "notebooks/prospective/KAGGLE_V5_DATASET_COLLECTION.ipynb").read_text(encoding="utf-8")
+    assert collection.count("'--training-private-dataset'") == 1
+    assert collection.count("'--qualification-private-dataset'") == 1

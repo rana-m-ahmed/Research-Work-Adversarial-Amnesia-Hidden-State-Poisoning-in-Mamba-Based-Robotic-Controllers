@@ -26,13 +26,17 @@ class StageSpec:
     tests: tuple[str, ...]
     custody_stage: str | None
     implemented: bool
+    required_files: tuple[str, ...] = ()
+
+
+EXECUTION_ATTESTATION = "governance/v5/execution_runtime_attestation.json"
 
 
 STAGE_REGISTRY = {
     "c0": StageSpec("hispa.cli.v5_runtime", "notebooks/prospective/KAGGLE_V5_RUNTIME_BASELINE.ipynb", COMMON_TESTS, None, True),
-    "c1": StageSpec("hispa.cli.v5_collector train", "notebooks/prospective/KAGGLE_V5_COLLECTOR_TRAINING.ipynb", COMMON_TESTS, "collector_training", True),
-    "c2": StageSpec("hispa.cli.v5_collector qualify", "notebooks/prospective/KAGGLE_V5_COLLECTOR_QUALIFICATION.ipynb", COMMON_TESTS, "collector_qualification", True),
-    "c3": StageSpec("hispa.cli.v5_collector collect", "notebooks/prospective/KAGGLE_V5_DATASET_COLLECTION.ipynb", COMMON_TESTS, "collection", True),
+    "c1": StageSpec("hispa.cli.v5_collector train", "notebooks/prospective/KAGGLE_V5_COLLECTOR_TRAINING.ipynb", COMMON_TESTS, "collector_training", True, (EXECUTION_ATTESTATION,)),
+    "c2": StageSpec("hispa.cli.v5_collector qualify", "notebooks/prospective/KAGGLE_V5_COLLECTOR_QUALIFICATION.ipynb", COMMON_TESTS, "collector_qualification", True, (EXECUTION_ATTESTATION,)),
+    "c3": StageSpec("hispa.cli.v5_collector collect", "notebooks/prospective/KAGGLE_V5_DATASET_COLLECTION.ipynb", COMMON_TESTS, "collection", True, (EXECUTION_ATTESTATION,)),
     # No historical V4/re-pilot command may impersonate a future V5 workflow.
     "d1": StageSpec("hispa.cli.v5_pipeline derive-phase1", "notebooks/prospective/KAGGLE_V5_D1_PHASE1.ipynb", (), "phase1", False),
     "g0a": StageSpec("hispa.cli.v5_pipeline run-parity", "notebooks/prospective/KAGGLE_V5_G0A_PARITY.ipynb", (), "parity", False),
@@ -52,6 +56,11 @@ def full_route_readiness(root: Path) -> tuple[bool, list[str]]:
     return not missing, missing
 
 
+def missing_stage_prerequisites(root: Path, stage: str) -> list[str]:
+    """Return immutable/reviewed inputs that must exist before stage QA."""
+    return [item for item in STAGE_REGISTRY[stage].required_files if not (root / item).is_file()]
+
+
 def _run(root: Path, *command: str) -> dict[str, object]:
     result = subprocess.run(command, cwd=root, text=True, capture_output=True)
     return {"command": list(command), "returncode": result.returncode,
@@ -64,12 +73,34 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--stage", choices=tuple(STAGE_REGISTRY), required=True)
     args = parser.parse_args(argv)
     root, spec = args.root.resolve(), STAGE_REGISTRY[args.stage]
+    missing_prerequisites = missing_stage_prerequisites(root, args.stage)
     contract = {"cli": spec.cli, "notebook": spec.notebook, "custody_stage": spec.custody_stage,
-                "notebook_exists": (root / spec.notebook).is_file(), "implemented": spec.implemented}
+                "notebook_exists": (root / spec.notebook).is_file(), "implemented": spec.implemented,
+                "required_files": list(spec.required_files),
+                "missing_prerequisites": missing_prerequisites}
     if not spec.implemented:
         emit_cli_result({"decision": "INVALID_NOT_IMPLEMENTED", "scientific_evidence": False,
                          "stage": args.stage, "stage_contract": contract,
                          "error": "dedicated V5 workflow and mutation suite are not implemented"})
+        return 1
+    if missing_prerequisites:
+        emit_cli_result({"decision": "INVALID_PREREQUISITE", "scientific_evidence": False,
+                         "stage": args.stage, "stage_contract": contract,
+                         "error": "required reviewed predecessor artifact is absent; run and approve C0 before C1"})
+        return 1
+    prerequisite_error = None
+    if args.stage != "c0":
+        try:
+            from hispa.governance.v5_protocol import validate_execution_attestation
+
+            validate_execution_attestation(root)
+        except Exception as error:
+            prerequisite_error = f"{type(error).__name__}: {error}"
+    if prerequisite_error:
+        emit_cli_result({"decision": "INVALID_PREREQUISITE", "scientific_evidence": False,
+                         "stage": args.stage, "stage_contract": contract,
+                         "error": "reviewed execution attestation is malformed or stale",
+                         "detail": prerequisite_error})
         return 1
     temporary = Path(tempfile.mkdtemp(prefix="hispa-v5-qa-"))
     checks = [_run(root, sys.executable, "-m", "hispa.cli.validate_repository"),

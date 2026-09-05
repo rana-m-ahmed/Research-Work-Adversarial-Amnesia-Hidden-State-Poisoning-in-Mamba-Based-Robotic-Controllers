@@ -5,6 +5,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from hispa.cli.qa_v5 import EXECUTION_ATTESTATION, missing_stage_prerequisites
+
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -22,6 +24,17 @@ def test_stage_qa_fails_closed_for_unimplemented_future_workflow() -> None:
     )
     assert completed.returncode == 1
     assert '"decision":"INVALID_NOT_IMPLEMENTED"' in completed.stdout
+
+
+def test_c1_through_c3_require_reviewed_execution_attestation(tmp_path: Path) -> None:
+    for stage in ("c1", "c2", "c3"):
+        assert missing_stage_prerequisites(tmp_path, stage) == [EXECUTION_ATTESTATION]
+    path = tmp_path / EXECUTION_ATTESTATION
+    path.parent.mkdir(parents=True)
+    path.write_text("{}\n", encoding="utf-8")
+    for stage in ("c1", "c2", "c3"):
+        assert missing_stage_prerequisites(tmp_path, stage) == []
+    assert missing_stage_prerequisites(tmp_path, "c0") == []
 
 
 def test_single_execution_guide_covers_custody_and_terminal_outcomes() -> None:

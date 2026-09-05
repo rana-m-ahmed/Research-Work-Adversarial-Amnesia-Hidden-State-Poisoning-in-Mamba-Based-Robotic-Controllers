@@ -90,10 +90,17 @@ private Kaggle sessions. Preserve Session A's candidate using the required
 B. A Session-B payload match permits an independent reviewer to approve the
 tracked execution attestation and make the one separate governance-only
 `execution-runtime-amendment` commit. No data may be attached or opened in C0.
+Session B also emits a CRC-checked `hispa-v5-c0-review-bundle.zip` and SHA-256
+sidecar containing both candidates and their comparison; preserve its complete
+output with **Save Version**. The retired
+`hispa-v5-runtime-reconciliation.json` diagnostic is not an attestation input.
 
 Do not run C1 until `governance/v5/execution_runtime_attestation.json` is
 present, reviewed, committed, and validates. This is the only permitted runtime
 reset. The original metadata-inclusive runtime manifest stays immutable.
+At this handoff revision that tracked file is absent, so C1 is execution-blocked
+even though its governance authorization flag is true. `qa_v5 --stage c1` must
+return `PASS` before C1 is launched.
 
 Run exactly this output-free notebook:
 

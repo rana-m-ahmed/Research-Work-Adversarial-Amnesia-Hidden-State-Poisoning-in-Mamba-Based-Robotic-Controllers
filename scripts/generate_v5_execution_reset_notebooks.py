@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import textwrap
 from pathlib import Path
 
 
@@ -17,7 +18,7 @@ def markdown(source: str) -> dict[str, object]:
     return {"cell_type": "markdown", "metadata": {}, "source": [source + "\n"]}
 
 
-BOOTSTRAP = f'''import base64, os, subprocess, sys
+BOOTSTRAP = f'''import base64, json, os, subprocess, sys
 from pathlib import Path
 from kaggle_secrets import UserSecretsClient
 
@@ -39,10 +40,28 @@ try:
         git(secret,['-C',str(ROOT),'fetch','origin',BRANCH]); git(secret,['-C',str(ROOT),'checkout',BRANCH]); git(secret,['-C',str(ROOT),'merge','--ff-only',f'origin/{{BRANCH}}'])
     else: git(secret,['clone','--branch',BRANCH,REPOSITORY_URL,str(ROOT)])
 finally: secret=None
-subprocess.run([sys.executable,'-m','pip','install','--quiet','-e',f'{{ROOT}}[kaggle,dev]'],check=True)
-subprocess.run([sys.executable,'-m','pip','install','--quiet','mujoco==3.2.3','git+https://github.com/ARISE-Initiative/robosuite.git@51cc01785bab80ffeed20da15e67d7dd4140e76a','git+https://github.com/ARISE-Initiative/robomimic.git@7c66e7a41b5d9dcc905b1a68346bfee1b49b79c9'],check=True)
-os.chdir(ROOT); sys.path.insert(0,str(ROOT/'src'))
-SOURCE_COMMIT=subprocess.run(['git','rev-parse','HEAD'],cwd=ROOT,text=True,capture_output=True,check=True).stdout.strip()'''
+EXECUTION_ATTESTATION_REQUIRED=globals().get('EXECUTION_ATTESTATION_REQUIRED',False)
+EXECUTION_ATTESTATION_READY=True; EXECUTION_ATTESTATION_ERROR=None
+if EXECUTION_ATTESTATION_REQUIRED:
+    attestation_path=ROOT/'governance/v5/execution_runtime_attestation.json'
+    try:
+        attestation=json.loads(attestation_path.read_text(encoding='utf-8'))
+        if attestation.get('schema_version')!='route-b-v5-execution-runtime-attestation/v2' or attestation.get('decision')!='EXECUTION_RUNTIME_APPROVED':
+            raise ValueError('tracked file is not an approved V5 execution attestation')
+    except (OSError,json.JSONDecodeError,ValueError) as error:
+        EXECUTION_ATTESTATION_READY=False; EXECUTION_ATTESTATION_ERROR=str(error)
+        print('HISPA_C1_RESULT_JSON='+json.dumps({{'decision':'INVALID_PREREQUISITE','scientific_evidence':False,'error':'approved C0 execution-runtime attestation is absent or invalid in origin/main','detail':EXECUTION_ATTESTATION_ERROR,'data_accessed':False,'next_action':'run KAGGLE_V5_RUNTIME_BASELINE.ipynb in two fresh no-data sessions, preserve both candidates, then obtain the reviewed execution-runtime-amendment commit'}},sort_keys=True,separators=(',',':')))
+        print('STOP: C1 did not install the scientific runtime, discover attachments, open data, or begin training.')
+if EXECUTION_ATTESTATION_READY:
+    subprocess.run([sys.executable,'-m','pip','install','--quiet','-e',f'{{ROOT}}[kaggle,dev]'],check=True)
+    subprocess.run([sys.executable,'-m','pip','install','--quiet','mujoco==3.2.3','git+https://github.com/ARISE-Initiative/robosuite.git@51cc01785bab80ffeed20da15e67d7dd4140e76a','git+https://github.com/ARISE-Initiative/robomimic.git@7c66e7a41b5d9dcc905b1a68346bfee1b49b79c9'],check=True)
+    os.chdir(ROOT); sys.path.insert(0,str(ROOT/'src'))
+    SOURCE_COMMIT=subprocess.run(['git','rev-parse','HEAD'],cwd=ROOT,text=True,capture_output=True,check=True).stdout.strip()'''
+
+
+def guarded(source: str) -> str:
+    """Make a scientific cell a no-op after a clean prerequisite stop."""
+    return "if EXECUTION_ATTESTATION_READY:\n" + textwrap.indent(source, "    ")
 
 
 def notebook(cells: list[dict[str, object]]) -> dict[str, object]:
@@ -60,32 +79,44 @@ write('KAGGLE_V5_RUNTIME_BASELINE.ipynb', notebook([
 from hispa.cli.result import parse_cli_result
 from hispa.artifacts.records import sha256_file
 from IPython.display import FileLink, display
+import shutil, zipfile
 assert validate_repository()==0
-candidate=Path('/kaggle/working/hispa-v5-execution-runtime-candidate.json')
+first=sorted(path for path in Path('/kaggle/input').rglob('hispa-v5-execution-runtime-candidate-a.json') if path.is_file() and not path.is_symlink())
+if len(first)>1: raise RuntimeError('attach at most one Session-A runtime candidate')
+candidate=Path('/kaggle/working')/('hispa-v5-execution-runtime-candidate-b.json' if first else 'hispa-v5-execution-runtime-candidate-a.json')
 if candidate.exists(): raise RuntimeError('start a fresh Kaggle session; refusing to overwrite C0 candidate')
 completed=subprocess.run([sys.executable,'-m','hispa.cli.v5_runtime','--root',str(ROOT),'capture-candidate','--output',str(candidate)],cwd=ROOT,text=True,capture_output=True)
 print(completed.stdout)
 if completed.returncode!=0: raise RuntimeError(completed.stderr or completed.stdout)
 RESULT=parse_cli_result(completed.stdout)
 display(FileLink(str(candidate)))
-first=sorted(path for path in Path('/kaggle/input').rglob('hispa-v5-execution-runtime-candidate-a.json') if path.is_file() and not path.is_symlink())
 if not first:
-    print('C0 SESSION A COMPLETE: save this exact JSON in a private Kaggle Dataset under the required -a filename; then run this notebook once more in a fresh session with that Dataset attached.')
+    print('C0 SESSION A COMPLETE: use Save Version to preserve the exact displayed -a JSON as a private Kaggle Dataset; then run this notebook once more in a fresh session with that Dataset attached.')
 else:
-    if len(first)!=1: raise RuntimeError('attach exactly one Session-A runtime candidate')
     comparison=subprocess.run([sys.executable,'-m','hispa.cli.v5_runtime','--root',str(ROOT),'compare','--first',str(first[0]),'--second',str(candidate)],cwd=ROOT,text=True,capture_output=True)
     print(comparison.stdout)
     if comparison.returncode not in (0,2): raise RuntimeError(comparison.stderr or comparison.stdout)
     RESULT=parse_cli_result(comparison.stdout)
     if RESULT['decision']!='RUNTIME_EXECUTION_BASELINE_MATCH': raise RuntimeError('INVALID_EXECUTION_BASELINE: stop; do not run C1')
-    print('C0 SESSION B COMPLETE: preserve both candidates and request independent review. A reviewer must run v5_runtime approve and make the separate governance-only amendment commit before C1.')
+    review=Path('/kaggle/working/hispa-v5-c0-review-bundle'); review.mkdir()
+    shutil.copyfile(first[0],review/'hispa-v5-execution-runtime-candidate-a.json')
+    shutil.copyfile(candidate,review/'hispa-v5-execution-runtime-candidate-b.json')
+    (review/'comparison.json').write_text(json.dumps(RESULT,sort_keys=True,separators=(',',':'))+'\\n',encoding='utf-8')
+    archive=Path('/kaggle/working/hispa-v5-c0-review-bundle.zip')
+    with zipfile.ZipFile(archive,'w',compression=zipfile.ZIP_DEFLATED) as bundle:
+        for item in sorted(review.iterdir()): bundle.write(item,item.name)
+    with zipfile.ZipFile(archive,'r') as bundle:
+        if bundle.testzip() is not None or sorted(bundle.namelist())!=sorted(item.name for item in review.iterdir()): raise RuntimeError('C0 review bundle failed CRC or inventory validation')
+    sidecar=archive.with_suffix('.zip.sha256'); sidecar.write_text(sha256_file(archive)+'  '+archive.name+'\\n',encoding='utf-8')
+    display(FileLink(str(archive))); display(FileLink(str(sidecar)))
+    print('C0 SESSION B COMPLETE: use Save Version to preserve the review directory, ZIP, and sidecar. Provide the untouched bundle for independent review; approval and the governance-only amendment commit are mandatory before C1.')
 print('HISPA_C0_RESULT_JSON='+json.dumps(RESULT,sort_keys=True,separators=(',',':')))"""),
 ]))
 
 write('KAGGLE_V5_COLLECTOR_TRAINING.ipynb', notebook([
     markdown('# V5-C1 prospective bounded collector training\n\nRun only after the reviewed C0 execution-runtime amendment is committed. Attach one private Dataset containing exactly the two locked C1 input files. A valid training `FAIL` is preserved as `FAIL_PENDING_CUSTODY`; it is not a notebook error.'),
-    cell(BOOTSTRAP),
-    cell("""from hispa.cli.validate_repository import main as validate_repository
+    cell("EXECUTION_ATTESTATION_REQUIRED=True\n" + BOOTSTRAP),
+    cell(guarded("""from hispa.cli.validate_repository import main as validate_repository
 from hispa.cli.result import parse_cli_result
 from hispa.artifacts.records import sha256_file
 from hispa.governance.v5_protocol import attest_execution_runtime, validate_v5_authorization
@@ -101,15 +132,15 @@ for name,digest in EXPECTED.items():
     INPUTS[name]=matches[0]
 CUSTODY_ROOT=Path('/kaggle/working/hispa-v5-custody-collector-training')
 PRIVATE_OUTPUT=CUSTODY_ROOT/'payload'
-print('PASS: C1 runtime, authorization, and exact private inputs verified')"""),
-    cell("""command=[sys.executable,'-m','hispa.cli.v5_collector','--root',str(ROOT),'train','--dataset',str(INPUTS['collector_training_derived.hdf5']),'--bootstrap-manifest',str(INPUTS['bootstrap_training_manifest.json']),'--private-output',str(PRIVATE_OUTPUT),'--device','cuda']
+print('PASS: C1 runtime, authorization, and exact private inputs verified')""")),
+    cell(guarded("""command=[sys.executable,'-m','hispa.cli.v5_collector','--root',str(ROOT),'train','--dataset',str(INPUTS['collector_training_derived.hdf5']),'--bootstrap-manifest',str(INPUTS['bootstrap_training_manifest.json']),'--private-output',str(PRIVATE_OUTPUT),'--device','cuda']
 process=subprocess.Popen(command,cwd=ROOT,text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,bufsize=1)
 lines=[]
 for line in process.stdout: print(line,end=''); lines.append(line)
 returncode=process.wait(); output=''.join(lines); RESULT=parse_cli_result(output)
 if returncode not in (0,2): raise RuntimeError(output[-8000:])
-RUN_DIRECTORY=Path(RESULT['run_directory']); print('TRAINING_DECISION',RESULT['decision'])"""),
-    cell("""from hispa.training.v5_collector import audit_training_run
+RUN_DIRECTORY=Path(RESULT['run_directory']); print('TRAINING_DECISION',RESULT['decision'])""")),
+    cell(guarded("""from hispa.training.v5_collector import audit_training_run
 from hispa.governance.v5_delivery import push_v5_evidence
 AUDITED=audit_training_run(ROOT,RUN_DIRECTORY)
 secret=UserSecretsClient().get_secret('GITHUB_TOKEN')
@@ -117,8 +148,8 @@ if not secret: raise RuntimeError('GITHUB_TOKEN disappeared before evidence deli
 os.environ['GITHUB_TOKEN']=secret
 try: EVIDENCE_COMMIT=push_v5_evidence(ROOT,stage='collector_training',run_directory=RUN_DIRECTORY,base_commit=SOURCE_COMMIT)
 finally: os.environ.pop('GITHUB_TOKEN',None); secret=None
-print('PUBLIC_EVIDENCE_COMMIT',EVIDENCE_COMMIT)"""),
-    cell("""import hashlib, json, shutil, zipfile
+print('PUBLIC_EVIDENCE_COMMIT',EVIDENCE_COMMIT)""")),
+    cell(guarded("""import hashlib, json, shutil, zipfile
 from IPython.display import FileLink, HTML, display
 CUSTODY_ROOT.mkdir(parents=True,exist_ok=True)
 archive=CUSTODY_ROOT/'hispa-v5-prospective-collector-training.zip'
@@ -142,7 +173,7 @@ if custody_complete:
 else:
     NOTEBOOK_DECISION='CUSTODY_INCOMPLETE'
 print('HISPA_C1_RESULT_JSON='+json.dumps({'decision':NOTEBOOK_DECISION,'scientific_decision':RESULT['decision'],'run_id':RESULT['run_id'],'public_evidence_commit':EVIDENCE_COMMIT,'public_decision_path':relative,'private_dataset_root':str(CUSTODY_ROOT),'private_payload_root':str(PRIVATE_OUTPUT),'private_archive_filename':archive.name,'private_archive_sha256':archive_sha,'private_archive_sidecar_filename':sidecar.name,'private_archive_sidecar_sha256':sha256_file(sidecar),'executed_notebook_export_available':custody_complete,'custody_required':True},sort_keys=True,separators=(',',':')))
-print('SAVE VERSION: preserve the whole displayed private_dataset_root as a versioned private Kaggle Dataset. File links are convenience-only; record its slug/version, then perform fresh-clone custody audit. Do not run C2.')"""),
+print('SAVE VERSION: preserve the whole displayed private_dataset_root as a versioned private Kaggle Dataset. File links are convenience-only; record its slug/version, then perform fresh-clone custody audit. Do not run C2.')""")),
 ]))
 
 
@@ -219,15 +250,20 @@ QUALIFICATION_CUSTODY=validate_successor_private_input(ROOT,stage='collector_qua
 CHECKPOINT=TRAINING_CUSTODY['required_private_input']; print('PASS: exact C1/C2 receipt-bound Datasets, checkpoint, authorization, and data verified')
 ''' + source[end:]
         if name == 'KAGGLE_V5_COLLECTOR_QUALIFICATION.ipynb':
-            source = source.replace(
-                "'--training-run',str(TRAINING_RUN),",
-                "'--training-run',str(TRAINING_RUN),'--training-private-dataset',str(TRAINING_PRIVATE_DATASET),",
-            )
+            private_argument = "'--training-private-dataset',str(TRAINING_PRIVATE_DATASET),"
+            while private_argument + private_argument in source:
+                source = source.replace(private_argument + private_argument, private_argument)
+            if "--training-private-dataset" not in source:
+                source = source.replace(
+                    "'--training-run',str(TRAINING_RUN),",
+                    "'--training-run',str(TRAINING_RUN)," + private_argument,
+                )
         elif name == 'KAGGLE_V5_DATASET_COLLECTION.ipynb':
-            source = source.replace(
-                "'--training-run',str(TRAINING_RUN),'--qualification-run',str(QUALIFICATION_RUN),",
-                "'--training-run',str(TRAINING_RUN),'--training-private-dataset',str(TRAINING_PRIVATE_DATASET),'--qualification-run',str(QUALIFICATION_RUN),'--qualification-private-dataset',str(QUALIFICATION_PRIVATE_DATASET),",
-            )
+            if "--training-private-dataset" not in source and "--qualification-private-dataset" not in source:
+                source = source.replace(
+                    "'--training-run',str(TRAINING_RUN),'--qualification-run',str(QUALIFICATION_RUN),",
+                    "'--training-run',str(TRAINING_RUN),'--training-private-dataset',str(TRAINING_PRIVATE_DATASET),'--qualification-run',str(QUALIFICATION_RUN),'--qualification-private-dataset',str(QUALIFICATION_PRIVATE_DATASET),",
+                )
         item['source'] = [line + '\n' for line in source.splitlines()]
     final = existing['cells'][-1]
     if name == 'KAGGLE_V5_COLLECTOR_QUALIFICATION.ipynb':
@@ -300,5 +336,8 @@ for name, stage, label, archive, decision_name, scientific, run_id, stop in (
 ):
     path = ROOT / 'notebooks/prospective' / name
     existing = json.loads(path.read_text(encoding='utf-8'))
-    existing['cells'][-1]['source'] = [line + '\n' for line in pending_custody_final(stage,label,archive,decision_name,scientific,run_id,stop).splitlines()]
+    final_source = pending_custody_final(stage,label,archive,decision_name,scientific,run_id,stop)
+    if name == 'KAGGLE_V5_COLLECTOR_TRAINING.ipynb':
+        final_source = guarded(final_source)
+    existing['cells'][-1]['source'] = [line + '\n' for line in final_source.splitlines()]
     path.write_text(json.dumps(existing, indent=1) + '\n', encoding='utf-8')

@@ -73,13 +73,38 @@ re-pilot command.
 
 | Stage | Implementation state | Execution state |
 | --- | --- | --- |
-| C0 | implemented | approved baseline is bound by the execution attestation |
-| C1 | implemented | only currently authorized scientific stage |
+| C0 | implemented | **must now be executed twice and independently approved; tracked attestation is currently absent** |
+| C1 | implemented | governance-authorized but execution-blocked until the C0 amendment reaches `main` |
 | C2 | implemented | unauthorized until C1 PASS, custody, audit, and transition |
 | C3 | implemented | authorization also blocked until D1-G4 workflows are ready |
 | D1-G4 | not implemented as dedicated V5 workflows | prohibited |
 
-## 4. C1 exact execution
+## 4. Immediate recovery: complete C0 once
+
+The previously downloaded `hispa-v5-runtime-reconciliation.json` is a
+diagnostic from the retired installer-metadata comparison. It has decision
+`RUNTIME_RECONCILIATION_FAILED` and is not a C0 candidate or an approval
+artifact.
+
+Run `notebooks/prospective/KAGGLE_V5_RUNTIME_BASELINE.ipynb` in two fresh,
+no-data Kaggle sessions with Internet and exactly two T4 GPUs:
+
+1. Session A emits `hispa-v5-execution-runtime-candidate-a.json`. Use **Save
+   Version** to preserve it as a private Dataset.
+2. Attach that exact private Dataset to fresh Session B and rerun the same
+   notebook. It emits candidate B, compares the payloads, and—only on an exact
+   match—creates `hispa-v5-c0-review-bundle.zip` plus its SHA-256 sidecar.
+3. Preserve the complete Session-B output with **Save Version** and provide the
+   untouched review bundle for independent review.
+4. The reviewer validates both candidates, creates
+   `governance/v5/execution_runtime_attestation.json`, and pushes the separate
+   `execution-runtime-amendment` commit.
+5. In a fresh clone, `python -m hispa.cli.qa_v5 --stage c1` must return `PASS`.
+
+C0 must have no Dataset attached except candidate A in Session B. The current
+C1 input Dataset does not need to be recreated.
+
+## 5. C1 exact execution
 
 Run `notebooks/prospective/KAGGLE_V5_COLLECTOR_TRAINING.ipynb` in a fresh
 private Kaggle session with Internet, two T4 GPUs, and only `GITHUB_TOKEN`.
@@ -97,7 +122,7 @@ SHA-256 sidecar, handoff, and executed notebook when Kaggle exposes it. Links
 are convenience only. Use **Save Version**, make a versioned private Dataset,
 and record its exact slug/version before ending the session.
 
-## 5. Source-bound custody receipt
+## 6. Source-bound custody receipt
 
 In a fresh clone containing the public evidence commit, mount the exact private
 Dataset unchanged and run:
@@ -123,7 +148,7 @@ only the receipt. It proves that the exact decision bytes exist in a commit
 reachable from `origin/main`, and binds the full Dataset inventory, payload,
 ZIP CRC/members, sidecar, handoff, and executed notebook.
 
-## 6. C2 and C3
+## 7. C2 and C3
 
 C2 attaches the original two-file Dataset and exact C1 private Dataset version.
 It verifies the receipt, mounted inventory, and selected checkpoint before
@@ -136,7 +161,7 @@ before collection. It runs at most 250 attempts, retains every attempt/reason,
 and accepts the first 200 structurally valid successes. Its entire output,
 including HDF5 and attempt artifacts, receives the same custody treatment.
 
-## 7. D1 through G4 boundary
+## 8. D1 through G4 boundary
 
 Do not authorize C3 until every later stage has a dedicated V5 CLI, typed
 configuration, output-free notebook, public validator, private custody handoff,
@@ -156,7 +181,7 @@ the required interfaces and fails closed until they exist.
 - G4 uses `robot0_eef_pos`, lengths 3/5, budgets 0.01/0.025/0.05, and the
   frozen matched-control matrix. Locked-test access remains false.
 
-## 8. Stop conditions and completion
+## 9. Stop conditions and completion
 
 - C1/C2 `FAIL`: collector route ends.
 - C3 `FAIL`: no scientific substrate was produced.
