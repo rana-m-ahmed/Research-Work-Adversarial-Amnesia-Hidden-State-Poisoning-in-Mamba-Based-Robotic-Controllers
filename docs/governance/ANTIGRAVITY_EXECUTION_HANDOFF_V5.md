@@ -1,6 +1,11 @@
 # Antigravity Execution Handoff — HiSPA V5 Prospective Route B
 
-Status date: 2026-08-31
+Status date: 2026-09-05
+
+Execution release is ON HOLD during full-route repair. Do not treat older next
+actions below as permission to start Kaggle. The current operator guide and
+`docs/reports/V5_FULL_ROUTE_EXECUTION_AUDIT_20260905.md` record the release hold,
+implemented recovery fixes and outstanding review/implementation requirements.
 
 ## 1. Purpose and repository identity
 

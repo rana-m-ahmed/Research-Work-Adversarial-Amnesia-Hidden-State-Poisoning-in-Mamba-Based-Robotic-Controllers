@@ -7,11 +7,11 @@ import hashlib
 import json
 import re
 import subprocess
-import zipfile
 from pathlib import Path
 from typing import Any
 
 from hispa.artifacts.records import atomic_json_write, canonical_json_hash, sha256_file
+from hispa.artifacts.private_archive import publish_archive, verify_archive
 
 
 class V5CustodyError(RuntimeError):
@@ -42,6 +42,8 @@ def _inventory(root: Path) -> dict[str, dict[str, Any]]:
 
 
 def _member(root: Path, path: Path, label: str) -> str:
+    if path.is_symlink():
+        raise V5CustodyError(f"{label} is a symlink")
     try:
         item = path.resolve(strict=True)
         relative = item.relative_to(root.resolve(strict=True))
@@ -50,6 +52,27 @@ def _member(root: Path, path: Path, label: str) -> str:
     if item.is_symlink() or not item.is_file():
         raise V5CustodyError(f"{label} is not a regular mounted private Dataset file")
     return relative.as_posix()
+
+
+def _contained(root: Path, relative: str) -> Path:
+    if not isinstance(relative, str) or not relative or Path(relative).is_absolute() or ".." in Path(relative).parts:
+        raise V5CustodyError("custody path is not a safe relative path")
+    candidate = root / relative
+    if candidate.is_symlink():
+        raise V5CustodyError("custody path is a symlink")
+    resolved = candidate.resolve(strict=True)
+    try:
+        resolved.relative_to(root.resolve(strict=True))
+    except ValueError as error:
+        raise V5CustodyError("custody path escapes mounted Dataset") from error
+    return resolved
+
+
+def _verify_archive(archive: Path, inventory: dict[str, dict[str, Any]]) -> None:
+    try:
+        verify_archive(archive, inventory)
+    except (OSError, ValueError) as error:
+        raise V5CustodyError(str(error)) from error
 
 
 def _git(root: Path, *arguments: str) -> str:
@@ -136,6 +159,7 @@ def create_custody_receipt(
     archive_sidecar: Path, executed_notebook: Path, private_handoff: Path, destination: Path,
     *, stage: str, run_id: str, public_evidence_commit: str, public_decision: Path,
     private_dataset_slug: str, private_dataset_version: str,
+    executed_notebook_sha256: str,
 ) -> dict[str, Any]:
     """Create a receipt only after verifying public Git and private Dataset bytes."""
     root = root.resolve(strict=True)
@@ -146,6 +170,8 @@ def create_custody_receipt(
         raise V5CustodyError("custody receipt destination, stage, or run ID is invalid")
     if not private_dataset_slug.strip() or not private_dataset_version.strip():
         raise V5CustodyError("private Kaggle Dataset slug and version are required")
+    if _SHA256.fullmatch(executed_notebook_sha256) is None or sha256_file(executed_notebook) != executed_notebook_sha256:
+        raise V5CustodyError("executed notebook differs from independently supplied hash")
     try:
         payload_relative = payload_root.relative_to(dataset_root).as_posix()
     except ValueError as error:
@@ -161,16 +187,13 @@ def create_custody_receipt(
     handoff_relative = _member(dataset_root, private_handoff, "private handoff")
     payload_inventory = _inventory(payload_root)
     sidecar_sha256 = _verify_sidecar(archive, archive_sidecar)
-    with zipfile.ZipFile(archive, "r") as bundle:
-        if bundle.testzip() is not None or sorted(bundle.namelist()) != sorted(payload_inventory):
-            raise V5CustodyError("private archive CRC or inventory does not match private payload")
-        for name, record in payload_inventory.items():
-            content = bundle.read(name)
-            if len(content) != record["size_bytes"] or hashlib.sha256(content).hexdigest() != record["sha256"]:
-                raise V5CustodyError(f"private archive member differs from private payload: {name}")
-    _handoff(private_handoff, stage=stage, run_id=run_id, commit=public_evidence_commit,
+    _verify_archive(archive, payload_inventory)
+    handoff = _handoff(private_handoff, stage=stage, run_id=run_id, commit=public_evidence_commit,
              decision_path=decision_path, decision_sha256=decision_sha256, archive=archive,
              sidecar=archive_sidecar, notebook=executed_notebook)
+    public = json.loads(_git(root, "show", f"{public_evidence_commit}:{decision_path}"))
+    if public.get("decision") != handoff["scientific_decision"]:
+        raise V5CustodyError("private handoff decision differs from committed public decision")
     dataset_inventory = _inventory(dataset_root)
     for member in (archive_relative, sidecar_relative, notebook_relative, handoff_relative):
         if member not in dataset_inventory:
@@ -224,24 +247,25 @@ def audit_custody_receipt(receipt: Path, private_dataset_root: Path, root: Path 
     dataset_root = private_dataset_root.resolve(strict=True)
     if _inventory(dataset_root) != value["dataset_inventory"]:
         raise V5CustodyError("mounted private Dataset differs from custody receipt")
-    payload = (dataset_root / value["private_payload_relative"]).resolve(strict=True)
+    payload = _contained(dataset_root, value["private_payload_relative"])
     if _inventory(payload) != value["payload_inventory"]:
         raise V5CustodyError("mounted private payload differs from custody receipt")
-    archive = (dataset_root / value["archive_relative"]).resolve(strict=True)
-    sidecar = (dataset_root / value["archive_sidecar_relative"]).resolve(strict=True)
-    notebook = (dataset_root / value["executed_notebook_relative"]).resolve(strict=True)
-    handoff = (dataset_root / value["private_handoff_relative"]).resolve(strict=True)
+    archive = _contained(dataset_root, value["archive_relative"])
+    sidecar = _contained(dataset_root, value["archive_sidecar_relative"])
+    notebook = _contained(dataset_root, value["executed_notebook_relative"])
+    handoff = _contained(dataset_root, value["private_handoff_relative"])
     if sha256_file(archive) != value["archive_sha256"] or sha256_file(sidecar) != value["archive_sidecar_sha256"] or sha256_file(notebook) != value["executed_notebook_sha256"]:
         raise V5CustodyError("mounted mandatory private custody member changed")
     _verify_sidecar(archive, sidecar)
-    with zipfile.ZipFile(archive, "r") as bundle:
-        if bundle.testzip() is not None or sorted(bundle.namelist()) != sorted(value["payload_inventory"]):
-            raise V5CustodyError("mounted private archive CRC or inventory changed")
-    _handoff(handoff, stage=value["stage"], run_id=value["run_id"], commit=value["public_evidence_commit"],
+    _verify_archive(archive, value["payload_inventory"])
+    handoff_value = _handoff(handoff, stage=value["stage"], run_id=value["run_id"], commit=value["public_evidence_commit"],
              decision_path=value["public_decision_path"], decision_sha256=value["public_evidence_decision_sha256"],
              archive=archive, sidecar=sidecar, notebook=notebook)
     if root is not None:
         _verify_public_binding(root.resolve(strict=True), value["public_evidence_commit"], value["public_decision_path"], value["public_evidence_decision_sha256"])
+        public = json.loads(_git(root, "show", f"{value['public_evidence_commit']}:{value['public_decision_path']}"))
+        if public.get("decision") != handoff_value["scientific_decision"]:
+            raise V5CustodyError("private handoff decision differs from committed public decision")
     return value | {"decision": "CUSTODY_AUDITED"}
 
 
@@ -278,7 +302,8 @@ def validate_successor_private_input(
     if audited["dataset_inventory_hash"] != receipt["dataset_inventory_hash"]:
         raise V5CustodyError("mounted private Dataset does not match the approved custody receipt")
     if required_relative_path is not None:
-        target = (private_dataset_root.resolve(strict=True) / receipt["private_payload_relative"] / required_relative_path).resolve(strict=True)
+        payload_root = _contained(private_dataset_root, receipt["private_payload_relative"])
+        target = _contained(payload_root, required_relative_path)
         try:
             target.relative_to(private_dataset_root.resolve(strict=True))
         except ValueError as error:
@@ -289,6 +314,32 @@ def validate_successor_private_input(
             raise V5CustodyError("required successor private input hash differs from approved receipt")
         receipt = receipt | {"required_private_input": target, "required_private_input_sha256": sha256_file(target)}
     return receipt
+
+
+def package_private_payload(private_payload_root: Path, custody_root: Path, *, archive_filename: str) -> dict[str, Any]:
+    """Preserve payload independently of Git delivery and final notebook export."""
+    if Path(archive_filename).name != archive_filename or not archive_filename.endswith(".zip"):
+        raise V5CustodyError("private archive filename must be a ZIP basename")
+    custody_root.mkdir(parents=True, exist_ok=True)
+    payload = private_payload_root.resolve(strict=True)
+    if payload != (custody_root.resolve() / "payload"):
+        raise V5CustodyError("private payload must be the payload child of its custody root")
+    inventory = _inventory(payload)
+    inventory_path = custody_root / "payload_inventory.json"
+    if inventory_path.exists():
+        if json.loads(inventory_path.read_text(encoding="utf-8")) != inventory:
+            raise V5CustodyError("private payload changed since packaging")
+    else:
+        atomic_json_write(inventory_path, inventory)
+    archive = custody_root / archive_filename
+    sidecar = publish_archive(payload, archive, inventory)
+    return {
+        "private_dataset_root": str(custody_root), "private_payload_root": str(payload),
+        "archive_filename": archive.name, "archive_path": str(archive),
+        "archive_sha256": sha256_file(archive), "archive_sidecar_path": str(sidecar),
+        "archive_sidecar_sha256": sha256_file(sidecar),
+        "payload_inventory_hash": canonical_json_hash(inventory),
+    }
 
 
 def package_pending_custody(
@@ -311,35 +362,27 @@ def package_pending_custody(
             raise V5CustodyError("scientific decision cannot be packaged for custody")
         if _STAGE.fullmatch(stage) is None or _RUN_ID.fullmatch(run_id) is None:
             raise V5CustodyError("custody package stage or run ID is invalid")
-        custody_root.mkdir(parents=True, exist_ok=True)
-        payload = private_payload_root.resolve(strict=True)
-        if payload.parent != custody_root.resolve():
-            raise V5CustodyError("private payload must be the payload child of its custody root")
+        prefix = f"evidence/v5/{stage}/runs/{run_id}/"
+        if not public_decision_path.startswith(prefix) or not public_decision_path.endswith("_decision.json") or ".." in Path(public_decision_path).parts:
+            raise V5CustodyError("handoff requires the full public decision-file path")
+        if _COMMIT.fullmatch(public_evidence_commit) is None or _SHA256.fullmatch(public_decision_sha256) is None:
+            raise V5CustodyError("handoff public commit or decision hash is invalid")
+        result.update(package_private_payload(private_payload_root, custody_root, archive_filename=archive_filename))
         archive = custody_root / archive_filename
-        if archive.exists():
-            raise V5CustodyError("refusing to overwrite an existing private custody archive")
-        inventory = _inventory(payload)
-        with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as bundle:
-            for relative in sorted(inventory):
-                bundle.write(payload / relative, relative)
-        with zipfile.ZipFile(archive, "r") as bundle:
-            if bundle.testzip() is not None or sorted(bundle.namelist()) != sorted(inventory):
-                raise V5CustodyError("private ZIP inventory or CRC validation failed")
         sidecar = archive.with_suffix(".zip.sha256")
         digest = sha256_file(archive)
-        sidecar.write_text(f"{digest}  {archive.name}\n", encoding="utf-8")
-        result.update({"archive_path": str(archive), "archive_sha256": digest,
-                       "archive_sidecar_path": str(sidecar), "archive_sidecar_sha256": sha256_file(sidecar)})
         if not executed_notebook_source.is_file() or executed_notebook_source.is_symlink():
             result["custody_error"] = "executed Kaggle notebook export is unavailable"
             return result
         notebook = custody_root / "executed_notebook.ipynb"
         if notebook.exists():
-            raise V5CustodyError("refusing to overwrite an executed notebook export")
-        import shutil
-        shutil.copyfile(executed_notebook_source, notebook)
+            if sha256_file(notebook) != sha256_file(executed_notebook_source):
+                raise V5CustodyError("existing executed notebook export differs")
+        else:
+            import shutil
+            shutil.copyfile(executed_notebook_source, notebook)
         handoff = custody_root / "private_handoff.json"
-        handoff.write_text(json.dumps({
+        handoff_value = {
             "schema_version": _HANDOFF_SCHEMA, "stage": stage, "run_id": run_id,
             "scientific_decision": scientific_decision, "public_evidence_commit": public_evidence_commit,
             "public_decision_path": public_decision_path,
@@ -347,8 +390,66 @@ def package_pending_custody(
             "archive_filename": archive.name, "archive_sha256": digest,
             "archive_sidecar_filename": sidecar.name, "archive_sidecar_sha256": sha256_file(sidecar),
             "executed_notebook_filename": notebook.name, "executed_notebook_sha256": sha256_file(notebook),
-        }, sort_keys=True, separators=(",", ":")) + "\n", encoding="utf-8")
+        }
+        if handoff.exists():
+            if json.loads(handoff.read_text(encoding="utf-8")) != handoff_value:
+                raise V5CustodyError("existing private handoff differs")
+        else:
+            atomic_json_write(handoff, handoff_value)
         return result | {"custody_complete": True, "executed_notebook_path": str(notebook),
                          "executed_notebook_sha256": sha256_file(notebook), "private_handoff_path": str(handoff)}
     except Exception as error:
         return result | {"custody_error": f"{type(error).__name__}: {error}"}
+
+
+def complete_custody(root: Path, custody_root: Path, *, stage: str, run_id: str,
+                     public_evidence_commit: str, public_decision: Path,
+                     archive_filename: str, executed_notebook: Path,
+                     executed_notebook_sha256: str) -> dict[str, Any]:
+    """Complete a preserved run using the final independently hashed export."""
+    if _SHA256.fullmatch(executed_notebook_sha256) is None or sha256_file(executed_notebook) != executed_notebook_sha256:
+        raise V5CustodyError("executed notebook differs from independently supplied hash")
+    relative = _decision_path(root, stage, run_id, public_decision)
+    digest = _committed_decision_sha256(root, public_evidence_commit, relative)
+    _verify_public_binding(root, public_evidence_commit, relative, digest)
+    public = json.loads(_git(root, "show", f"{public_evidence_commit}:{relative}"))
+    result = package_pending_custody(
+        custody_root / "payload", custody_root, archive_filename=archive_filename,
+        executed_notebook_source=executed_notebook, stage=stage, run_id=run_id,
+        scientific_decision=public["decision"], public_evidence_commit=public_evidence_commit,
+        public_decision_path=relative, public_decision_sha256=digest,
+    )
+    return result | {"decision": "CUSTODY_COMPLETED" if result["custody_complete"] else "CUSTODY_INCOMPLETE",
+                     "scientific_evidence": False}
+
+
+def restore_saved_custody(source: Path, destination: Path, *, archive_filename: str) -> None:
+    """Copy verified read-only saved outputs without modifying their source."""
+    import os
+    import shutil
+    import tempfile
+
+    if Path(archive_filename).name != archive_filename or not archive_filename.endswith('.zip'):
+        raise V5CustodyError('private archive must be a ZIP basename')
+    source = source.resolve(strict=True)
+    destination = destination.resolve()
+    if destination == source or source in destination.parents or destination in source.parents:
+        raise V5CustodyError('saved custody and recovery directory must be disjoint')
+    if destination.exists():
+        raise V5CustodyError('refusing to overwrite a custody recovery directory')
+    inventory = _inventory(source)
+    payload = _contained(source, 'payload')
+    expected = json.loads((source / 'payload_inventory.json').read_text(encoding='utf-8'))
+    if _inventory(payload) != expected:
+        raise V5CustodyError('saved private payload differs from immutable inventory')
+    archive = _contained(source, archive_filename)
+    _verify_archive(archive, expected)
+    _verify_sidecar(archive, _contained(source, archive_filename + '.sha256'))
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    temporary = Path(tempfile.mkdtemp(prefix='.interrupted-custody-copy-', dir=destination.parent))
+    shutil.copytree(source, temporary, dirs_exist_ok=True)
+    if _inventory(temporary) != inventory:
+        raise V5CustodyError('saved custody changed during recovery copy')
+    if destination.exists():
+        raise V5CustodyError('custody recovery directory appeared during copy')
+    os.rename(temporary, destination)

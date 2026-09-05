@@ -115,10 +115,26 @@ def test_seed_selection_is_validation_only_and_lower_seed_breaks_exact_tie() -> 
         },
     ]
     assert select_seed_attempt(attempts)["seed"] == low
+    with pytest.raises(ValueError, match="infrastructure-invalid"):
+        select_seed_attempt([attempts[0], {"seed": low, "decision": "INVALID"}])
     with pytest.raises(ValueError, match="invalid attempt inventory"):
         select_seed_attempt(
             attempts + [{"decision": "PASS", "seed": 1, "selected": {}}]
         )
+
+
+def test_current_validation_timestep_coverage_requires_contract_review(tmp_path, monkeypatch) -> None:
+    """Characterize existing weighting; this test does not approve that estimand."""
+    dataset, manifest = _candidate_fixture(tmp_path, monkeypatch)
+    contract = v5_data.inspect_candidate_dataset(dataset, manifest)
+    loader = v5_data.HDF5SequenceDataset(contract, (contract.split['validation'][0],), role='validation')
+    counts = {-1.0: 0, 1.0: 0}
+    for index in range(len(loader)):
+        sample = loader[index]
+        for action in sample['actions'][sample['mask'].astype(bool)]:
+            counts[float(action[6])] += 1
+    # Two real timesteps are evaluated three times: first twice, final once.
+    assert counts == {-1.0: 2, 1.0: 1}
 
 
 def _qualification_records(successes: int = 45) -> list[dict[str, object]]:
@@ -274,6 +290,7 @@ def test_private_custody_receipt_rejects_changed_private_bytes(tmp_path: Path) -
         root, dataset, private, archive, sidecar, notebook, handoff, receipt,
         stage="collector_training", run_id="20260831T010203Z", public_evidence_commit=commit,
         public_decision=decision, private_dataset_slug="owner/dataset", private_dataset_version="3",
+        executed_notebook_sha256=sha256_file(notebook),
     )
     assert audit_custody_receipt(receipt, dataset, root)["decision"] == "CUSTODY_AUDITED"
     (private / "selected_collector.pth").write_bytes(b"changed")

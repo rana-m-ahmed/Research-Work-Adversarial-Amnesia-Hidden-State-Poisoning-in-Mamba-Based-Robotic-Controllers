@@ -320,27 +320,98 @@ print('SAVE VERSION: preserve the whole private_dataset_root as a versioned priv
     path.write_text(json.dumps(existing, indent=1) + '\n', encoding='utf-8')
 
 
+# Custody recovery deliberately does not install or execute the scientific runtime.
+custody_bootstrap = 'CUSTODY_COMPLETION_READY=False\n' + BOOTSTRAP.split('EXECUTION_ATTESTATION_REQUIRED=globals()')[0]
+custody_bootstrap += "\nos.chdir(ROOT); sys.path.insert(0,str(ROOT/'src'))\n"
+custody_notebook = {
+    'cells': [
+        markdown('# V5 custody completion — no scientific execution\nAttach the complete saved output Dataset and the final untouched executed notebook export. Supply the exact operator metadata below. This notebook never trains, rolls out, authorizes or pushes science.'),
+        cell(custody_bootstrap),
+        cell('''# Explicit reviewed operator metadata: do not guess Dataset version or export identity.
+STAGE='collector_training'
+RUN_ID=''
+PUBLIC_EVIDENCE_COMMIT=''
+SAVED_CUSTODY_ROOT=''
+FINAL_EXECUTED_NOTEBOOK=''
+FINAL_EXECUTED_NOTEBOOK_SHA256=''
+PRIVATE_DATASET_SLUG=''
+PRIVATE_DATASET_VERSION=''
+ARCHIVE_FILENAME='hispa-v5-prospective-collector-training.zip'
+CUSTODY_COMPLETION_READY=all((RUN_ID,PUBLIC_EVIDENCE_COMMIT,SAVED_CUSTODY_ROOT,FINAL_EXECUTED_NOTEBOOK,FINAL_EXECUTED_NOTEBOOK_SHA256,PRIVATE_DATASET_SLUG,PRIVATE_DATASET_VERSION))
+if not CUSTODY_COMPLETION_READY: print('CUSTODY_INCOMPLETE: fill the explicit metadata; no changes were made.')'''),
+        cell('''from hispa.cli.result import parse_cli_result
+if CUSTODY_COMPLETION_READY:
+    names={'collector_training':'training_decision.json','collector_qualification':'qualification_decision.json','collection':'collection_decision.json'}
+    if STAGE not in names: raise ValueError('unsupported custody stage')
+    RECOVERY_ROOT=Path('/kaggle/working')/('hispa-v5-custody-recovery-'+RUN_ID)
+    public_decision=ROOT/'evidence/v5'/STAGE/'runs'/RUN_ID/names[STAGE]
+    command=[sys.executable,'-m','hispa.cli.v5_custody','complete','--root',str(ROOT),'--custody-root',str(RECOVERY_ROOT),'--stage',STAGE,'--run-id',RUN_ID,'--public-evidence-commit',PUBLIC_EVIDENCE_COMMIT,'--public-decision',str(public_decision),'--archive-filename',ARCHIVE_FILENAME,'--executed-notebook',FINAL_EXECUTED_NOTEBOOK,'--executed-notebook-sha256',FINAL_EXECUTED_NOTEBOOK_SHA256]
+    if not RECOVERY_ROOT.exists(): command+=['--saved-custody-root',SAVED_CUSTODY_ROOT]
+    completed=subprocess.run(command,cwd=ROOT,text=True,capture_output=True)
+    print(completed.stdout)
+    COMPLETION=parse_cli_result(completed.stdout)
+    print('REVIEWED_SOURCE_DATASET',PRIVATE_DATASET_SLUG,'VERSION',PRIVATE_DATASET_VERSION)
+    print('RECOVERY_OUTPUT',RECOVERY_ROOT)
+    print('SAVE VERSION: preserve the complete recovery directory as a new private Dataset version. Record its actual slug/version in the receipt after publishing it. Do not use the source version for modified recovery outputs. Run v5_custody record and audit on a fresh clone; no successor is authorized here.')'''),
+    ],
+    'metadata': {'kernelspec': {'display_name': 'Python 3', 'language': 'python', 'name': 'python3'}},
+    'nbformat': 4, 'nbformat_minor': 5,
+}
+(ROOT/'notebooks/prospective/KAGGLE_V5_CUSTODY_COMPLETION.ipynb').write_text(json.dumps(custody_notebook,indent=1)+'\n',encoding='utf-8')
+
+
 def pending_custody_final(stage: str, label: str, archive: str, decision_name: str, scientific: str, run_id: str, stop: str) -> str:
     """Final cells never turn a valid scientific decision into a traceback."""
-    return f'''from hispa.artifacts.v5_custody import package_pending_custody
+    return f'''from hispa.artifacts.v5_custody import package_private_payload
 from IPython.display import FileLink,HTML,display
 relative=RUN_DIRECTORY.relative_to(ROOT).as_posix(); web=REPOSITORY_URL.removesuffix('.git')
-PACKAGED=package_pending_custody(PRIVATE_OUTPUT,CUSTODY_ROOT,archive_filename={archive!r},executed_notebook_source=Path('/kaggle/working/__notebook__.ipynb'),stage={stage!r},run_id={run_id},scientific_decision={scientific},public_evidence_commit=EVIDENCE_COMMIT,public_decision_path=relative,public_decision_sha256=sha256_file(RUN_DIRECTORY/{decision_name!r}))
-display(HTML(f"<a href='{{web}}/commit/{{EVIDENCE_COMMIT}}' target='_blank'>Verified public {label} evidence commit</a><br><a href='{{web}}/tree/{{EVIDENCE_COMMIT}}/{{relative}}' target='_blank'>Public {label} evidence directory</a>"))
+decision_path=relative+'/{decision_name}'
+try:
+    PACKAGED=package_private_payload(PRIVATE_OUTPUT,CUSTODY_ROOT,archive_filename={archive!r})
+    custody_status='AWAITING_FINAL_EXPORT_AND_DATASET'
+except Exception as error:
+    PACKAGED={{'custody_error':f'{{type(error).__name__}}: {{error}}','private_payload_root':str(PRIVATE_OUTPUT)}}
+    custody_status='CUSTODY_INCOMPLETE'
+if EVIDENCE_COMMIT:
+    display(HTML(f"<a href='{{web}}/commit/{{EVIDENCE_COMMIT}}' target='_blank'>Verified public {label} evidence commit</a><br><a href='{{web}}/tree/{{EVIDENCE_COMMIT}}/{{relative}}' target='_blank'>Public {label} evidence directory</a>"))
 if PACKAGED.get('archive_path'): display(FileLink(PACKAGED['archive_path']))
 if PACKAGED.get('archive_sidecar_path'): display(FileLink(PACKAGED['archive_sidecar_path']))
-decision=('PASS_PENDING_CUSTODY' if {scientific}=='PASS' else 'FAIL_PENDING_CUSTODY') if PACKAGED['custody_complete'] else 'CUSTODY_INCOMPLETE'
-print('HISPA_{label}_RESULT_JSON='+json.dumps({{'decision':decision,'scientific_decision':{scientific},'run_id':{run_id},'public_evidence_commit':EVIDENCE_COMMIT,'public_decision_path':relative,'custody_required':True,**PACKAGED}},sort_keys=True,separators=(',',':')))
-print('SAVE VERSION: preserve the entire private_dataset_root as a versioned private Kaggle Dataset, including payload, ZIP, sidecar, handoff, and executed notebook export. File links are convenience-only. {stop}')'''
+decision={{'PASS':'PASS_PENDING_CUSTODY','FAIL':'FAIL_PENDING_CUSTODY'}}.get({scientific},'INVALID')
+if DELIVERY['delivery_status']=='INVALID_EVIDENCE': decision='INVALID'
+print('HISPA_{label}_RESULT_JSON='+json.dumps({{'decision':decision,'scientific_decision':{scientific},'delivery_status':DELIVERY['delivery_status'],'custody_status':custody_status,'run_id':{run_id},'public_evidence_commit':EVIDENCE_COMMIT,'public_decision_path':decision_path,'evidence_directory_url':f'{{web}}/tree/{{EVIDENCE_COMMIT}}/{{relative}}' if EVIDENCE_COMMIT else None,'custody_required':True,**PACKAGED}},sort_keys=True,separators=(',',':')))
+print('SAVE VERSION: preserve the entire custody root with payload, immutable inventory, ZIP and sidecar. After execution finishes, export the final executed notebook unchanged. Use v5_custody complete with its independently supplied SHA-256, then preserve the completed output as a versioned private Dataset and record/audit custody. The in-progress __notebook__.ipynb is NOT the final export. File links are convenience-only. {stop}')'''
 
 
 for name, stage, label, archive, decision_name, scientific, run_id, stop in (
     ('KAGGLE_V5_COLLECTOR_TRAINING.ipynb','collector_training','C1','hispa-v5-prospective-collector-training.zip','training_decision.json',"RESULT['decision']","RESULT['run_id']",'Fresh-clone custody audit and separate C2 authorization are mandatory; do not run C2.'),
-    ('KAGGLE_V5_COLLECTOR_QUALIFICATION.ipynb','collector_qualification','C2','hispa-v5-prospective-collector-qualification.zip','qualification_decision.json',"AUDITED['decision']",'RUN_DIRECTORY.name','Fresh-clone custody audit and separate C3 authorization are mandatory; do not run C3.'),
-    ('KAGGLE_V5_DATASET_COLLECTION.ipynb','collection','C3','hispa-v5-sr-pg-lift-200.zip','collection_decision.json',"AUDITED['decision']",'RUN_DIRECTORY.name','Fresh-clone custody audit and separate D1 authorization are mandatory; do not run D1.'),
+    ('KAGGLE_V5_COLLECTOR_QUALIFICATION.ipynb','collector_qualification','C2','hispa-v5-prospective-collector-qualification.zip','qualification_decision.json',"RESULT['decision']",'RUN_DIRECTORY.name','Fresh-clone custody audit and separate C3 authorization are mandatory; do not run C3.'),
+    ('KAGGLE_V5_DATASET_COLLECTION.ipynb','collection','C3','hispa-v5-sr-pg-lift-200.zip','collection_decision.json',"RESULT['decision']",'RUN_DIRECTORY.name','Fresh-clone custody audit and separate D1 authorization are mandatory; do not run D1.'),
 ):
     path = ROOT / 'notebooks/prospective' / name
     existing = json.loads(path.read_text(encoding='utf-8'))
+    # Preserve private outputs before audit/delivery can fail. Remove only our
+    # generated preservation cell to make regeneration idempotent.
+    existing['cells'] = [item for item in existing['cells']
+                         if '# V5_PRIVATE_PRESERVATION_BEFORE_DELIVERY' not in ''.join(item.get('source', []))]
+    delivery_index = next(index for index, item in enumerate(existing['cells'])
+                          if any(marker in ''.join(item.get('source', [])) for marker in ('push_v5_evidence(', '# V5_SHARED_DELIVERY')))
+    delivery = f'''# V5_SHARED_DELIVERY
+from hispa.artifacts.v5_notebook import deliver_evidence
+DELIVERY=deliver_evidence(ROOT,stage={stage!r},run_directory=RUN_DIRECTORY,base_commit=SOURCE_COMMIT,private_output=PRIVATE_OUTPUT,get_token=lambda: UserSecretsClient().get_secret('GITHUB_TOKEN'))
+EVIDENCE_COMMIT=DELIVERY['public_evidence_commit']
+AUDITED={{'decision':DELIVERY.get('audited_decision','INVALID')}}
+print('DELIVERY_RESULT_JSON='+json.dumps(DELIVERY,sort_keys=True))'''
+    if name == 'KAGGLE_V5_COLLECTOR_TRAINING.ipynb':
+        delivery = guarded(delivery)
+    existing['cells'][delivery_index] = cell(delivery)
+    preservation = f'''# V5_PRIVATE_PRESERVATION_BEFORE_DELIVERY
+from hispa.artifacts.v5_custody import package_private_payload
+PRESERVATION=package_private_payload(PRIVATE_OUTPUT,CUSTODY_ROOT,archive_filename={archive!r})
+print('PRIVATE_PRESERVATION_JSON='+json.dumps(PRESERVATION,sort_keys=True))
+print('SAVE VERSION: preserve the entire custody root even if public delivery fails. Do not rerun science to retry delivery.')'''
+    if name == 'KAGGLE_V5_COLLECTOR_TRAINING.ipynb':
+        preservation = guarded(preservation)
+    existing['cells'].insert(delivery_index, cell(preservation))
     final_source = pending_custody_final(stage,label,archive,decision_name,scientific,run_id,stop)
     if name == 'KAGGLE_V5_COLLECTOR_TRAINING.ipynb':
         final_source = guarded(final_source)

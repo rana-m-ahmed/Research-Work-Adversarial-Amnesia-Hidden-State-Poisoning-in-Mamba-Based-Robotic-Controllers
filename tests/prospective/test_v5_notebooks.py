@@ -17,6 +17,20 @@ NOTEBOOKS = {
 }
 
 
+def test_custody_completion_notebook_requires_explicit_metadata_and_runs_no_science():
+    notebook = json.loads((ROOT / 'notebooks/prospective/KAGGLE_V5_CUSTODY_COMPLETION.ipynb').read_text())
+    cells = [item for item in notebook['cells'] if item['cell_type'] == 'code']
+    for item in cells:
+        assert item['outputs'] == [] and item['execution_count'] is None
+        compile(''.join(item['source']), '<custody-completion>', 'exec')
+    source = '\n'.join(''.join(item['source']) for item in cells)
+    assert "CUSTODY_COMPLETION_READY=False" in source
+    assert "'complete'" in source and "--executed-notebook-sha256" in source
+    assert "PRIVATE_DATASET_SLUG=''" in source and "PRIVATE_DATASET_VERSION=''" in source
+    assert 'hispa.cli.v5_collector' not in source and 'torch' not in source
+    assert 'push_v5' not in source
+
+
 @pytest.mark.parametrize(("name", "contract"), NOTEBOOKS.items())
 def test_v5_notebook_is_output_free_self_contained_and_pushes_only_its_stage(
     name: str,
@@ -41,7 +55,7 @@ def test_v5_notebook_is_output_free_self_contained_and_pushes_only_its_stage(
     assert "51cc01785bab80ffeed20da15e67d7dd4140e76a" in source
     assert "7c66e7a41b5d9dcc905b1a68346bfee1b49b79c9" in source
     assert f"stage='{stage}'" in source and f"'{command}'" in source
-    assert "push_v5_evidence" in source and "parse_cli_result" in source
+    assert "deliver_evidence" in source and "parse_cli_result" in source
     assert "FileLink" in source and "test_access_authorized" in source
     assert "attest_execution_runtime" in source
     assert "reconcile_runtime_package_hashes" not in source
@@ -82,8 +96,8 @@ def test_training_notebook_runs_two_attempt_workflow_without_old_v4_notebooks() 
         and "01a_train_bootstrap_collector" not in source
     )
     assert "PASS_PENDING_CUSTODY" in source and "FAIL_PENDING_CUSTODY" in source
-    assert "package_pending_custody" in source and "SAVE VERSION" in source
-    assert "executed_notebook_source" in source and "CUSTODY_ROOT" in source
+    assert "package_private_payload" in source and "SAVE VERSION" in source
+    assert "v5_custody complete" in source and "CUSTODY_ROOT" in source
     assert "INVALID_PREREQUISITE" in source
     assert "data_accessed':False" in source
     assert source.index("execution_runtime_attestation.json") < source.index("pip','install")
@@ -101,8 +115,8 @@ def test_qualification_and_collection_require_receipt_bound_private_inputs() -> 
         assert "selected_collector.pth" in source and "CHECKPOINT_HASH" in source
         assert "hispa-v5-private-handoff/v2" in source
         assert "PASS_PENDING_CUSTODY" in source and "FAIL_PENDING_CUSTODY" in source and "CUSTODY_INCOMPLETE" in source
-        assert "package_pending_custody" in source and "SAVE VERSION" in source
-        assert "executed_notebook_source" in source and "CUSTODY_ROOT" in source
+        assert "package_private_payload" in source and "SAVE VERSION" in source
+        assert "v5_custody complete" in source and "CUSTODY_ROOT" in source
     qualification = (ROOT / "notebooks/prospective/KAGGLE_V5_COLLECTOR_QUALIFICATION.ipynb").read_text(encoding="utf-8")
     assert qualification.count("'--training-private-dataset'") == 1
     collection = (ROOT / "notebooks/prospective/KAGGLE_V5_DATASET_COLLECTION.ipynb").read_text(encoding="utf-8")

@@ -157,10 +157,10 @@ def train_v5_collector(
             flush=True,
         )
         attempt_directory = private_root / f"attempt_{attempt_index:02d}_seed_{seed}"
-        train_loader, validation_loaders = make_loaders(
-            contract, seed=seed, batch_size=64
-        )
         try:
+            train_loader, validation_loaders = make_loaders(
+                contract, seed=seed, batch_size=64
+            )
             result = train_bounded_collector(
                 train_loader=train_loader,
                 validation_loaders=validation_loaders,
@@ -178,7 +178,7 @@ def train_v5_collector(
                 json.loads(failed_path.read_text(encoding="utf-8"))
                 if failed_path.is_file()
                 else {
-                    "decision": "FAIL",
+                    "decision": "INVALID",
                     "scientific_evidence": False,
                     "seed": seed,
                     "error_type": type(error).__name__,
@@ -187,6 +187,9 @@ def train_v5_collector(
                     "locked_test_values_accessed": False,
                 }
             )
+            # A caught exception is not evidence of a declared scientific failure.
+            failed["decision"] = "INVALID"
+            failed["failure_category"] = "infrastructure_or_unclassified_execution_error"
             failed["error"] = str(failed.get("error", "UNRESOLVED")).replace(
                 str(private_root), "PRIVATE_OUTPUT"
             )
@@ -200,7 +203,8 @@ def train_v5_collector(
         )
     successful = [item for item in attempts if item.get("decision") == "PASS"]
     selected: dict[str, Any] | None = None
-    if successful:
+    invalid = any(item.get("decision") not in {"PASS", "FAIL"} for item in attempts)
+    if successful and not invalid:
         selected_attempt = select_seed_attempt(attempts)
         selected = {
             "seed": int(selected_attempt["seed"]),
@@ -237,7 +241,7 @@ def train_v5_collector(
             )
     decision_value: dict[str, Any] = {
         "schema_version": "hispa-v5-collector-training-decision/v1",
-        "decision": "PASS" if selected is not None else "FAIL",
+        "decision": "INVALID" if invalid else ("PASS" if selected is not None else "FAIL"),
         "scientific_evidence": False,
         "authorization_transition": "collector-qualification"
         if selected is not None
@@ -372,4 +376,6 @@ def audit_training_run(root: Path, run_directory: Path) -> dict[str, Any]:
         or decision.get("authorization_transition") is not None
     ):
         raise V5ArtifactError("failed collector training selected a checkpoint")
+    if any(item.get("decision") not in {"PASS", "FAIL"} for item in attempts) and decision.get("decision") != "INVALID":
+        raise V5ArtifactError("infrastructure-invalid attempt was misclassified as scientific evidence")
     return decision

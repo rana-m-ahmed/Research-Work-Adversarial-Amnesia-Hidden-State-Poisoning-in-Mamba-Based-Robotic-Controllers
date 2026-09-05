@@ -2,6 +2,11 @@
 
 Status date: 2026-09-05
 
+Execution release: **ON HOLD**. Do not start another Kaggle session until the
+full-route repairs and independent implementation review are complete. See
+`docs/reports/V5_FULL_ROUTE_EXECUTION_AUDIT_20260905.md` for remaining findings
+and the validation-loss interpretation requiring pre-execution review.
+
 Active repository: `D:\research-work\hispa-robotics-v3`
 
 Active branch: `main`
@@ -140,13 +145,31 @@ python -m hispa.cli.v5_custody record `
   --stage collector_training --run-id <RUN_ID> `
   --public-evidence-commit <FULL_COMMIT> `
   --public-decision evidence\v5\collector_training\runs\<RUN_ID>\training_decision.json `
-  --private-dataset-slug <owner/dataset> --private-dataset-version <version>
+  --private-dataset-slug <owner/dataset> --private-dataset-version <version> `
+  --executed-notebook-sha256 <INDEPENDENTLY_VERIFIED_FINAL_EXPORT_SHA256>
 ```
 
 Then run `v5_custody audit` against the same clone and mounted Dataset, and push
 only the receipt. It proves that the exact decision bytes exist in a commit
 reachable from `origin/main`, and binds the full Dataset inventory, payload,
 ZIP CRC/members, sidecar, handoff, and executed notebook.
+
+### Recovery after a missing final notebook export
+
+Do not rerun training or rollouts. Copy the complete saved custody directory to
+a writable recovery location, retaining its `payload`, `payload_inventory.json`,
+ZIP and sidecar unchanged. After the original Kaggle execution finishes, export
+its executed notebook and independently calculate its SHA-256. Run:
+
+```text
+python -m hispa.cli.v5_custody complete --root <fresh-clone> --custody-root <writable-saved-custody-root> --stage collector_training --run-id <RUN_ID> --public-evidence-commit <FULL_COMMIT> --public-decision <fresh-clone>/evidence/v5/collector_training/runs/<RUN_ID>/training_decision.json --archive-filename hispa-v5-prospective-collector-training.zip --executed-notebook <final-export.ipynb> --executed-notebook-sha256 <INDEPENDENT_HASH>
+```
+
+This checks public commit ancestry and rechecks ZIP inventory, CRC, streamed
+member hashes and sidecar before reusing the archive. It creates the final
+handoff without executing science. Preserve the completed directory as an exact
+versioned private Dataset, then use `record` and `audit` above. Supply the actual
+Dataset slug/version explicitly. Recovery does not itself authorize a successor.
 
 ## 7. C2 and C3
 
@@ -156,7 +179,7 @@ simulator construction. It requires at least 45/50 successes twice, identical
 labels/canary traces, exact-sign gripper actions, bounded arm actions, and zero
 clipping, invalid actions, numerical failures, or V4-state overlap.
 
-C3 attaches exact C1 and C2 private Dataset versions. Both receipts are checked
+C3 attaches the original two locked candidate files plus exact C1 and C2 private Dataset versions. Both receipts are checked
 before collection. It runs at most 250 attempts, retains every attempt/reason,
 and accepts the first 200 structurally valid successes. Its entire output,
 including HDF5 and attempt artifacts, receives the same custody treatment.

@@ -247,8 +247,10 @@ never requires opening the locked test. Confirmation is a future protocol.
 
 ## 7. Immediate next action
 
-Run only `notebooks/prospective/KAGGLE_V5_COLLECTOR_TRAINING.ipynb` at the exact
-authorized `main` commit with the exact two-file private input. Complete every
-C1 custody step before closing Kaggle. Then stop and provide the public evidence
-commit plus private Dataset version for fresh-clone audit. Do not run
-qualification until its separate authorization commit exists.
+Do not start another Kaggle session during the full-route repair. Close the
+remaining findings in `docs/reports/V5_FULL_ROUTE_EXECUTION_AUDIT_20260905.md`,
+including the pre-execution validation-loss interpretation review. Dedicated
+D1–G4 workflows, recovery tests and independent release review remain required.
+Only after release: freeze the execution commit, run C0 in two fresh no-data
+sessions, independently approve the runtime amendment, then advance C1 onward
+through separate authorization, execution, durable preservation and custody audit.

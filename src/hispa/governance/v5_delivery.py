@@ -133,7 +133,12 @@ def _git(root: Path, arguments: list[str], *, header: str | None = None) -> str:
         command + arguments, cwd=root, text=True, capture_output=True
     )
     if result.returncode:
-        message = (result.stderr or result.stdout).replace(header or "", "[REDACTED]")
+        message = result.stderr or result.stdout
+        if header:
+            message = message.replace(header, "[REDACTED]")
+        token = os.environ.get("GITHUB_TOKEN")
+        if token:
+            message = message.replace(token, "[REDACTED]")
         raise V5ProtocolError(message[-1500:].strip())
     # Porcelain status encodes its first status column as leading whitespace; never strip it.
     return result.stdout.rstrip()
@@ -161,6 +166,8 @@ def _dirty_paths(status: str) -> set[str]:
 def _validate_files(root: Path, relative_paths: Iterable[str]) -> None:
     resolved_root = root.resolve()
     for relative in relative_paths:
+        if (root / relative).is_symlink():
+            raise V5ProtocolError("symlink cannot enter V5 delivery")
         path = (root / relative).resolve(strict=True)
         try:
             path.relative_to(resolved_root)
@@ -176,7 +183,7 @@ def _validate_files(root: Path, relative_paths: Iterable[str]) -> None:
             raise V5ProtocolError(
                 f"v5 governance file is not a regular small artifact: {relative}"
             )
-        if path.suffix.lower() in {".h5", ".hdf5", ".pt", ".pth"}:
+        if path.suffix.lower() in {".h5", ".hdf5", ".pt", ".pth", ".ckpt", ".zip"}:
             raise V5ProtocolError(
                 f"private data or checkpoints cannot enter v5 governance: {relative}"
             )
@@ -292,6 +299,35 @@ def push_v5_governance(
     return commit
 
 
+def _recover_evidence_commit(root: Path, *, base_commit: str, allowed: set[str],
+                             message: str, header: str) -> str | None:
+    """Recover a single exact local evidence commit, including lost push ACK."""
+    head = _git(root, ["rev-parse", "HEAD"])
+    remote = _git(root, ["rev-parse", "origin/main"])
+    if head == base_commit:
+        if remote != base_commit:
+            raise V5ProtocolError("DELIVERY_PENDING: remote main advanced before evidence commit")
+        return None
+    parents = _git(root, ["rev-list", "--parents", "-n", "1", head]).split()
+    changed = set(_git(root, ["diff-tree", "--no-commit-id", "--name-only", "-r", head]).splitlines())
+    if parents != [head, base_commit] or changed != allowed or _git(root, ["log", "-1", "--format=%B", head]) != message:
+        raise V5ProtocolError("DELIVERY_PENDING: HEAD is not the exact single evidence commit on the recorded base")
+    if _git(root, ["status", "--porcelain=v1", "--untracked-files=all"]):
+        raise V5ProtocolError("DELIVERY_PENDING: saved evidence commit has subsequent local changes")
+    # The parent/path/message checks identify the saved commit; audit_v5_run has
+    # independently revalidated its current artifact bytes before this function.
+    accepted = subprocess.run(["git", "merge-base", "--is-ancestor", head, remote], cwd=root, capture_output=True)
+    if accepted.returncode == 0:
+        return head
+    if remote != base_commit:
+        raise V5ProtocolError("DELIVERY_PENDING: remote main advanced; saved evidence commit cannot be pushed")
+    _git(root, ["push", "origin", "HEAD:main"], header=header)
+    _git(root, ["fetch", "origin", "main"], header=header)
+    if _git(root, ["rev-parse", "origin/main"]) != head:
+        raise V5ProtocolError("DELIVERY_PENDING: remote evidence acknowledgement not verified")
+    return head
+
+
 def push_v5_evidence(
     root: Path,
     *,
@@ -308,8 +344,12 @@ def push_v5_evidence(
     if branch != "main":
         raise V5ProtocolError("V5 evidence delivery is restricted to main")
     root = root.resolve()
+    if _git(root, ["symbolic-ref", "--short", "HEAD"]) != "main":
+        raise V5ProtocolError("V5 evidence delivery requires checked-out main")
     run_directory = run_directory.resolve()
     manifest = audit_v5_run(root, run_directory, expected_stage=stage)
+    if manifest.get("repository_commit") != base_commit:
+        raise V5ProtocolError("evidence base commit differs from the recorded execution commit")
     if manifest.get("decision") not in {"PASS", "FAIL", "INVALID"}:
         raise V5ProtocolError("V5 evidence run has no terminal decision")
     expected_parent = (root / V5_EVIDENCE_RELATIVE / stage / "runs").resolve()
@@ -335,23 +375,25 @@ def push_v5_evidence(
     ).removesuffix(".git"):
         raise V5ProtocolError("origin does not match the fixed V5 repository")
     _git(root, ["fetch", "origin", branch], header=header)
-    if (
-        _git(root, ["rev-parse", "HEAD"]) != base_commit
-        or _git(root, ["rev-parse", f"origin/{branch}"]) != base_commit
-    ):
-        raise V5ProtocolError(
-            "local or remote main moved; refusing non-fast-forward evidence delivery"
-        )
-    if _git(root, ["diff", "--cached", "--name-only"]):
+    message = f"{_EVIDENCE_MESSAGES[stage]} {run_directory.name} {manifest['decision']}"
+    recovered = _recover_evidence_commit(root, base_commit=base_commit, allowed=allowed,
+                                         message=message, header=header)
+    if recovered is not None:
+        return recovered
+    if set(_git(root, ["diff", "--cached", "--name-only"]).splitlines()) - allowed:
         raise V5ProtocolError("unrelated staged paths prevent V5 evidence delivery")
     dirty = _dirty_paths(
         _git(root, ["status", "--porcelain=v1", "--untracked-files=all"])
     )
-    if dirty != allowed:
+    if dirty - allowed:
         raise V5ProtocolError(
             f"working-tree paths differ from the {stage} evidence allowlist: "
             f"expected={sorted(allowed)}, actual={sorted(dirty)}"
         )
+    for relative in allowed:
+        exists = subprocess.run(["git", "cat-file", "-e", f"{base_commit}:{relative}"], cwd=root, capture_output=True)
+        if exists.returncode == 0:
+            raise V5ProtocolError("refusing to overwrite previously committed evidence")
     _git(root, ["config", "--local", "user.name", "HiSPA Evidence Bot"])
     _git(
         root,
@@ -362,13 +404,12 @@ def push_v5_evidence(
             "hispa-evidence-bot@users.noreply.github.com",
         ],
     )
-    _git(root, ["add", "--", *sorted(allowed)])
+    _git(root, ["add", "-f", "--", *sorted(allowed)])
     staged = set(_git(root, ["diff", "--cached", "--name-only"]).splitlines())
     if staged != allowed:
         raise V5ProtocolError(
             "staged paths differ from the exact V5 evidence allowlist"
         )
-    message = f"{_EVIDENCE_MESSAGES[stage]} {run_directory.name} {manifest['decision']}"
     _git(root, ["commit", "-m", message])
     commit = _git(root, ["rev-parse", "HEAD"])
     _git(root, ["push", "origin", f"HEAD:{branch}"], header=header)

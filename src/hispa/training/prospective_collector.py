@@ -255,7 +255,8 @@ def train_bounded_collector(
         atomic_json_write(
             output_directory / "failed_training_attempt.json",
             {
-                "decision": "FAIL",
+                "decision": "INVALID",
+                "failure_category": "infrastructure_or_unclassified_execution_error",
                 "scientific_evidence": False,
                 "seed": seed,
                 "error_type": type(error).__name__,
@@ -277,6 +278,8 @@ def select_seed_attempt(attempts: Iterable[dict[str, Any]]) -> dict[str, Any]:
     ):
         raise ValueError("prospective collector has an invalid attempt inventory")
     successful = [row for row in rows if row.get("decision") == "PASS"]
+    if any(row.get("decision") not in {"PASS", "FAIL"} for row in rows):
+        raise ValueError("infrastructure-invalid attempt prohibits collector selection")
     if not successful:
         raise ValueError("no successful prospective collector training attempt")
     return min(
