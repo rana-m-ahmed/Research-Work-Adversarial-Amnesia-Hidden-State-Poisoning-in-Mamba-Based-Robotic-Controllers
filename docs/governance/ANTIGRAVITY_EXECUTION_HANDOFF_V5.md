@@ -46,6 +46,7 @@ Read these before taking action, in this order:
 4. `config/route_b/v5_authorization_state.json`
 5. `docs/plans/V5_TO_G4_PROSPECTIVE_EXECUTION_ROADMAP.md`
 6. `docs/V5_PROSPECTIVE_COLLECTOR_RUNBOOK.md`
+7. `docs/V5_PILOT_EXECUTION_GUIDE.md`
 
 The original v3.0 plan controls the scientific question and gate boundaries.
 The hash-locked V5 protocol controls the prospective collector route.
@@ -225,3 +226,8 @@ The fixed future scientific boundary is:
 The next handoff is complete only when C0 produces the reviewed amendment or
 V5-C1 yields `PASS_PENDING_CUSTODY`/`FAIL_PENDING_CUSTODY` followed by a
 fresh-clone custody audit. In every case, stop after reporting the result. Do not advance the gate.
+
+The notebook prints the exact `private_dataset_root`. Save that entire
+directory as one versioned private Kaggle Dataset; file hyperlinks are
+convenience only. Use `docs/V5_PILOT_EXECUTION_GUIDE.md` for the current
+source-bound receipt and successor-input procedure.

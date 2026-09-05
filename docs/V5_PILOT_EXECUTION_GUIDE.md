@@ -1,0 +1,168 @@
+# V5 Pilot Execution Guide
+
+Status date: 2026-09-05  
+Active repository: `D:\research-work\hispa-robotics-v3`  
+Active branch: `main`
+
+## 1. Outcome and authority
+
+The pilot asks whether bounded observation perturbations suppress behaviorally
+relevant Mamba SSM history more than matched controls. V5 preserves the V4
+failure and F01-F05 forensics, and prospectively corrects the collector with a
+deterministic bounded BC-RNN. Candidate artifacts are prospective inputs only;
+they never replace missing historical V4 provenance.
+
+Authority order:
+
+1. the original v3 scientific plan;
+2. the reviewed, hash-locked V5 protocol;
+3. `configs/research_gates.yaml` for G1-G4 constants;
+4. `config/route_b/v5_authorization_state.json` for permission;
+5. this guide for execution and custody.
+
+A valid upstream `FAIL` is a completed bounded pilot result. It is not an
+infrastructure error and must not trigger tuning, a fallback, or a retry for
+better metrics. `INVALID` permits only one documented infrastructure repair
+that leaves the scientific lock unchanged.
+
+## 2. State machine
+
+```text
+C0 runtime baseline
+ -> C1 collector training
+ -> C2 collector qualification
+ -> C3 SR-PG-Lift-200 collection
+ -> D1 double derivation and fresh Phase 1
+ -> G0A transition parity and replay
+ -> G0B reference qualification and conjunctive G0
+ -> G1 Mamba recurrence fidelity
+ -> G2 clean Mamba competence
+ -> G3 causal history eligibility
+ -> G4 validation-only adversarial-amnesia test
+```
+
+Every arrow requires:
+
+```text
+implementation QA -> independent review -> authorization commit
+-> exact Kaggle execution -> public evidence commit -> private custody
+-> fresh-clone evidence audit -> next authorization commit
+```
+
+No notebook grants its own successor. Locked-test access remains false for the
+entire mechanism pilot.
+
+## 3. Readiness rule
+
+Run from a fresh clone at `origin/main` before authorizing a stage:
+
+```powershell
+python -m hispa.cli.validate_repository
+python -m hispa.cli.qa_v5 --stage <stage>
+python -m pytest -q --basetemp .pytest_temp/<unique-run-name>
+git diff --check
+git status --short
+```
+
+The final command must print nothing. `.pytest_temp/` is ignored solely as
+disposable test output; no evidence may be written there. A QA result of
+`INVALID_NOT_IMPLEMENTED` is a hard stop, not permission to use an old V4 or
+re-pilot command.
+
+| Stage | Implementation state | Execution state |
+| --- | --- | --- |
+| C0 | implemented | approved baseline is bound by the execution attestation |
+| C1 | implemented | only currently authorized scientific stage |
+| C2 | implemented | unauthorized until C1 PASS, custody, audit, and transition |
+| C3 | implemented | authorization also blocked until D1-G4 workflows are ready |
+| D1-G4 | not implemented as dedicated V5 workflows | prohibited |
+
+## 4. C1 exact execution
+
+Run `notebooks/prospective/KAGGLE_V5_COLLECTOR_TRAINING.ipynb` in a fresh
+private Kaggle session with Internet, two T4 GPUs, and only `GITHUB_TOKEN`.
+Attach exactly one private Dataset containing:
+
+| File | SHA-256 |
+| --- | --- |
+| `collector_training_derived.hdf5` | `6a45407960b6048a136b79433fa745266d74b0ea11e5b01dadb26f1b97194faa` |
+| `bootstrap_training_manifest.json` | `dea94497b2d05d28c25777e2fe2e29c6f367d550875c7e1afa2685b733a06493` |
+
+Run all cells once and in order. The terminal decision is
+`PASS_PENDING_CUSTODY`, `FAIL_PENDING_CUSTODY`, or `CUSTODY_INCOMPLETE`.
+Preserve the entire printed `private_dataset_root`, containing `payload/`, ZIP,
+SHA-256 sidecar, handoff, and executed notebook when Kaggle exposes it. Links
+are convenience only. Use **Save Version**, make a versioned private Dataset,
+and record its exact slug/version before ending the session.
+
+## 5. Source-bound custody receipt
+
+In a fresh clone containing the public evidence commit, mount the exact private
+Dataset unchanged and run:
+
+```powershell
+python -m hispa.cli.v5_custody record `
+  --root D:\research-work\hispa-robotics-v3 `
+  --private-dataset-root <dataset-root> `
+  --private-payload-root <dataset-root>\payload `
+  --archive <dataset-root>\hispa-v5-prospective-collector-training.zip `
+  --archive-sidecar <dataset-root>\hispa-v5-prospective-collector-training.zip.sha256 `
+  --executed-notebook <dataset-root>\executed_notebook.ipynb `
+  --private-handoff <dataset-root>\private_handoff.json `
+  --output evidence\v5\custody\collector_training\runs\<RUN_ID>\custody_receipt.json `
+  --stage collector_training --run-id <RUN_ID> `
+  --public-evidence-commit <FULL_COMMIT> `
+  --public-decision evidence\v5\collector_training\runs\<RUN_ID>\training_decision.json `
+  --private-dataset-slug <owner/dataset> --private-dataset-version <version>
+```
+
+Then run `v5_custody audit` against the same clone and mounted Dataset, and push
+only the receipt. It proves that the exact decision bytes exist in a commit
+reachable from `origin/main`, and binds the full Dataset inventory, payload,
+ZIP CRC/members, sidecar, handoff, and executed notebook.
+
+## 6. C2 and C3
+
+C2 attaches the original two-file Dataset and exact C1 private Dataset version.
+It verifies the receipt, mounted inventory, and selected checkpoint before
+simulator construction. It requires at least 45/50 successes twice, identical
+labels/canary traces, exact-sign gripper actions, bounded arm actions, and zero
+clipping, invalid actions, numerical failures, or V4-state overlap.
+
+C3 attaches exact C1 and C2 private Dataset versions. Both receipts are checked
+before collection. It runs at most 250 attempts, retains every attempt/reason,
+and accepts the first 200 structurally valid successes. Its entire output,
+including HDF5 and attempt artifacts, receives the same custody treatment.
+
+## 7. D1 through G4 boundary
+
+Do not authorize C3 until every later stage has a dedicated V5 CLI, typed
+configuration, output-free notebook, public validator, private custody handoff,
+allowlisted delivery, mutation suite, and fresh-clone test. `qa_v5` registers
+the required interfaces and fails closed until they exist.
+
+- D1 consumes only receipt-bound C3 data, derives 55-D twice, requires identical
+  hashes, and reruns schema, reconstruction, dependency, 140/30/30 split, and
+  train-only normalization checks.
+- G0A consumes D1 custody and uses all 30 validation trajectories, at least
+  1,000 transitions and three replicas, then requires 30/30 replay agreement.
+- G0B selects a reference only by validation loss and qualifies it twice on
+  fresh paired states.
+- G1 binds Mamba commit `a07faffa36a7b89e754b5de972418475bcdd77b6`.
+- G2 opens only seeds 17 and 29; seed 43 stays unopened.
+- G3 uses validation only and resets SSM state while preserving convolution.
+- G4 uses `robot0_eef_pos`, lengths 3/5, budgets 0.01/0.025/0.05, and the
+  frozen matched-control matrix. Locked-test access remains false.
+
+## 8. Stop conditions and completion
+
+- C1/C2 `FAIL`: collector route ends.
+- C3 `FAIL`: no scientific substrate was produced.
+- D1/G0/G1/G2 `FAIL`: downstream stages are prohibited.
+- G3 `FAIL`: the pilot ends without attacks.
+- Audited G4: mechanism pilot is complete; test access remains false.
+- `INVALID`: preserve outputs, document the infrastructure defect, and do not
+  advance or reinterpret it as scientific failure.
+
+The pilot completes at the first valid terminal gate outcome or at audited G4.
+Completion never means forcing the chain through a failed gate.

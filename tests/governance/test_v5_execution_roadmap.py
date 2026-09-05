@@ -1,10 +1,36 @@
 from __future__ import annotations
 
 import json
+import subprocess
+import sys
 from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+def test_pytest_temp_ignore_is_exact_and_does_not_hide_other_untracked_paths(tmp_path: Path) -> None:
+    ignore = (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
+    assert ".pytest_temp/" in ignore
+    assert ".pytest_temp*" not in ignore and "*pytest_temp*" not in ignore
+
+
+def test_stage_qa_fails_closed_for_unimplemented_future_workflow() -> None:
+    completed = subprocess.run(
+        [sys.executable, "-m", "hispa.cli.qa_v5", "--stage", "d1"],
+        cwd=ROOT, text=True, capture_output=True,
+    )
+    assert completed.returncode == 1
+    assert '"decision":"INVALID_NOT_IMPLEMENTED"' in completed.stdout
+
+
+def test_single_execution_guide_covers_custody_and_terminal_outcomes() -> None:
+    guide = (ROOT / "docs/V5_PILOT_EXECUTION_GUIDE.md").read_text(encoding="utf-8")
+    for required in (
+        "private_dataset_root", "v5_custody record", "CUSTODY_INCOMPLETE",
+        "INVALID_NOT_IMPLEMENTED", "first valid terminal gate outcome", "seed 43 stays unopened",
+    ):
+        assert required in guide
 
 
 def test_v5_machine_readable_research_boundary_is_fail_closed() -> None:

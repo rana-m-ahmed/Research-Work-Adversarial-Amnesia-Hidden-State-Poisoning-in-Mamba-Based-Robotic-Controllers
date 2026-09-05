@@ -74,8 +74,8 @@ Before closing the session, do **all** of the following:
 
 1. verify the pushed public evidence commit on remote `main`;
 2. download and CRC-test `hispa-v5-prospective-collector-training.zip`;
-3. save the complete
-   `/kaggle/working/hispa-v5-prospective-collector-training` directory as a
+3. save the complete directory printed as `private_dataset_root`
+   (`/kaggle/working/hispa-v5-custody-collector-training`) as a
    versioned private Kaggle Dataset;
 4. confirm it contains the selected checkpoint, both retained attempts, full
    logs, and the private manifest;
@@ -84,9 +84,10 @@ Before closing the session, do **all** of the following:
    sizes, and SHA-256 hashes.
 
 A final notebook result of `PASS_PENDING_CUSTODY` or `FAIL_PENDING_CUSTODY` is
-an execution result, not permission for C2. The archive includes a
-`private_handoff.json` binding its run ID, public decision hash, public commit,
-and executed-notebook hash. In a fresh clean clone, mount the saved private
+an execution result, not permission for C2. The custody directory includes a
+sibling `private_handoff.json` binding its run ID, public decision hash, public
+commit, ZIP/sidecar, and executed-notebook hash. The ZIP contains the exact
+`payload/` inventory. In a fresh clean clone, mount the saved private
 Dataset, validate its archive/sidecar and handoff with `hispa.cli.v5_custody
 record`, then deliver only the generated public custody receipt with
 `hispa.cli.v5_custody push`. A public `PASS` is not qualification authorization.

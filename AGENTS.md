@@ -5,6 +5,7 @@
 - Use only `D:\research-work\hispa-robotics-v3` and its configured `origin/main`.
 - Never import code or evidence from `ResearchWork-on-Mamba-HSPA-Robotics`.
 - Read `docs/governance/ANTIGRAVITY_EXECUTION_HANDOFF_V5.md` before V5 work.
+- Use `docs/V5_PILOT_EXECUTION_GUIDE.md` as the single operator checklist.
 - Treat V4 evidence and the locked V5 scientific contracts as immutable.
 
 ## Antigravity V5 execution contract
@@ -13,6 +14,7 @@
 - C0 runtime baseline is non-scientific; C1 is the only currently authorized scientific stage after the C0 amendment is approved.
 - The current C1 entry point is `notebooks/prospective/KAGGLE_V5_COLLECTOR_TRAINING.ipynb`.
 - Do not run C2/C3/D1/G0/G1/G2/G3/G4, old Route B notebooks, or test-split work until separately authorized.
+- C3 authorization is additionally blocked until `qa_v5` reports every D1-G4 workflow implemented.
 - A valid `FAIL` is a final bounded outcome; never retry for a better result or alter a scientific lock after observing it.
 - Do not grant the next gate; only a fresh-clone evidence audit and separate governance commit may do so.
 
