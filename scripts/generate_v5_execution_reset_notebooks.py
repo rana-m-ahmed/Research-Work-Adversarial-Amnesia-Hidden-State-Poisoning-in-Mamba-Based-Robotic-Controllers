@@ -87,29 +87,34 @@ candidate=Path('/kaggle/working')/('hispa-v5-execution-runtime-candidate-b.json'
 if candidate.exists(): raise RuntimeError('start a fresh Kaggle session; refusing to overwrite C0 candidate')
 completed=subprocess.run([sys.executable,'-m','hispa.cli.v5_runtime','--root',str(ROOT),'capture-candidate','--output',str(candidate)],cwd=ROOT,text=True,capture_output=True)
 print(completed.stdout)
-if completed.returncode!=0: raise RuntimeError(completed.stderr or completed.stdout)
 RESULT=parse_cli_result(completed.stdout)
-display(FileLink(str(candidate)))
-if not first:
-    print('C0 SESSION A COMPLETE: use Save Version to preserve the exact displayed -a JSON as a private Kaggle Dataset; then run this notebook once more in a fresh session with that Dataset attached.')
-else:
-    comparison=subprocess.run([sys.executable,'-m','hispa.cli.v5_runtime','--root',str(ROOT),'compare','--first',str(first[0]),'--second',str(candidate)],cwd=ROOT,text=True,capture_output=True)
-    print(comparison.stdout)
-    if comparison.returncode not in (0,2): raise RuntimeError(comparison.stderr or comparison.stdout)
-    RESULT=parse_cli_result(comparison.stdout)
-    if RESULT['decision']!='RUNTIME_EXECUTION_BASELINE_MATCH': raise RuntimeError('INVALID_EXECUTION_BASELINE: stop; do not run C1')
-    review=Path('/kaggle/working/hispa-v5-c0-review-bundle'); review.mkdir()
-    shutil.copyfile(first[0],review/'hispa-v5-execution-runtime-candidate-a.json')
-    shutil.copyfile(candidate,review/'hispa-v5-execution-runtime-candidate-b.json')
-    (review/'comparison.json').write_text(json.dumps(RESULT,sort_keys=True,separators=(',',':'))+'\\n',encoding='utf-8')
-    archive=Path('/kaggle/working/hispa-v5-c0-review-bundle.zip')
-    with zipfile.ZipFile(archive,'w',compression=zipfile.ZIP_DEFLATED) as bundle:
-        for item in sorted(review.iterdir()): bundle.write(item,item.name)
-    with zipfile.ZipFile(archive,'r') as bundle:
-        if bundle.testzip() is not None or sorted(bundle.namelist())!=sorted(item.name for item in review.iterdir()): raise RuntimeError('C0 review bundle failed CRC or inventory validation')
-    sidecar=archive.with_suffix('.zip.sha256'); sidecar.write_text(sha256_file(archive)+'  '+archive.name+'\\n',encoding='utf-8')
-    display(FileLink(str(archive))); display(FileLink(str(sidecar)))
-    print('C0 SESSION B COMPLETE: use Save Version to preserve the review directory, ZIP, and sidecar. Provide the untouched bundle for independent review; approval and the governance-only amendment commit are mandatory before C1.')
+C0_CAPTURE_READY=completed.returncode==0 and RESULT.get('decision')=='RUNTIME_EXECUTION_CANDIDATE'
+if not C0_CAPTURE_READY:
+    print('STOP: C0 candidate capture was INVALID. No data was accessed and no candidate was accepted; preserve the terminal JSON for diagnosis.')
+if C0_CAPTURE_READY:
+    display(FileLink(str(candidate)))
+    if not first:
+        print('C0 SESSION A COMPLETE: use Save Version to preserve the exact displayed -a JSON as a private Kaggle Dataset; then run this notebook once more in a fresh session with that Dataset attached.')
+    else:
+        comparison=subprocess.run([sys.executable,'-m','hispa.cli.v5_runtime','--root',str(ROOT),'compare','--first',str(first[0]),'--second',str(candidate)],cwd=ROOT,text=True,capture_output=True)
+        print(comparison.stdout)
+        RESULT=parse_cli_result(comparison.stdout)
+        C0_COMPARISON_READY=comparison.returncode==0 and RESULT.get('decision')=='RUNTIME_EXECUTION_BASELINE_MATCH'
+        if not C0_COMPARISON_READY:
+            print('STOP: INVALID_EXECUTION_BASELINE. Preserve both candidates and do not run C1.')
+        if C0_COMPARISON_READY:
+            review=Path('/kaggle/working/hispa-v5-c0-review-bundle'); review.mkdir()
+            shutil.copyfile(first[0],review/'hispa-v5-execution-runtime-candidate-a.json')
+            shutil.copyfile(candidate,review/'hispa-v5-execution-runtime-candidate-b.json')
+            (review/'comparison.json').write_text(json.dumps(RESULT,sort_keys=True,separators=(',',':'))+'\\n',encoding='utf-8')
+            archive=Path('/kaggle/working/hispa-v5-c0-review-bundle.zip')
+            with zipfile.ZipFile(archive,'w',compression=zipfile.ZIP_DEFLATED) as bundle:
+                for item in sorted(review.iterdir()): bundle.write(item,item.name)
+            with zipfile.ZipFile(archive,'r') as bundle:
+                if bundle.testzip() is not None or sorted(bundle.namelist())!=sorted(item.name for item in review.iterdir()): raise RuntimeError('C0 review bundle failed CRC or inventory validation')
+            sidecar=archive.with_suffix('.zip.sha256'); sidecar.write_text(sha256_file(archive)+'  '+archive.name+'\\n',encoding='utf-8')
+            display(FileLink(str(archive))); display(FileLink(str(sidecar)))
+            print('C0 SESSION B COMPLETE: use Save Version to preserve the review directory, ZIP, and sidecar. Provide the untouched bundle for independent review; approval and the governance-only amendment commit are mandatory before C1.')
 print('HISPA_C0_RESULT_JSON='+json.dumps(RESULT,sort_keys=True,separators=(',',':')))"""),
 ]))
 

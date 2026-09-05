@@ -233,6 +233,115 @@ def test_execution_payload_attestation_accepts_only_descendant_governance_commit
         v5_protocol.attest_execution_runtime(tmp_path)
 
 
+def test_execution_payload_capture_exercises_real_commit_validation(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
+) -> None:
+    class Distribution:
+        version = "1.0"
+
+        def __init__(self, revision: str) -> None:
+            self.revision = revision
+
+        def read_text(self, name: str) -> str | None:
+            if name != "direct_url.json":
+                return None
+            return json.dumps({"vcs_info": {"commit_id": self.revision}})
+
+    closure = {
+        "robosuite": Distribution(v5_protocol.PINNED_RUNTIME["robosuite_commit"]),
+        "robomimic": Distribution(v5_protocol.PINNED_RUNTIME["robomimic_commit"]),
+    }
+    fake_torch = SimpleNamespace(
+        __version__="2.10.0+cu128",
+        version=SimpleNamespace(cuda="12.8"),
+        cuda=SimpleNamespace(
+            is_available=lambda: True,
+            device_count=lambda: 2,
+            get_device_name=lambda index: "Tesla T4",
+        ),
+        backends=SimpleNamespace(cudnn=SimpleNamespace(version=lambda: 91002)),
+    )
+    monkeypatch.setattr(v5_protocol, "_assert_project_import_precedence", lambda: None)
+    monkeypatch.setattr(v5_protocol.importlib.metadata, "distributions", lambda: ())
+    monkeypatch.setattr(v5_protocol, "_runtime_distribution_closure", lambda items: closure)
+    monkeypatch.setattr(
+        v5_protocol, "_runtime_payload_fingerprint", lambda distribution, name: "b" * 64
+    )
+    monkeypatch.setitem(v5_protocol.sys.modules, "torch", fake_torch)
+
+    def run(command: list[str], **kwargs: object) -> SimpleNamespace:
+        if command[0] == "nvidia-smi":
+            return SimpleNamespace(
+                returncode=0,
+                stdout="0, Tesla T4, 580.159.04\n1, Tesla T4, 580.159.04\n",
+            )
+        assert command == ["git", "rev-parse", "HEAD"]
+        return SimpleNamespace(returncode=0, stdout="a" * 40 + "\n")
+
+    monkeypatch.setattr(v5_protocol.subprocess, "run", run)
+    result = v5_protocol._current_execution_payload_fields(tmp_path)
+    assert result["execution_repository_commit"] == "a" * 40
+    assert result["package_payload_hashes"] == {
+        "robomimic": "b" * 64,
+        "robosuite": "b" * 64,
+    }
+
+
+def test_c0_capture_compare_and_approval_require_independent_commit_bound_inputs(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
+) -> None:
+    root = tmp_path / "repo"
+    runtime = root / v5_protocol.RUNTIME_MANIFEST_RELATIVE
+    protocol = root / v5_protocol.PROTOCOL_LOCK_AUDIT_RELATIVE
+    runtime.parent.mkdir(parents=True)
+    runtime.write_text("runtime\n", encoding="utf-8")
+    protocol.write_text("protocol\n", encoding="utf-8")
+    runtime_hash = "d" * 64
+    commit = "a" * 40
+    fields = {
+        "execution_repository_commit": commit,
+        "python_version": "3.12",
+        "pytorch_version": "2.10",
+        "cuda_runtime": "12.8",
+        "cudnn_version": 1,
+        "gpu_model": ["Tesla T4", "Tesla T4"],
+        "gpu_driver_inventory": ["0, Tesla T4, driver", "1, Tesla T4, driver"],
+        "os": "Linux",
+        "packages": [{"name": "numpy", "version": "2"}],
+        "package_payload_hashes": {"numpy": "b" * 64},
+        "source_revisions": {
+            "robosuite": v5_protocol.PINNED_RUNTIME["robosuite_commit"],
+            "robomimic": v5_protocol.PINNED_RUNTIME["robomimic_commit"],
+        },
+        "package_inventory_scope": "resolved_transitive_closure_of_runtime_roots",
+        "runtime_root_distributions": list(v5_protocol.RUNTIME_ROOT_DISTRIBUTIONS),
+    }
+    monkeypatch.setattr(
+        v5_protocol, "validate_runtime_manifest", lambda path: {"runtime_hash": runtime_hash}
+    )
+    monkeypatch.setattr(v5_protocol, "_current_execution_payload_fields", lambda path: fields)
+    first, second = tmp_path / "candidate-a.json", tmp_path / "candidate-b.json"
+    v5_protocol.capture_execution_attestation_candidate(root, first)
+    v5_protocol.capture_execution_attestation_candidate(root, second)
+    second_value = json.loads(second.read_text(encoding="utf-8"))
+    second_value["candidate_captured_utc"] += "-independent"
+    second_value["payload_hash"] = v5_protocol._execution_payload_hash(second_value)
+    atomic_json_write(second, second_value)
+
+    with pytest.raises(v5_protocol.V5ProtocolError, match="two distinct"):
+        v5_protocol.compare_execution_attestation_candidates(root, first, first)
+    comparison = v5_protocol.compare_execution_attestation_candidates(root, first, second)
+    assert comparison["decision"] == "RUNTIME_EXECUTION_BASELINE_MATCH"
+
+    monkeypatch.setattr(v5_protocol, "_clean_commit", lambda path: "f" * 40)
+    with pytest.raises(v5_protocol.V5ProtocolError, match="exact clean approval commit"):
+        v5_protocol.approve_execution_attestation(root, first, second)
+    monkeypatch.setattr(v5_protocol, "_clean_commit", lambda path: commit)
+    approved = v5_protocol.approve_execution_attestation(root, first, second)
+    assert approved["decision"] == "EXECUTION_RUNTIME_APPROVED"
+    assert approved["approved_from_candidate_sha256"] != approved["independent_candidate_sha256"]
+
+
 def test_runtime_reconciliation_refuses_non_package_drift(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

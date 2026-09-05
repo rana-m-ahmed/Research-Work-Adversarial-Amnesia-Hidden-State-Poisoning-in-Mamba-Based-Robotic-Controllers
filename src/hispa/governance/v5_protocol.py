@@ -6,6 +6,7 @@ import json
 import hashlib
 import importlib.metadata
 import platform
+import re
 import subprocess
 import sys
 import datetime as dt
@@ -732,8 +733,19 @@ def _load_execution_candidate(root: Path, path: Path) -> dict[str, Any]:
 
 def compare_execution_attestation_candidates(root: Path, first: Path, second: Path) -> dict[str, Any]:
     """Compare the two mandatory fresh-session C0 captures without writing Git."""
+    if first.resolve(strict=True) == second.resolve(strict=True):
+        raise V5ProtocolError("C0 requires two distinct candidate files")
     first_value = _load_execution_candidate(root, first)
     second_value = _load_execution_candidate(root, second)
+    first_sha256 = sha256_file(first)
+    second_sha256 = sha256_file(second)
+    if (
+        first_sha256 == second_sha256
+        or first_value["candidate_captured_utc"] == second_value["candidate_captured_utc"]
+    ):
+        raise V5ProtocolError(
+            "C0 candidates are byte-identical or share one capture identity"
+        )
     first_payload = {key: value for key, value in first_value.items() if key != "candidate_captured_utc"}
     second_payload = {key: value for key, value in second_value.items() if key != "candidate_captured_utc"}
     return {
@@ -742,8 +754,8 @@ def compare_execution_attestation_candidates(root: Path, first: Path, second: Pa
         if first_payload == second_payload
         else "INVALID_EXECUTION_BASELINE",
         "scientific_evidence": False,
-        "first_candidate_sha256": sha256_file(first),
-        "second_candidate_sha256": sha256_file(second),
+        "first_candidate_sha256": first_sha256,
+        "second_candidate_sha256": second_sha256,
         "first_payload_hash": first_value["payload_hash"],
         "second_payload_hash": second_value["payload_hash"],
     }
@@ -752,7 +764,7 @@ def compare_execution_attestation_candidates(root: Path, first: Path, second: Pa
 def approve_execution_attestation(root: Path, first: Path, second: Path) -> dict[str, Any]:
     """Materialize the reviewed C0 baseline at the one tracked V5 location."""
     root = root.resolve()
-    _clean_commit(root)
+    clean_commit = _clean_commit(root)
     comparison = compare_execution_attestation_candidates(root, first, second)
     if comparison["decision"] != "RUNTIME_EXECUTION_BASELINE_MATCH":
         raise V5ProtocolError("execution-runtime candidates differ; C1 remains blocked")
@@ -760,6 +772,14 @@ def approve_execution_attestation(root: Path, first: Path, second: Path) -> dict
     if destination.exists():
         raise V5ProtocolError("refusing to overwrite approved execution attestation")
     candidate = _load_execution_candidate(root, first)
+    independent = _load_execution_candidate(root, second)
+    if {
+        candidate["execution_repository_commit"],
+        independent["execution_repository_commit"],
+    } != {clean_commit}:
+        raise V5ProtocolError(
+            "C0 candidates were not captured from the exact clean approval commit"
+        )
     value = {
         "schema_version": "route-b-v5-execution-runtime-attestation/v2",
         "decision": "EXECUTION_RUNTIME_APPROVED",
