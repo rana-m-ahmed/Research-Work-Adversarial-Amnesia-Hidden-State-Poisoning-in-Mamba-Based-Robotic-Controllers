@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from hispa.cli.result import emit_cli_result
+from hispa.governance.v5_delivery import push_v5_governance
 from hispa.governance.v5_protocol import (
     approve_execution_attestation,
     attest_execution_runtime,
@@ -30,6 +31,8 @@ def build_parser() -> argparse.ArgumentParser:
     approve = commands.add_parser("approve")
     approve.add_argument("--first", type=Path, required=True)
     approve.add_argument("--second", type=Path, required=True)
+    push = commands.add_parser("push-approved")
+    push.add_argument("--base-commit", required=True)
     commands.add_parser("attest")
     return parser
 
@@ -42,6 +45,15 @@ def _execute(args: argparse.Namespace) -> dict[str, Any]:
         return compare_execution_attestation_candidates(root, args.first, args.second)
     if args.command == "approve":
         return approve_execution_attestation(root, args.first, args.second)
+    if args.command == "push-approved":
+        commit = push_v5_governance(
+            root, stage="execution-runtime-amendment", base_commit=args.base_commit
+        )
+        return {
+            "decision": "EXECUTION_RUNTIME_ATTESTATION_PUSHED",
+            "scientific_evidence": False,
+            "commit": commit,
+        }
     if args.command == "attest":
         return attest_execution_runtime(root)
     raise AssertionError(args.command)
@@ -66,6 +78,7 @@ def main(argv: list[str] | None = None) -> int:
         "RUNTIME_EXECUTION_CANDIDATE",
         "RUNTIME_EXECUTION_BASELINE_MATCH",
         "EXECUTION_RUNTIME_APPROVED",
+        "EXECUTION_RUNTIME_ATTESTATION_PUSHED",
         "EXECUTION_RUNTIME_ATTESTED",
     } else 2
 

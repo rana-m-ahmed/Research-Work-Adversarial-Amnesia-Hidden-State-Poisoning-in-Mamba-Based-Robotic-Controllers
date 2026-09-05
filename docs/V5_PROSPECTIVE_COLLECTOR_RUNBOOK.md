@@ -16,7 +16,9 @@ Only an exact payload-baseline match permits an independent reviewer to run
 `python -m hispa.cli.v5_runtime approve --first <A> --second <B>` from a clean
 repository, inspect the resulting
 `governance/v5/execution_runtime_attestation.json`, and deliver the separate
-`execution-runtime-amendment` governance commit. This amendment never changes
+`execution-runtime-amendment` governance commit with
+`python -m hispa.cli.v5_runtime push-approved --base-commit <CLEAN_HEAD>`.
+This amendment never changes
 the original runtime manifest or any scientific V5 contract. A mismatch is
 `INVALID_EXECUTION_BASELINE`; stop before data access and do not retry beyond
 the two locked fresh sessions.
