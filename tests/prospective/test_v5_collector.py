@@ -11,6 +11,7 @@ from hispa.artifacts.records import canonical_json_hash, sha256_file
 from hispa.artifacts.v5_custody import (
     audit_custody_receipt,
     create_custody_receipt,
+    package_pending_custody,
     validate_public_custody_receipt,
 )
 from hispa.collection.collector_qualification import qualify_prospective_collector
@@ -322,3 +323,19 @@ def test_public_custody_receipt_requires_the_exact_upstream_decision(
         validate_public_custody_receipt(
             root, stage="collector_training", run_id="20260831T010203Z", decision_sha256="0" * 64
         )
+
+
+def test_pending_custody_preserves_scientific_result_when_export_is_absent(tmp_path: Path) -> None:
+    custody = tmp_path / "custody"
+    payload = custody / "payload"
+    payload.mkdir(parents=True)
+    (payload / "private.bin").write_bytes(b"private")
+    result = package_pending_custody(
+        payload, custody, archive_filename="private.zip",
+        executed_notebook_source=tmp_path / "missing.ipynb", stage="collector_training",
+        run_id="20260831T010203Z", scientific_decision="PASS", public_evidence_commit="a" * 40,
+        public_decision_path="evidence/v5/collector_training/runs/20260831T010203Z/training_decision.json",
+        public_decision_sha256="b" * 64,
+    )
+    assert result["custody_complete"] is False
+    assert "archive_sha256" in result and "executed" in result["custody_error"]

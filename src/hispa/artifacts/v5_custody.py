@@ -289,3 +289,66 @@ def validate_successor_private_input(
             raise V5CustodyError("required successor private input hash differs from approved receipt")
         receipt = receipt | {"required_private_input": target, "required_private_input_sha256": sha256_file(target)}
     return receipt
+
+
+def package_pending_custody(
+    private_payload_root: Path, custody_root: Path, *, archive_filename: str,
+    executed_notebook_source: Path, stage: str, run_id: str, scientific_decision: str,
+    public_evidence_commit: str, public_decision_path: str, public_decision_sha256: str,
+) -> dict[str, Any]:
+    """Package a Kaggle private-output handoff without hiding a science result.
+
+    This deliberately returns ``CUSTODY_INCOMPLETE`` instead of raising when
+    Kaggle does not expose an executed-notebook export or a writable output
+    location. The public evidence decision has already been pushed by then.
+    """
+    result: dict[str, Any] = {
+        "custody_complete": False, "private_dataset_root": str(custody_root),
+        "private_payload_root": str(private_payload_root), "archive_filename": archive_filename,
+    }
+    try:
+        if scientific_decision not in {"PASS", "FAIL"}:
+            raise V5CustodyError("scientific decision cannot be packaged for custody")
+        if _STAGE.fullmatch(stage) is None or _RUN_ID.fullmatch(run_id) is None:
+            raise V5CustodyError("custody package stage or run ID is invalid")
+        custody_root.mkdir(parents=True, exist_ok=True)
+        payload = private_payload_root.resolve(strict=True)
+        if payload.parent != custody_root.resolve():
+            raise V5CustodyError("private payload must be the payload child of its custody root")
+        archive = custody_root / archive_filename
+        if archive.exists():
+            raise V5CustodyError("refusing to overwrite an existing private custody archive")
+        inventory = _inventory(payload)
+        with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as bundle:
+            for relative in sorted(inventory):
+                bundle.write(payload / relative, relative)
+        with zipfile.ZipFile(archive, "r") as bundle:
+            if bundle.testzip() is not None or sorted(bundle.namelist()) != sorted(inventory):
+                raise V5CustodyError("private ZIP inventory or CRC validation failed")
+        sidecar = archive.with_suffix(".zip.sha256")
+        digest = sha256_file(archive)
+        sidecar.write_text(f"{digest}  {archive.name}\n", encoding="utf-8")
+        result.update({"archive_path": str(archive), "archive_sha256": digest,
+                       "archive_sidecar_path": str(sidecar), "archive_sidecar_sha256": sha256_file(sidecar)})
+        if not executed_notebook_source.is_file() or executed_notebook_source.is_symlink():
+            result["custody_error"] = "executed Kaggle notebook export is unavailable"
+            return result
+        notebook = custody_root / "executed_notebook.ipynb"
+        if notebook.exists():
+            raise V5CustodyError("refusing to overwrite an executed notebook export")
+        import shutil
+        shutil.copyfile(executed_notebook_source, notebook)
+        handoff = custody_root / "private_handoff.json"
+        handoff.write_text(json.dumps({
+            "schema_version": _HANDOFF_SCHEMA, "stage": stage, "run_id": run_id,
+            "scientific_decision": scientific_decision, "public_evidence_commit": public_evidence_commit,
+            "public_decision_path": public_decision_path,
+            "public_evidence_decision_sha256": public_decision_sha256,
+            "archive_filename": archive.name, "archive_sha256": digest,
+            "archive_sidecar_filename": sidecar.name, "archive_sidecar_sha256": sha256_file(sidecar),
+            "executed_notebook_filename": notebook.name, "executed_notebook_sha256": sha256_file(notebook),
+        }, sort_keys=True, separators=(",", ":")) + "\n", encoding="utf-8")
+        return result | {"custody_complete": True, "executed_notebook_path": str(notebook),
+                         "executed_notebook_sha256": sha256_file(notebook), "private_handoff_path": str(handoff)}
+    except Exception as error:
+        return result | {"custody_error": f"{type(error).__name__}: {error}"}

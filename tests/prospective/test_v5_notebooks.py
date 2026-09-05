@@ -76,8 +76,8 @@ def test_training_notebook_runs_two_attempt_workflow_without_old_v4_notebooks() 
         and "01a_train_bootstrap_collector" not in source
     )
     assert "PASS_PENDING_CUSTODY" in source and "FAIL_PENDING_CUSTODY" in source
-    assert "testzip()" in source and ".zip.sha256" in source
-    assert "private_handoff.json" in source and "executed_notebook_sha256" in source
+    assert "package_pending_custody" in source and "SAVE VERSION" in source
+    assert "executed_notebook_source" in source and "CUSTODY_ROOT" in source
 
 
 def test_qualification_and_collection_require_receipt_bound_private_inputs() -> (
@@ -92,5 +92,5 @@ def test_qualification_and_collection_require_receipt_bound_private_inputs() -> 
         assert "selected_collector.pth" in source and "CHECKPOINT_HASH" in source
         assert "hispa-v5-private-handoff/v2" in source
         assert "PASS_PENDING_CUSTODY" in source and "FAIL_PENDING_CUSTODY" in source and "CUSTODY_INCOMPLETE" in source
-        assert "testzip()" in source and ".zip.sha256" in source
-        assert "private_handoff.json" in source and "executed_notebook_sha256" in source
+        assert "package_pending_custody" in source and "SAVE VERSION" in source
+        assert "executed_notebook_source" in source and "CUSTODY_ROOT" in source

@@ -277,3 +277,28 @@ print('HISPA_C3_RESULT_JSON='+json.dumps({'decision':decision,'scientific_decisi
 print('SAVE VERSION: preserve the whole private_dataset_root as a versioned private Kaggle Dataset. File links are convenience-only; fresh-clone custody audit precedes any Phase 1 authorization.')'''
         final['source'] = [line + '\n' for line in source.splitlines()]
     path.write_text(json.dumps(existing, indent=1) + '\n', encoding='utf-8')
+
+
+def pending_custody_final(stage: str, label: str, archive: str, decision_name: str, scientific: str, run_id: str, stop: str) -> str:
+    """Final cells never turn a valid scientific decision into a traceback."""
+    return f'''from hispa.artifacts.v5_custody import package_pending_custody
+from IPython.display import FileLink,HTML,display
+relative=RUN_DIRECTORY.relative_to(ROOT).as_posix(); web=REPOSITORY_URL.removesuffix('.git')
+PACKAGED=package_pending_custody(PRIVATE_OUTPUT,CUSTODY_ROOT,archive_filename={archive!r},executed_notebook_source=Path('/kaggle/working/__notebook__.ipynb'),stage={stage!r},run_id={run_id},scientific_decision={scientific},public_evidence_commit=EVIDENCE_COMMIT,public_decision_path=relative,public_decision_sha256=sha256_file(RUN_DIRECTORY/{decision_name!r}))
+display(HTML(f"<a href='{{web}}/commit/{{EVIDENCE_COMMIT}}' target='_blank'>Verified public {label} evidence commit</a><br><a href='{{web}}/tree/{{EVIDENCE_COMMIT}}/{{relative}}' target='_blank'>Public {label} evidence directory</a>"))
+if PACKAGED.get('archive_path'): display(FileLink(PACKAGED['archive_path']))
+if PACKAGED.get('archive_sidecar_path'): display(FileLink(PACKAGED['archive_sidecar_path']))
+decision=('PASS_PENDING_CUSTODY' if {scientific}=='PASS' else 'FAIL_PENDING_CUSTODY') if PACKAGED['custody_complete'] else 'CUSTODY_INCOMPLETE'
+print('HISPA_{label}_RESULT_JSON='+json.dumps({{'decision':decision,'scientific_decision':{scientific},'run_id':{run_id},'public_evidence_commit':EVIDENCE_COMMIT,'public_decision_path':relative,'custody_required':True,**PACKAGED}},sort_keys=True,separators=(',',':')))
+print('SAVE VERSION: preserve the entire private_dataset_root as a versioned private Kaggle Dataset, including payload, ZIP, sidecar, handoff, and executed notebook export. File links are convenience-only. {stop}')'''
+
+
+for name, stage, label, archive, decision_name, scientific, run_id, stop in (
+    ('KAGGLE_V5_COLLECTOR_TRAINING.ipynb','collector_training','C1','hispa-v5-prospective-collector-training.zip','training_decision.json',"RESULT['decision']","RESULT['run_id']",'Fresh-clone custody audit and separate C2 authorization are mandatory; do not run C2.'),
+    ('KAGGLE_V5_COLLECTOR_QUALIFICATION.ipynb','collector_qualification','C2','hispa-v5-prospective-collector-qualification.zip','qualification_decision.json',"AUDITED['decision']",'RUN_DIRECTORY.name','Fresh-clone custody audit and separate C3 authorization are mandatory; do not run C3.'),
+    ('KAGGLE_V5_DATASET_COLLECTION.ipynb','collection','C3','hispa-v5-sr-pg-lift-200.zip','collection_decision.json',"AUDITED['decision']",'RUN_DIRECTORY.name','Fresh-clone custody audit and separate D1 authorization are mandatory; do not run D1.'),
+):
+    path = ROOT / 'notebooks/prospective' / name
+    existing = json.loads(path.read_text(encoding='utf-8'))
+    existing['cells'][-1]['source'] = [line + '\n' for line in pending_custody_final(stage,label,archive,decision_name,scientific,run_id,stop).splitlines()]
+    path.write_text(json.dumps(existing, indent=1) + '\n', encoding='utf-8')
