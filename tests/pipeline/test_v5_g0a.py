@@ -1,0 +1,23 @@
+from __future__ import annotations
+
+import numpy as np
+
+from hispa.evaluation.phase2 import qualify_full_replay, qualify_transition_distribution, ErrorSummary
+
+
+def test_g0a_transition_boundary_is_fail_closed() -> None:
+    self_replay = ErrorSummary(1000, 0.0, 0.0, 0.0, 0.0, 0.0)
+    at_limit = ErrorSummary(1000, 1.0e-5, 1.0e-4, 1.0e-4, 0.0, 0.0)
+    above = ErrorSummary(1000, 1.1e-5, 1.1e-4, 1.1e-4, 0.0, 0.0)
+    contract = {"median_multiplier":2.0,"median_floor":1.0e-5,"q99_multiplier":3.0,"q99_floor":1.0e-4}
+    assert qualify_transition_distribution(at_limit,self_replay,contract)["passed"] is True
+    assert qualify_transition_distribution(above,self_replay,contract)["passed"] is False
+
+
+def test_g0a_full_replay_rejects_nondeterminism() -> None:
+    rows=[{"trajectory_id":f"v{i}","expected_success":True,"success_label_source":"source_dones_terminal",
+           "success_label_recorded":True,"replayed_success":True,"success_repetition_1":True,
+           "success_repetition_2":True,"q99_state_deviation":0.0} for i in range(30)]
+    rows[0]["success_repetition_2"]=False
+    result=qualify_full_replay(rows,0.0,{"success_agreement_count":30,"full_replay_q99_multiplier":3.0,"q99_floor":1.0e-4})
+    assert result["passed"] is False

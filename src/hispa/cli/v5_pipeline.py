@@ -7,6 +7,7 @@ from pathlib import Path
 
 from hispa.cli.result import emit_cli_result
 from hispa.pipeline.v5_d1 import audit_d1_run, run_d1
+from hispa.pipeline.v5_g0a import audit_g0a_run, run_g0a
 
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -23,6 +24,18 @@ def main(argv: list[str] | None = None) -> int:
     d1.add_argument("--private-output", type=Path, required=True)
     d1.add_argument("--run-id")
 
+    parity = sub.add_parser("run-parity")
+    parity.add_argument("--root", type=Path, default=ROOT)
+    parity.add_argument("--d1-run", type=Path, required=True)
+    parity.add_argument("--dataset", type=Path, required=True)
+    parity.add_argument("--private-output", type=Path, required=True)
+    parity.add_argument("--run-id")
+
+    parity_audit = sub.add_parser("audit-parity")
+    parity_audit.add_argument("--root", type=Path, default=ROOT)
+    parity_audit.add_argument("--run-directory", type=Path, required=True)
+    parity_audit.add_argument("--private-output", type=Path)
+
     audit = sub.add_parser("audit-phase1")
     audit.add_argument("--root", type=Path, default=ROOT)
     audit.add_argument("--run-directory", type=Path, required=True)
@@ -37,6 +50,18 @@ def main(argv: list[str] | None = None) -> int:
                 args.dataset.resolve(),
                 args.private_output,
                 run_id=args.run_id,
+            )
+        elif args.command == "run-parity":
+            result = run_g0a(
+                args.root,
+                args.d1_run.resolve(),
+                args.dataset.resolve(),
+                args.private_output,
+                run_id=args.run_id,
+            )
+        elif args.command == "audit-parity":
+            result = audit_g0a_run(
+                args.root, args.run_directory.resolve(), args.private_output
             )
         elif args.command == "audit-phase1":
             result = audit_d1_run(

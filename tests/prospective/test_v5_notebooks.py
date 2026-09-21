@@ -145,3 +145,18 @@ def test_d1_notebook_is_output_free_receipt_bound_and_test_value_safe() -> None:
     assert "test_access_authorized" in source
     assert "v5_kaggle_bootstrap.py" in source
     assert "Do not run G0A" in source
+
+
+def test_g0a_notebook_is_output_free_and_receipt_bound() -> None:
+    path = ROOT / "notebooks/prospective/KAGGLE_V5_G0A_PARITY.ipynb"
+    notebook = json.loads(path.read_text(encoding="utf-8"))
+    code = [cell for cell in notebook["cells"] if cell["cell_type"] == "code"]
+    assert code and all(cell["execution_count"] is None and cell["outputs"] == [] for cell in code)
+    for cell in code:
+        compile("".join(cell["source"]), "KAGGLE_V5_G0A_PARITY.ipynb:cell", "exec")
+    source = "\n".join("".join(cell["source"]) for cell in code)
+    assert "validate_successor_private_input" in source
+    assert "'run-parity'" in source
+    assert "stage='parity'" in source
+    assert "test_access_authorized" in source
+    assert "Do not run G0B yet" in source

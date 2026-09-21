@@ -90,9 +90,13 @@
       "display_name": "Transition parity and replay",
       "cli": "hispa.cli.v5_pipeline run-parity",
       "notebook": "notebooks/prospective/KAGGLE_V5_G0A_PARITY.ipynb",
-      "tests": [],
+      "tests": [
+        "tests/pipeline/test_v5_g0a.py",
+        "tests/prospective/test_v5_notebooks.py",
+        "tests/operator/test_v5_stage_registry.py"
+      ],
       "custody_stage": "parity",
-      "implemented": false,
+      "implemented": true,
       "required_files": [],
       "authorization_key": "parity_authorized",
       "successor": "g0b"
