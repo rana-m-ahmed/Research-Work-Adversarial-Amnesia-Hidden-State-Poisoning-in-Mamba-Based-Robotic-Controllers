@@ -1,0 +1,49 @@
+name: V5 portable CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  portable-qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install portable QA dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev,kaggle]"
+
+      - name: Compile source and tests
+        run: python -m compileall -q src tests scripts
+
+      - name: Validate repository
+        run: python -m hispa.cli.validate_repository
+
+      - name: Run V5 portable tests
+        run: |
+          python -m pytest -q             tests/governance/test_v5_protocol_lock.py             tests/governance/test_v5_execution_roadmap.py             tests/prospective/test_v5_collector.py             tests/prospective/test_v5_notebooks.py             tests/operator/test_v5_stage_registry.py
+
+      - name: Regenerate prospective notebooks deterministically
+        run: |
+          python scripts/generate_v5_execution_reset_notebooks.py
+          git diff --exit-code
+
+      - name: Git whitespace validation
+        run: git diff --check
