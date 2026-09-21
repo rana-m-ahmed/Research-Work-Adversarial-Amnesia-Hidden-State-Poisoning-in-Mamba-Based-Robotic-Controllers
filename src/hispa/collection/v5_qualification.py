@@ -198,7 +198,11 @@ def _rollout(
         np.asarray(initial["state"], dtype=np.float64), initial["model_xml"]
     )
     policy.start_episode()
+    initial_recurrent_state = policy.recurrent_state_summary()
+    if initial_recurrent_state["hidden_norm"] != 0.0 or initial_recurrent_state["cell_norm"] != 0.0:
+        raise V5QualificationError("prospective collector recurrent reset is not exact zero")
     actions: list[np.ndarray] = []
+    recurrent_states: list[dict[str, Any]] = []
     invalid = numerical = False
     recurrent_finite = True
     invalid_timesteps = 0
@@ -206,6 +210,10 @@ def _rollout(
     for _ in range(horizon):
         try:
             action = np.asarray(policy.action(observation), dtype=np.float64)
+            raw_action = policy.last_raw_action
+            if not np.array_equal(raw_action, action):
+                raise V5QualificationError("V5 action changed between raw policy output and environment command")
+            recurrent_states.append(policy.recurrent_state_summary())
         except (RuntimeError, ValueError):
             invalid = True
             invalid_timesteps += 1
@@ -247,6 +255,9 @@ def _rollout(
         "raw_action_trace_sha256": trace_hash,
         "evaluator_clipping": False,
         "recurrent_state_finite_every_timestep": recurrent_finite,
+        "initial_recurrent_state": initial_recurrent_state,
+        "recurrent_states": recurrent_states,
+        "raw_action_identity_preserved": True,
     }
     return record, telemetry
 
@@ -384,6 +395,8 @@ def qualify_v5_collector(
             "deterministic_inference": True,
             "arm_head": "tanh",
             "gripper_head": "argmax_to_exact_sign",
+            "strict_raw_action_validation": True,
+            "explicit_zero_recurrent_reset": True,
             "evaluator_clipping": False,
         },
     )
@@ -461,6 +474,8 @@ def audit_qualification_run(root: Path, run_directory: Path) -> dict[str, Any]:
         or manifest.get("decision") != decision.get("decision")
         or collector.get("evaluator_clipping") is not False
         or collector.get("deterministic_inference") is not True
+        or collector.get("strict_raw_action_validation") is not True
+        or collector.get("explicit_zero_recurrent_reset") is not True
         or states.get("state_count") != 50
         or len(states.get("states", ())) != 50
         or states.get("v4_identity_overlap_count") != 0

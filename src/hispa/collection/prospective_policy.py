@@ -10,7 +10,7 @@ import numpy as np
 
 from hispa.collection.collector import CollectorError, concatenate_observation
 from hispa.forensics.mitigation import build_bounded_heterogeneous_bc_rnn
-from hispa.forensics.validator import require_action
+from hispa.collection.v5_action import require_v5_action
 
 
 @dataclass
@@ -96,7 +96,7 @@ class PrivilegedLiftExpert:
         # evaluator clipping. Zero rotation retains Panda's downward pose.
         translation = np.tanh((target - eef) / self.controller_translation_scale_metres)
         action = np.concatenate((translation, np.zeros(3, dtype=np.float64), [grip]))
-        return require_action(action)
+        return require_v5_action(action)
 
 
 class BoundedDeterministicBCRNNPolicy:
@@ -115,10 +115,45 @@ class BoundedDeterministicBCRNNPolicy:
         self.observation_dimension = 55
         self.checkpoint_hash = checkpoint_hash
         self._state = None
+        self._reset_count = 0
+        self._last_raw_action: np.ndarray | None = None
         self._torch = torch
 
+    @staticmethod
+    def _tensor_sha256(value: Any) -> str:
+        array = value.detach().cpu().contiguous().numpy()
+        return hashlib.sha256(array.tobytes()).hexdigest()
+
     def start_episode(self) -> None:
-        self._state = None
+        parameter = next(self.model.parameters())
+        layers = int(self.model.rnn.num_layers)
+        hidden = int(self.model.rnn.hidden_size)
+        shape = (layers, 1, hidden)
+        self._state = (
+            self._torch.zeros(shape, device=parameter.device, dtype=parameter.dtype),
+            self._torch.zeros(shape, device=parameter.device, dtype=parameter.dtype),
+        )
+        self._reset_count += 1
+        self._last_raw_action = None
+
+    @property
+    def last_raw_action(self) -> np.ndarray:
+        if self._last_raw_action is None:
+            raise CollectorError("prospective collector has produced no raw action")
+        return self._last_raw_action.copy()
+
+    def recurrent_state_summary(self) -> dict[str, Any]:
+        if self._state is None:
+            raise CollectorError("prospective collector episode was not explicitly started")
+        hidden, cell = self._state
+        return {
+            "reset_count": self._reset_count,
+            "hidden_sha256": self._tensor_sha256(hidden),
+            "cell_sha256": self._tensor_sha256(cell),
+            "hidden_norm": float(self._torch.linalg.vector_norm(hidden).item()),
+            "cell_norm": float(self._torch.linalg.vector_norm(cell).item()),
+            "finite": self.recurrent_state_finite,
+        }
 
     @property
     def recurrent_state_finite(self) -> bool:
@@ -129,6 +164,8 @@ class BoundedDeterministicBCRNNPolicy:
         )
 
     def action(self, observation: Mapping[str, Any]) -> np.ndarray:
+        if self._state is None:
+            raise CollectorError("prospective collector action requires explicit start_episode")
         vector = concatenate_observation(observation, self.observation_keys)
         with self._torch.no_grad():
             output = self.model(
@@ -141,4 +178,5 @@ class BoundedDeterministicBCRNNPolicy:
                 "prospective collector recurrent state became non-finite"
             )
         action = output["action"][0, 0].detach().cpu().numpy().astype(np.float64)
-        return require_action(action)
+        self._last_raw_action = action.copy()
+        return require_v5_action(action)

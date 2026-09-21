@@ -15,6 +15,7 @@ from hispa.artifacts.v5_custody import (
     validate_public_custody_receipt,
 )
 from hispa.collection.collector_qualification import qualify_prospective_collector
+from hispa.collection.v5_action import V5ActionError, require_v5_action
 from hispa.collection.v5_collection import _collection_seeds
 from hispa.governance import v5_delivery
 from hispa.training.prospective_collector import (
@@ -160,6 +161,16 @@ def test_training_data_rejects_non_categorical_gripper(
     contract = v5_data.inspect_candidate_dataset(dataset, manifest)
     with pytest.raises(v5_data.V5DataError, match="bounded action support"):
         v5_data.HDF5SequenceDataset(contract, contract.split["train"], role="train")
+
+
+
+def test_v5_action_validator_rejects_repairable_but_nonexact_commands() -> None:
+    valid = np.asarray([0.0, 0.25, -0.5, 1.0, -1.0, 0.1, 1.0], dtype=np.float64)
+    assert np.array_equal(require_v5_action(valid), valid)
+    with pytest.raises(V5ActionError, match="gripper"):
+        require_v5_action(np.asarray([0.0] * 6 + [0.2], dtype=np.float64))
+    with pytest.raises(V5ActionError, match="arm"):
+        require_v5_action(np.asarray([1.001] + [0.0] * 5 + [1.0], dtype=np.float64))
 
 
 def _qualification_records(successes: int = 45) -> list[dict[str, object]]:
