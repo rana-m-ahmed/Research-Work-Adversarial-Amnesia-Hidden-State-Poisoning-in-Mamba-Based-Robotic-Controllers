@@ -105,9 +105,13 @@
       "display_name": "Deterministic reference qualification",
       "cli": "hispa.cli.v5_pipeline run-reference",
       "notebook": "notebooks/prospective/KAGGLE_V5_G0B_REFERENCE.ipynb",
-      "tests": [],
+      "tests": [
+        "tests/pipeline/test_v5_g0b.py",
+        "tests/prospective/test_v5_notebooks.py",
+        "tests/operator/test_v5_stage_registry.py"
+      ],
       "custody_stage": "reference",
-      "implemented": false,
+      "implemented": true,
       "required_files": [],
       "authorization_key": "reference_authorized",
       "successor": "g1"

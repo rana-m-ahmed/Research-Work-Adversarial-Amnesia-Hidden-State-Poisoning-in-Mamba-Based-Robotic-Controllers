@@ -8,6 +8,7 @@ from pathlib import Path
 from hispa.cli.result import emit_cli_result
 from hispa.pipeline.v5_d1 import audit_d1_run, run_d1
 from hispa.pipeline.v5_g0a import audit_g0a_run, run_g0a
+from hispa.pipeline.v5_g0b import audit_g0b_run, run_g0b
 
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -30,6 +31,20 @@ def main(argv: list[str] | None = None) -> int:
     parity.add_argument("--dataset", type=Path, required=True)
     parity.add_argument("--private-output", type=Path, required=True)
     parity.add_argument("--run-id")
+
+    reference = sub.add_parser("run-reference")
+    reference.add_argument("--root", type=Path, default=ROOT)
+    reference.add_argument("--g0a-run", type=Path, required=True)
+    reference.add_argument("--d1-run", type=Path, required=True)
+    reference.add_argument("--dataset", type=Path, required=True)
+    reference.add_argument("--private-output", type=Path, required=True)
+    reference.add_argument("--run-id")
+    reference.add_argument("--device", default="cuda")
+
+    reference_audit = sub.add_parser("audit-reference")
+    reference_audit.add_argument("--root", type=Path, default=ROOT)
+    reference_audit.add_argument("--run-directory", type=Path, required=True)
+    reference_audit.add_argument("--private-output", type=Path)
 
     parity_audit = sub.add_parser("audit-parity")
     parity_audit.add_argument("--root", type=Path, default=ROOT)
@@ -59,6 +74,14 @@ def main(argv: list[str] | None = None) -> int:
                 args.private_output,
                 run_id=args.run_id,
             )
+        elif args.command == "run-reference":
+            result = run_g0b(
+                args.root, args.g0a_run.resolve(), args.d1_run.resolve(),
+                args.dataset.resolve(), args.private_output,
+                run_id=args.run_id, device=args.device,
+            )
+        elif args.command == "audit-reference":
+            result = audit_g0b_run(args.root, args.run_directory.resolve(), args.private_output)
         elif args.command == "audit-parity":
             result = audit_g0a_run(
                 args.root, args.run_directory.resolve(), args.private_output
