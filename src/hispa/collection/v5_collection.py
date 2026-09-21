@@ -164,7 +164,9 @@ def collect_v5_dataset(
     )
     ledger = AttemptLedger(run.directory / "collection_attempt_ledger.csv")
     adapter = RobosuiteAdapter.build(
-        contract.environment_metadata, observation_keys=contract.observation_keys
+        contract.environment_metadata,
+        observation_keys=contract.observation_keys,
+        expected_lite_physics=True,
     )
     trajectory_paths: dict[str, Path] = {}
     controller_hash = ""
@@ -196,10 +198,18 @@ def collect_v5_dataset(
             output_paths: list[str] = []
             output_hashes: dict[str, str] = {}
             try:
-                validate_trajectory(
+                trajectory_summary = validate_trajectory(
                     outcome.trajectory,
                     expected_observation_keys=contract.observation_keys,
                 )
+                if (
+                    trajectory_summary.get("integration_state_present") is not True
+                    or outcome.trajectory.integration_state_spec
+                    != "mjSTATE_INTEGRATION"
+                ):
+                    raise TrajectoryContractError(
+                        "V5 collection requires complete MuJoCo integration state"
+                    )
                 trajectory_path = trajectory_root / f"{attempt_id}.hdf5"
                 written = write_trajectory(trajectory_path, outcome.trajectory)
                 relative = trajectory_path.relative_to(private_output).as_posix()
@@ -319,6 +329,9 @@ def collect_v5_dataset(
             "controller_hash": controller_hash,
             "schema_hash": contract.schema_hash,
             "evaluator_clipping": False,
+            "lite_physics": True,
+            "full_integration_state": True,
+            "integration_state_spec": "mjSTATE_INTEGRATION",
         },
     )
     run.write_json("dataset_manifest.json", dataset_manifest)
@@ -379,6 +392,9 @@ def audit_collection_run(
         or decision.get("locked_test_values_accessed") is not False
         or decision.get("evaluator_clipping") is not False
         or binding.get("evaluator_clipping") is not False
+        or binding.get("lite_physics") is not True
+        or binding.get("full_integration_state") is not True
+        or binding.get("integration_state_spec") != "mjSTATE_INTEGRATION"
     ):
         raise V5ArtifactError(
             "collection evidence violates its capped append-only contract"

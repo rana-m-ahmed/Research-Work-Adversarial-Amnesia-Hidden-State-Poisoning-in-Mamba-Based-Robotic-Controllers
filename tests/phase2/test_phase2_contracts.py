@@ -188,7 +188,55 @@ def test_adapter_does_not_forward_reset_seed_to_lift_constructor(
     )
     assert "seed" not in captured
     assert captured["control_freq"] == 20
+    assert "lite_physics" not in captured
     assert adapter.pending_reset_seed == 123
+
+
+
+def test_v5_adapter_explicitly_locks_lite_physics(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured: dict[str, object] = {}
+
+    class PinnedWrapper:
+        __module__ = "robomimic.envs.env_robosuite"
+
+        def __init__(self, **kwargs: object) -> None:
+            captured.update(kwargs)
+            self.env = SimpleNamespace(
+                lite_physics=kwargs.get("lite_physics"),
+                robots=[SimpleNamespace(gripper=SimpleNamespace(speed=0.2))],
+            )
+
+        def step(self, _: object) -> None: pass
+        def reset_to(self, _: object) -> None: pass
+        def close(self) -> None: pass
+
+    monkeypatch.setattr(
+        "hispa.environment.phase2.initialize_robomimic_observation_registry",
+        lambda _: {},
+    )
+    monkeypatch.setattr(
+        "hispa.environment.phase2.importlib.import_module",
+        lambda _: SimpleNamespace(EnvRobosuite=PinnedWrapper),
+    )
+    adapter = RobosuiteAdapter.build(
+        {"env_name": "Lift", "env_kwargs": {"control_freq": 20}},
+        observation_keys=("robot0_joint_pos",),
+        expected_lite_physics=True,
+    )
+    assert captured["lite_physics"] is True
+    assert adapter.environment.env.lite_physics is True
+
+    with pytest.raises(Phase2RuntimeError, match="lite_physics"):
+        RobosuiteAdapter.build(
+            {
+                "env_name": "Lift",
+                "env_kwargs": {"control_freq": 20, "lite_physics": False},
+            },
+            observation_keys=("robot0_joint_pos",),
+            expected_lite_physics=True,
+        )
 
 
 def test_adapter_applies_one_shot_reset_seed_without_leaking_global_rng() -> None:

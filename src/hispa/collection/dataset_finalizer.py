@@ -85,6 +85,29 @@ def _write_dataset(
                     group.create_dataset("actions", data=actions, track_times=False)
                     group.create_dataset("next_states", data=source["next_states"][...], track_times=False)
                     group.create_dataset("terminal_state", data=full_states[-1], track_times=False)
+                    if "integration_states" in source:
+                        integration = source["integration_states"][...]
+                        group.attrs["integration_state_spec"] = source.attrs["integration_state_spec"]
+                        group.create_dataset(
+                            "initial_integration_state",
+                            data=integration[0],
+                            track_times=False,
+                        )
+                        group.create_dataset(
+                            "integration_states",
+                            data=integration[:-1],
+                            track_times=False,
+                        )
+                        group.create_dataset(
+                            "next_integration_states",
+                            data=integration[1:],
+                            track_times=False,
+                        )
+                        group.create_dataset(
+                            "terminal_integration_state",
+                            data=integration[-1],
+                            track_times=False,
+                        )
                     group.create_dataset("derived_observations", data=source["derived_observations"][:-1], track_times=False)
                     group.create_dataset("next_derived_observations", data=source["derived_observations"][1:], track_times=False)
                     dones = [False] * len(actions)

@@ -343,6 +343,7 @@ class RobosuiteAdapter:
         observation_keys: tuple[str, ...],
         seed: int | None = None,
         enable_legacy_panda_xml_assets: bool = False,
+        expected_lite_physics: bool | None = None,
     ) -> "RobosuiteAdapter":
         initialize_robomimic_observation_registry(observation_keys)
         module = importlib.import_module("robomimic.envs.env_robosuite")
@@ -355,6 +356,21 @@ class RobosuiteAdapter:
                     or not 0 <= int(seed) <= np.iinfo(np.uint32).max):
                 raise Phase2RuntimeError("reset seed must be an unsigned 32-bit integer")
         construction_kwargs = dict(env_kwargs)
+        if expected_lite_physics is not None:
+            declared_lite_physics = construction_kwargs.get("lite_physics")
+            if (
+                declared_lite_physics is not None
+                and type(declared_lite_physics) is not bool
+            ):
+                raise Phase2RuntimeError("lite_physics must be an explicit boolean")
+            if (
+                declared_lite_physics is not None
+                and declared_lite_physics is not expected_lite_physics
+            ):
+                raise Phase2RuntimeError(
+                    "environment metadata conflicts with the V5 lite_physics lock"
+                )
+            construction_kwargs["lite_physics"] = expected_lite_physics
         environment = module.EnvRobosuite(
             env_name=env_name,
             render=False,
@@ -365,6 +381,15 @@ class RobosuiteAdapter:
         )
         require_real_environment(environment)
         base = getattr(environment, "env", environment)
+        if (
+            expected_lite_physics is not None
+            and bool(getattr(base, "lite_physics", not expected_lite_physics))
+            is not expected_lite_physics
+        ):
+            environment.close()
+            raise Phase2RuntimeError(
+                "constructed environment violates the V5 lite_physics lock"
+            )
         grippers = base.robots[0].gripper
         gripper = grippers.get("right") if isinstance(grippers, dict) else grippers
         compatibility: dict[str, Any] | None = None
@@ -563,6 +588,60 @@ class RobosuiteAdapter:
             raise Phase2RuntimeError("simulator returned non-finite state")
         return value
 
+    def integration_state(self) -> np.ndarray:
+        """Capture MuJoCo's complete integration state for exact continuation."""
+        import mujoco
+
+        base = getattr(self.environment, "env", self.environment)
+        model = getattr(base.sim.model, "_model", None)
+        data = getattr(base.sim.data, "_data", None)
+        if model is None or data is None:
+            raise Phase2RuntimeError(
+                "MuJoCo integration-state pointers are unavailable"
+            )
+        spec = mujoco.mjtState.mjSTATE_INTEGRATION
+        size = int(mujoco.mj_stateSize(model, spec))
+        if size <= 0:
+            raise Phase2RuntimeError("MuJoCo integration-state size is invalid")
+        value = np.empty(size, dtype=np.float64)
+        mujoco.mj_getState(model, data, value, spec)
+        if not np.isfinite(value).all():
+            raise Phase2RuntimeError("MuJoCo integration state is non-finite")
+        return value
+
+    def restore_with_integration_state(
+        self,
+        state: np.ndarray,
+        integration_state: np.ndarray,
+        model_xml: str | None,
+    ) -> dict[str, np.ndarray]:
+        """Restore compact compatibility state, then the complete integration state."""
+        import mujoco
+
+        self.observation_from_state(state, model_xml)
+        base = getattr(self.environment, "env", self.environment)
+        model = getattr(base.sim.model, "_model", None)
+        data = getattr(base.sim.data, "_data", None)
+        if model is None or data is None:
+            raise Phase2RuntimeError(
+                "MuJoCo integration-state pointers are unavailable during restore"
+            )
+        spec = mujoco.mjtState.mjSTATE_INTEGRATION
+        expected = int(mujoco.mj_stateSize(model, spec))
+        value = np.asarray(integration_state, dtype=np.float64).reshape(-1)
+        if value.size != expected or not np.isfinite(value).all():
+            raise Phase2RuntimeError(
+                "recorded MuJoCo integration state has the wrong size or non-finite values"
+            )
+        mujoco.mj_setState(model, data, value, spec)
+        base.sim.forward()
+        observation = self.environment.get_observation()
+        if not isinstance(observation, Mapping):
+            raise Phase2RuntimeError(
+                "runtime full-state restore did not return an observation mapping"
+            )
+        return self._complete_observation(observation)
+
     def success(self) -> bool:
         value = self.environment.is_success()
         if isinstance(value, dict):
@@ -606,12 +685,19 @@ def capture_controller_contract(adapter: RobosuiteAdapter) -> dict[str, Any]:
         "model_timestep": getattr(base, "model_timestep", None),
         "control_timestep": getattr(base, "control_timestep", None),
         "hard_reset": bool(getattr(base, "hard_reset", False)),
+        "lite_physics": bool(getattr(base, "lite_physics", False)),
         "gripper_speed": float(speed),
         "actuator_control_limits": np.asarray(model.actuator_ctrlrange).tolist(),
         "policy_action_low": action_low.tolist(), "policy_action_high": action_high.tolist(),
         "reset_initial_joint_position": np.asarray(robot.init_qpos).tolist(),
         "gripper_rotation_offset": np.asarray(gripper.rotation_offset).tolist(),
-        "state_layout": {"nq": int(model.nq), "nv": int(model.nv), "flattened_dimension": int(adapter.sim_state().size)},
+        "state_layout": {
+            "nq": int(model.nq),
+            "nv": int(model.nv),
+            "flattened_dimension": int(adapter.sim_state().size),
+            "integration_state_spec": "mjSTATE_INTEGRATION",
+            "integration_state_dimension": int(adapter.integration_state().size),
+        },
         "source_hashes": _source_hashes(base, robot, robot.robot_model, controller, gripper, *objects),
         "success_detector": f"{type(base).__module__}.{type(base).__qualname__}._check_success",
     }

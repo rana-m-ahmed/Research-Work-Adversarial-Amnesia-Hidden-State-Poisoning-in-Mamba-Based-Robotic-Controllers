@@ -430,6 +430,7 @@ def execute_attempt(
     xml_hash = hashlib.sha256(xml.encode()).hexdigest()
     policy.start_episode()
     states = [adapter.sim_state()]
+    integration_states = [adapter.integration_state()]
     raw_rows = {
         key: [_raw_components(observation, policy.observation_keys)[key]]
         for key in policy.observation_keys
@@ -455,6 +456,7 @@ def execute_attempt(
             raise CollectorError("runtime step did not return an observation mapping")
         actions.append(action.copy())
         states.append(adapter.sim_state())
+        integration_states.append(adapter.integration_state())
         components = _raw_components(observation, policy.observation_keys)
         for key, value in components.items():
             raw_rows[key].append(value)
@@ -463,6 +465,7 @@ def execute_attempt(
             termination = "success"
             break
     state_array = np.asarray(states, dtype=np.float64)
+    integration_state_array = np.asarray(integration_states, dtype=np.float64)
     action_array = np.asarray(actions, dtype=np.float64).reshape((-1, 7))
     trajectory = Trajectory(
         trajectory_id=trajectory_id,
@@ -487,6 +490,9 @@ def execute_attempt(
         metadata={
             "collector_checkpoint_hash": policy.checkpoint_hash,
             "evaluator_clipping": False,
+            "full_integration_state_recorded": True,
         },
+        integration_states=integration_state_array,
+        integration_state_spec="mjSTATE_INTEGRATION",
     )
     return AttemptOutcome(trajectory, termination, numerical_failure, invalid_action, 0)

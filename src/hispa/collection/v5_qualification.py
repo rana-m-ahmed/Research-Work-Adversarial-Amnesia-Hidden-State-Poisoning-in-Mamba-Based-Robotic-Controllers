@@ -134,7 +134,10 @@ def _fresh_states(
     public: list[dict[str, Any]] = []
     for index, seed in enumerate(seeds):
         adapter = RobosuiteAdapter.build(
-            environment_metadata, observation_keys=observation_keys, seed=seed
+            environment_metadata,
+            observation_keys=observation_keys,
+            seed=seed,
+            expected_lite_physics=True,
         )
         try:
             require_real_environment(adapter.environment)
@@ -357,6 +360,7 @@ def qualify_v5_collector(
     adapter = RobosuiteAdapter.build(
         data_contract.environment_metadata,
         observation_keys=data_contract.observation_keys,
+        expected_lite_physics=True,
     )
     try:
         require_real_environment(adapter.environment)

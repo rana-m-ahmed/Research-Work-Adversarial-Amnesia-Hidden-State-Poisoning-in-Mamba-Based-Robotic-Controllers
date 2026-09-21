@@ -36,6 +36,8 @@ class Trajectory:
     model_xml_hash: str
     control_frequency_hz: int
     metadata: Mapping[str, Any]
+    integration_states: np.ndarray | None = None
+    integration_state_spec: str | None = None
 
 
 def validate_trajectory(
@@ -60,6 +62,26 @@ def validate_trajectory(
     if actions.shape[1] != expected_action_dimension or states.shape[1] != expected_state_dimension:
         raise TrajectoryContractError("trajectory action or state dimension changed")
     arrays = [states, actions, next_states, initial, derived, *trajectory.raw_observations.values()]
+    integration = (
+        None
+        if trajectory.integration_states is None
+        else np.asarray(trajectory.integration_states)
+    )
+    if (integration is None) != (trajectory.integration_state_spec is None):
+        raise TrajectoryContractError(
+            "integration-state data and specification must be present together"
+        )
+    if integration is not None:
+        if (
+            trajectory.integration_state_spec != "mjSTATE_INTEGRATION"
+            or integration.ndim != 2
+            or len(integration) != len(states)
+            or integration.shape[1] <= 0
+        ):
+            raise TrajectoryContractError(
+                "MuJoCo integration-state trajectory shape or specification changed"
+            )
+        arrays.append(integration)
     if any(not np.isfinite(np.asarray(value)).all() for value in arrays):
         raise TrajectoryContractError("trajectory contains a non-finite value")
     if next_states.shape != states[1:].shape or not np.array_equal(next_states, states[1:]):
@@ -103,6 +125,9 @@ def validate_trajectory(
         "observation_shape": list(derived.shape),
         "finite": True,
         "aligned": True,
+        "integration_state_present": integration is not None,
+        "integration_state_shape": None if integration is None else list(integration.shape),
+        "integration_state_spec": trajectory.integration_state_spec,
     }
 
 
@@ -120,7 +145,11 @@ def write_trajectory(path: Path, trajectory: Trajectory) -> dict[str, Any]:
     temporary = Path(temporary_name)
     try:
         with h5py.File(temporary, "w", libver="earliest", track_order=True) as handle:
-            handle.attrs["schema_version"] = "route-b-trajectory/v1"
+            handle.attrs["schema_version"] = (
+                "route-b-trajectory/v2"
+                if trajectory.integration_states is not None
+                else "route-b-trajectory/v1"
+            )
             handle.attrs["trajectory_id"] = trajectory.trajectory_id
             handle.attrs["attempt_id"] = trajectory.attempt_id
             handle.attrs["success"] = bool(trajectory.success)
@@ -136,6 +165,13 @@ def write_trajectory(path: Path, trajectory: Trajectory) -> dict[str, Any]:
             handle.create_dataset("states", data=np.asarray(trajectory.states), track_times=False)
             handle.create_dataset("actions", data=np.asarray(trajectory.actions), track_times=False)
             handle.create_dataset("next_states", data=np.asarray(trajectory.next_states), track_times=False)
+            if trajectory.integration_states is not None:
+                handle.attrs["integration_state_spec"] = trajectory.integration_state_spec
+                handle.create_dataset(
+                    "integration_states",
+                    data=np.asarray(trajectory.integration_states),
+                    track_times=False,
+                )
             handle.create_dataset("derived_observations", data=np.asarray(trajectory.derived_observations), track_times=False)
             raw = handle.create_group("raw_observations", track_order=True)
             for key in trajectory.observation_keys:
@@ -172,5 +208,15 @@ def inspect_trajectory(path: Path) -> dict[str, Any]:
             model_xml_hash=str(handle.attrs["model_xml_hash"]),
             control_frequency_hz=int(handle.attrs["control_frequency_hz"]),
             metadata=json.loads(handle.attrs["metadata"]),
+            integration_states=(
+                handle["integration_states"][...]
+                if "integration_states" in handle
+                else None
+            ),
+            integration_state_spec=(
+                str(handle.attrs["integration_state_spec"])
+                if "integration_state_spec" in handle.attrs
+                else None
+            ),
         )
     return validate_trajectory(trajectory) | {"path": str(path), "sha256": sha256_file(path), "success": trajectory.success}
