@@ -31,6 +31,9 @@ def deliver_evidence(root: Path, *, stage: str, run_directory: Path,
         elif stage == 'reference':
             from hispa.pipeline.v5_g0b import audit_g0b_run
             audited = audit_g0b_run(root, run_directory, private_output)
+        elif stage == 'g1':
+            from hispa.pipeline.v5_g1 import audit_g1_run
+            audited = audit_g1_run(root, run_directory, private_output)
         else:
             raise ValueError('unsupported notebook delivery stage')
     except Exception as error:

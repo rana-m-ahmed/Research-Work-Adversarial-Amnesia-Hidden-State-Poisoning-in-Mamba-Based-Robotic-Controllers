@@ -176,3 +176,18 @@ def test_g0b_notebook_is_output_free_bounded_and_deterministic() -> None:
     assert "stage='reference'" in source
     assert "test_access_authorized" in source
     assert "separate G0/G1 authorization" in source
+
+
+def test_g1_notebook_is_output_free_and_pins_official_mamba() -> None:
+    path = ROOT / "notebooks/prospective/KAGGLE_V5_G1_MAMBA_FIDELITY.ipynb"
+    notebook = json.loads(path.read_text(encoding="utf-8"))
+    code = [cell for cell in notebook["cells"] if cell["cell_type"] == "code"]
+    assert code and all(cell["execution_count"] is None and cell["outputs"] == [] for cell in code)
+    for cell in code:
+        compile("".join(cell["source"]), "KAGGLE_V5_G1_MAMBA_FIDELITY.ipynb:cell", "exec")
+    source = "\n".join("".join(cell["source"]) for cell in code)
+    assert "a07faffa36a7b89e754b5de972418475bcdd77b6" in source
+    assert "'run-g1'" in source
+    assert "stage='g1'" in source
+    assert "test_access_authorized" in source
+    assert "separate mamba-training authorization" in source

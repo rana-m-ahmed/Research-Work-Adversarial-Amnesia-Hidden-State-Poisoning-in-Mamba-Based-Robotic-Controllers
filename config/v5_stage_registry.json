@@ -120,9 +120,13 @@
       "display_name": "Mamba recurrence fidelity",
       "cli": "hispa.cli.v5_pipeline run-g1",
       "notebook": "notebooks/prospective/KAGGLE_V5_G1_MAMBA_FIDELITY.ipynb",
-      "tests": [],
+      "tests": [
+        "tests/pipeline/test_v5_g1.py",
+        "tests/prospective/test_v5_notebooks.py",
+        "tests/operator/test_v5_stage_registry.py"
+      ],
       "custody_stage": "g1",
-      "implemented": false,
+      "implemented": true,
       "required_files": [],
       "authorization_key": "g1_authorized",
       "successor": "g2"
