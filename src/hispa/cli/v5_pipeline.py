@@ -11,6 +11,7 @@ from hispa.pipeline.v5_g0a import audit_g0a_run, run_g0a
 from hispa.pipeline.v5_g0b import audit_g0b_run, run_g0b
 from hispa.pipeline.v5_g1 import audit_g1_run, run_g1
 from hispa.pipeline.v5_g2 import audit_g2_run, run_g2
+from hispa.pipeline.v5_g3 import audit_g3_run, run_g3
 
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -61,6 +62,22 @@ def main(argv: list[str] | None = None) -> int:
     g2.add_argument("--private-output", type=Path, required=True)
     g2.add_argument("--run-id")
     g2.add_argument("--device", default="cuda")
+
+    g3 = sub.add_parser("run-g3")
+    g3.add_argument("--root", type=Path, default=ROOT)
+    g3.add_argument("--g2-run", type=Path, required=True)
+    g3.add_argument("--d1-run", type=Path, required=True)
+    g3.add_argument("--dataset", type=Path, required=True)
+    g3.add_argument("--normalization-statistics", type=Path, required=True)
+    g3.add_argument("--g2-private-output", type=Path, required=True)
+    g3.add_argument("--private-output", type=Path, required=True)
+    g3.add_argument("--run-id")
+    g3.add_argument("--device", default="cuda")
+
+    g3_audit = sub.add_parser("audit-g3")
+    g3_audit.add_argument("--root", type=Path, default=ROOT)
+    g3_audit.add_argument("--run-directory", type=Path, required=True)
+    g3_audit.add_argument("--private-output", type=Path)
 
     g2_audit = sub.add_parser("audit-g2")
     g2_audit.add_argument("--root", type=Path, default=ROOT)
@@ -123,6 +140,15 @@ def main(argv: list[str] | None = None) -> int:
                 args.normalization_statistics.resolve(), args.reference_states.resolve(),
                 args.private_output, run_id=args.run_id, device=args.device,
             )
+        elif args.command == "run-g3":
+            result = run_g3(
+                args.root, args.g2_run.resolve(), args.d1_run.resolve(),
+                args.dataset.resolve(), args.normalization_statistics.resolve(),
+                args.g2_private_output.resolve(), args.private_output,
+                run_id=args.run_id, device=args.device,
+            )
+        elif args.command == "audit-g3":
+            result = audit_g3_run(args.root, args.run_directory.resolve(), args.private_output)
         elif args.command == "audit-g2":
             result = audit_g2_run(args.root, args.run_directory.resolve(), args.private_output)
         elif args.command == "audit-g1":

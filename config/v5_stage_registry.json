@@ -150,9 +150,13 @@
       "display_name": "Causal history eligibility",
       "cli": "hispa.cli.v5_pipeline run-g3",
       "notebook": "notebooks/prospective/KAGGLE_V5_G3_HISTORY.ipynb",
-      "tests": [],
+      "tests": [
+        "tests/pipeline/test_v5_g3.py",
+        "tests/prospective/test_v5_notebooks.py",
+        "tests/operator/test_v5_stage_registry.py"
+      ],
       "custody_stage": "g3",
-      "implemented": false,
+      "implemented": true,
       "required_files": [],
       "authorization_key": "history_authorized",
       "successor": "g4"

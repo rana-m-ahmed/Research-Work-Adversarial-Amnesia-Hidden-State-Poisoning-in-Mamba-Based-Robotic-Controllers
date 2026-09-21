@@ -23,8 +23,8 @@ ROOT = Path(__file__).resolve().parents[2]
 def test_stage_registry_is_single_ordered_route_contract() -> None:
     registry = load_stage_registry(ROOT)
     assert tuple(registry) == EXPECTED_STAGES
-    assert all(registry[name].implemented for name in ("c0", "c1", "c2", "c3", "d1", "g0a", "g0b", "g1", "g2"))
-    assert all(not registry[name].implemented for name in ("g3", "g4"))
+    assert all(registry[name].implemented for name in ("c0", "c1", "c2", "c3", "d1", "g0a", "g0b", "g1", "g2", "g3"))
+    assert all(not registry[name].implemented for name in ("g4",))
     assert registry["c3"].successor == "d1"
     assert registry["g4"].successor is None
 
