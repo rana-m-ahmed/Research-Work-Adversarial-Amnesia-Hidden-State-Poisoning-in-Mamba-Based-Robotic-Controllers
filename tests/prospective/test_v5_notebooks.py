@@ -59,6 +59,8 @@ def test_v5_notebook_is_output_free_self_contained_and_pushes_only_its_stage(
     assert "FileLink" in source and "test_access_authorized" in source
     assert "attest_execution_runtime" in source
     assert "reconcile_runtime_package_hashes" not in source
+    assert "v5_kaggle_bootstrap.py" in source
+    assert "[kaggle,dev]" not in source
     if name == "KAGGLE_V5_COLLECTOR_TRAINING.ipynb":
         assert "scientific_child_environment" in source
         assert "env=scientific_child_environment()" in source
