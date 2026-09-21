@@ -1,0 +1,152 @@
+{
+  "schema_version": "hispa-v5-stage-registry/v1",
+  "stages": {
+    "c0": {
+      "display_name": "Execution runtime baseline",
+      "cli": "hispa.cli.v5_runtime",
+      "notebook": "notebooks/prospective/KAGGLE_V5_RUNTIME_BASELINE.ipynb",
+      "tests": [
+        "tests/governance/test_v5_protocol_lock.py",
+        "tests/governance/test_v5_execution_roadmap.py",
+        "tests/prospective/test_v5_collector.py",
+        "tests/prospective/test_v5_notebooks.py"
+      ],
+      "custody_stage": null,
+      "implemented": true,
+      "required_files": [],
+      "authorization_key": null,
+      "successor": "c1"
+    },
+    "c1": {
+      "display_name": "Collector training",
+      "cli": "hispa.cli.v5_collector train",
+      "notebook": "notebooks/prospective/KAGGLE_V5_COLLECTOR_TRAINING.ipynb",
+      "tests": [
+        "tests/governance/test_v5_protocol_lock.py",
+        "tests/governance/test_v5_execution_roadmap.py",
+        "tests/prospective/test_v5_collector.py",
+        "tests/prospective/test_v5_notebooks.py"
+      ],
+      "custody_stage": "collector_training",
+      "implemented": true,
+      "required_files": [
+        "governance/v5/execution_runtime_attestation.json"
+      ],
+      "authorization_key": "collector_training_authorized",
+      "successor": "c2"
+    },
+    "c2": {
+      "display_name": "Collector qualification",
+      "cli": "hispa.cli.v5_collector qualify",
+      "notebook": "notebooks/prospective/KAGGLE_V5_COLLECTOR_QUALIFICATION.ipynb",
+      "tests": [
+        "tests/governance/test_v5_protocol_lock.py",
+        "tests/governance/test_v5_execution_roadmap.py",
+        "tests/prospective/test_v5_collector.py",
+        "tests/prospective/test_v5_notebooks.py"
+      ],
+      "custody_stage": "collector_qualification",
+      "implemented": true,
+      "required_files": [
+        "governance/v5/execution_runtime_attestation.json"
+      ],
+      "authorization_key": "collector_qualification_authorized",
+      "successor": "c3"
+    },
+    "c3": {
+      "display_name": "Same-runtime dataset collection",
+      "cli": "hispa.cli.v5_collector collect",
+      "notebook": "notebooks/prospective/KAGGLE_V5_DATASET_COLLECTION.ipynb",
+      "tests": [
+        "tests/governance/test_v5_protocol_lock.py",
+        "tests/governance/test_v5_execution_roadmap.py",
+        "tests/prospective/test_v5_collector.py",
+        "tests/prospective/test_v5_notebooks.py"
+      ],
+      "custody_stage": "collection",
+      "implemented": true,
+      "required_files": [
+        "governance/v5/execution_runtime_attestation.json"
+      ],
+      "authorization_key": "collection_authorized",
+      "successor": "d1"
+    },
+    "d1": {
+      "display_name": "Double derivation and fresh Phase 1",
+      "cli": "hispa.cli.v5_pipeline derive-phase1",
+      "notebook": "notebooks/prospective/KAGGLE_V5_D1_PHASE1.ipynb",
+      "tests": [],
+      "custody_stage": "phase1",
+      "implemented": false,
+      "required_files": [],
+      "authorization_key": "phase1_authorized",
+      "successor": "g0a"
+    },
+    "g0a": {
+      "display_name": "Transition parity and replay",
+      "cli": "hispa.cli.v5_pipeline run-parity",
+      "notebook": "notebooks/prospective/KAGGLE_V5_G0A_PARITY.ipynb",
+      "tests": [],
+      "custody_stage": "parity",
+      "implemented": false,
+      "required_files": [],
+      "authorization_key": "parity_authorized",
+      "successor": "g0b"
+    },
+    "g0b": {
+      "display_name": "Deterministic reference qualification",
+      "cli": "hispa.cli.v5_pipeline run-reference",
+      "notebook": "notebooks/prospective/KAGGLE_V5_G0B_REFERENCE.ipynb",
+      "tests": [],
+      "custody_stage": "reference",
+      "implemented": false,
+      "required_files": [],
+      "authorization_key": "reference_authorized",
+      "successor": "g1"
+    },
+    "g1": {
+      "display_name": "Mamba recurrence fidelity",
+      "cli": "hispa.cli.v5_pipeline run-g1",
+      "notebook": "notebooks/prospective/KAGGLE_V5_G1_MAMBA_FIDELITY.ipynb",
+      "tests": [],
+      "custody_stage": "g1",
+      "implemented": false,
+      "required_files": [],
+      "authorization_key": "g1_authorized",
+      "successor": "g2"
+    },
+    "g2": {
+      "display_name": "Clean Mamba competence",
+      "cli": "hispa.cli.v5_pipeline run-g2",
+      "notebook": "notebooks/prospective/KAGGLE_V5_G2_MAMBA_COMPETENCE.ipynb",
+      "tests": [],
+      "custody_stage": "g2",
+      "implemented": false,
+      "required_files": [],
+      "authorization_key": "training_authorized",
+      "successor": "g3"
+    },
+    "g3": {
+      "display_name": "Causal history eligibility",
+      "cli": "hispa.cli.v5_pipeline run-g3",
+      "notebook": "notebooks/prospective/KAGGLE_V5_G3_HISTORY.ipynb",
+      "tests": [],
+      "custody_stage": "g3",
+      "implemented": false,
+      "required_files": [],
+      "authorization_key": "history_authorized",
+      "successor": "g4"
+    },
+    "g4": {
+      "display_name": "Adversarial-amnesia validation",
+      "cli": "hispa.cli.v5_pipeline run-g4",
+      "notebook": "notebooks/prospective/KAGGLE_V5_G4_ATTACK.ipynb",
+      "tests": [],
+      "custody_stage": "g4",
+      "implemented": false,
+      "required_files": [],
+      "authorization_key": "attack_validation_authorized",
+      "successor": null
+    }
+  }
+}

@@ -6,10 +6,10 @@ import argparse
 import subprocess
 import sys
 import tempfile
-from dataclasses import dataclass
 from pathlib import Path
 
 from hispa.cli.result import emit_cli_result
+from hispa.operator.registry import load_stage_registry
 
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -19,33 +19,7 @@ COMMON_TESTS = (
 )
 
 
-@dataclass(frozen=True)
-class StageSpec:
-    cli: str
-    notebook: str
-    tests: tuple[str, ...]
-    custody_stage: str | None
-    implemented: bool
-    required_files: tuple[str, ...] = ()
-
-
-EXECUTION_ATTESTATION = "governance/v5/execution_runtime_attestation.json"
-
-
-STAGE_REGISTRY = {
-    "c0": StageSpec("hispa.cli.v5_runtime", "notebooks/prospective/KAGGLE_V5_RUNTIME_BASELINE.ipynb", COMMON_TESTS, None, True),
-    "c1": StageSpec("hispa.cli.v5_collector train", "notebooks/prospective/KAGGLE_V5_COLLECTOR_TRAINING.ipynb", COMMON_TESTS, "collector_training", True, (EXECUTION_ATTESTATION,)),
-    "c2": StageSpec("hispa.cli.v5_collector qualify", "notebooks/prospective/KAGGLE_V5_COLLECTOR_QUALIFICATION.ipynb", COMMON_TESTS, "collector_qualification", True, (EXECUTION_ATTESTATION,)),
-    "c3": StageSpec("hispa.cli.v5_collector collect", "notebooks/prospective/KAGGLE_V5_DATASET_COLLECTION.ipynb", COMMON_TESTS, "collection", True, (EXECUTION_ATTESTATION,)),
-    # No historical V4/re-pilot command may impersonate a future V5 workflow.
-    "d1": StageSpec("hispa.cli.v5_pipeline derive-phase1", "notebooks/prospective/KAGGLE_V5_D1_PHASE1.ipynb", (), "phase1", False),
-    "g0a": StageSpec("hispa.cli.v5_pipeline run-parity", "notebooks/prospective/KAGGLE_V5_G0A_PARITY.ipynb", (), "parity", False),
-    "g0b": StageSpec("hispa.cli.v5_pipeline run-reference", "notebooks/prospective/KAGGLE_V5_G0B_REFERENCE.ipynb", (), "reference", False),
-    "g1": StageSpec("hispa.cli.v5_pipeline run-g1", "notebooks/prospective/KAGGLE_V5_G1_MAMBA_FIDELITY.ipynb", (), "g1", False),
-    "g2": StageSpec("hispa.cli.v5_pipeline run-g2", "notebooks/prospective/KAGGLE_V5_G2_MAMBA_COMPETENCE.ipynb", (), "g2", False),
-    "g3": StageSpec("hispa.cli.v5_pipeline run-g3", "notebooks/prospective/KAGGLE_V5_G3_HISTORY.ipynb", (), "g3", False),
-    "g4": StageSpec("hispa.cli.v5_pipeline run-g4", "notebooks/prospective/KAGGLE_V5_G4_ATTACK.ipynb", (), "g4", False),
-}
+STAGE_REGISTRY = load_stage_registry(ROOT)
 
 
 def full_route_readiness(root: Path) -> tuple[bool, list[str]]:

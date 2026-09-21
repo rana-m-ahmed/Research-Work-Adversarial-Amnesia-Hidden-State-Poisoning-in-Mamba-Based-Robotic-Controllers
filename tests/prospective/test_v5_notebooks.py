@@ -59,6 +59,9 @@ def test_v5_notebook_is_output_free_self_contained_and_pushes_only_its_stage(
     assert "FileLink" in source and "test_access_authorized" in source
     assert "attest_execution_runtime" in source
     assert "reconcile_runtime_package_hashes" not in source
+    if name == "KAGGLE_V5_COLLECTOR_TRAINING.ipynb":
+        assert "scientific_child_environment" in source
+        assert "env=scientific_child_environment()" in source
 
 
 def test_c0_runtime_baseline_notebook_is_output_free_and_cannot_open_data() -> None:

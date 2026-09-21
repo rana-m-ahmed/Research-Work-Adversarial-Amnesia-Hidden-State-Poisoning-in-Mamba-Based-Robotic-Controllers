@@ -138,8 +138,9 @@ for name,digest in EXPECTED.items():
 CUSTODY_ROOT=Path('/kaggle/working/hispa-v5-custody-collector-training')
 PRIVATE_OUTPUT=CUSTODY_ROOT/'payload'
 print('PASS: C1 runtime, authorization, and exact private inputs verified')""")),
-    cell(guarded("""command=[sys.executable,'-m','hispa.cli.v5_collector','--root',str(ROOT),'train','--dataset',str(INPUTS['collector_training_derived.hdf5']),'--bootstrap-manifest',str(INPUTS['bootstrap_training_manifest.json']),'--private-output',str(PRIVATE_OUTPUT),'--device','cuda']
-process=subprocess.Popen(command,cwd=ROOT,text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,bufsize=1)
+    cell(guarded("""from hispa.runtime.v5_determinism import scientific_child_environment
+command=[sys.executable,'-m','hispa.cli.v5_collector','--root',str(ROOT),'train','--dataset',str(INPUTS['collector_training_derived.hdf5']),'--bootstrap-manifest',str(INPUTS['bootstrap_training_manifest.json']),'--private-output',str(PRIVATE_OUTPUT),'--device','cuda']
+process=subprocess.Popen(command,cwd=ROOT,text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,bufsize=1,env=scientific_child_environment())
 lines=[]
 for line in process.stdout: print(line,end=''); lines.append(line)
 returncode=process.wait(); output=''.join(lines); RESULT=parse_cli_result(output)

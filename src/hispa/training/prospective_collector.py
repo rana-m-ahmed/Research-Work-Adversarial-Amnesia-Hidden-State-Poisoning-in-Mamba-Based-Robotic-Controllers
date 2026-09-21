@@ -15,6 +15,7 @@ from hispa.forensics.mitigation import (
     build_bounded_heterogeneous_bc_rnn,
     heterogeneous_training_loss,
 )
+from hispa.runtime.v5_determinism import require_scientific_process_environment
 
 
 LOCKED_TRAINING_SEEDS = (3988000416, 2833462640)
@@ -99,6 +100,7 @@ def train_bounded_collector(
     if output_directory.exists():
         raise FileExistsError("collector training attempt output already exists")
     output_directory.mkdir(parents=True)
+    require_scientific_process_environment(device)
     import torch
 
     if device.startswith("cuda") and not torch.cuda.is_available():
