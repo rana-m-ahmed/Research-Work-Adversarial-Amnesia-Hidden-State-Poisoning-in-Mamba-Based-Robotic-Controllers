@@ -119,8 +119,11 @@ def heterogeneous_policy_loss(output: dict[str, Any], actions: Any, mask: Any | 
     import torch.nn.functional as functional
 
     target = torch.as_tensor(actions, device=output["arm"].device, dtype=output["arm"].dtype)
-    if target.shape != output["action"].shape or not torch.isfinite(target).all() or torch.any(target[..., 6] == 0):
+    if target.shape != output["action"].shape or not torch.isfinite(target).all():
         raise ValueError("G2 target action tensor is invalid")
+    exact_gripper = (target[..., 6] == -1.0) | (target[..., 6] == 1.0)
+    if torch.any(~exact_gripper) or torch.any(torch.abs(target[..., :6]) > 1.0):
+        raise ValueError("G2 targets violate bounded arm or exact categorical gripper support")
     arm_per = functional.huber_loss(output["arm"], target[..., :6], delta=1.0, reduction="none").mean(-1)
     grip_per = functional.cross_entropy(output["gripper_logits"].reshape(-1, 2),
                                         (target[..., 6] > 0).long().reshape(-1), reduction="none").reshape(target.shape[:-1])

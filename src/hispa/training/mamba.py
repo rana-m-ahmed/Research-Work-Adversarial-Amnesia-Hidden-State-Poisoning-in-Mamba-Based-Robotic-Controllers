@@ -10,6 +10,7 @@ from hispa.artifacts.records import atomic_json_write, sha256_file
 from hispa.models.mamba_policy import G2MambaPolicy, G2TrainingContract, heterogeneous_policy_loss
 from hispa.forensics.firewall import write_hash_ledger
 from hispa.training.prospective_collector import _loader_ids, validate_split_roles
+from hispa.runtime.v5_determinism import require_scientific_process_environment
 
 
 def _batch(value: Any) -> tuple[Any, Any, Any | None]:
@@ -39,6 +40,7 @@ def train_mamba_seed(*, train_loader: Any, validation_loaders: Mapping[str, Any]
         raise ValueError("a G2 validation loader exposes a trajectory outside its declared key")
     if output_directory.exists(): raise FileExistsError("G2 output directory already exists")
     output_directory.mkdir(parents=True)
+    require_scientific_process_environment(device)
     import torch
 
     if device.startswith("cuda") and not torch.cuda.is_available():
@@ -75,20 +77,32 @@ def train_mamba_seed(*, train_loader: Any, validation_loaders: Mapping[str, Any]
             model.eval(); trajectory_losses = []; arm_losses = []; gripper_losses = []
             with torch.no_grad():
                 for trajectory_id in sorted(validation_loaders):
-                    values = []
-                    for item in validation_loaders[trajectory_id]:
-                        observations, actions, mask = _batch(item)
-                        observations = torch.as_tensor(observations, dtype=torch.float32, device=device)
-                        actions = torch.as_tensor(actions, dtype=torch.float32, device=device)
-                        mask = None if mask is None else torch.as_tensor(mask, dtype=torch.float32, device=device)
-                        if observations.ndim != 3 or observations.shape[1:] != (contract.sequence_length,
-                                                                                 contract.observation_dimension):
-                            raise ValueError("G2 validation sequence shape differs from the frozen contract")
-                        parts = heterogeneous_policy_loss(model(observations), actions, mask)
-                        values.append(float(parts["loss"])); arm_losses.append(float(parts["arm_huber"]))
-                        gripper_losses.append(float(parts["gripper_cross_entropy"]))
-                    if not values: raise RuntimeError(f"empty G2 validation trajectory: {trajectory_id}")
-                    trajectory_losses.append(float(np.mean(values)))
+                    items = list(validation_loaders[trajectory_id])
+                    if len(items) != 1:
+                        raise RuntimeError(
+                            f"G2 validation trajectory {trajectory_id} must be evaluated exactly once"
+                        )
+                    observations, actions, mask = _batch(items[0])
+                    if mask is not None:
+                        raise ValueError("G2 complete-trajectory validation must not use masks")
+                    observations = torch.as_tensor(observations, dtype=torch.float32, device=device)
+                    actions = torch.as_tensor(actions, dtype=torch.float32, device=device)
+                    if (
+                        observations.ndim != 3
+                        or observations.shape[0] != 1
+                        or observations.shape[2] != contract.observation_dimension
+                        or observations.shape[1] <= 0
+                        or actions.shape != (
+                            observations.shape[0], observations.shape[1], 7
+                        )
+                    ):
+                        raise ValueError(
+                            "G2 validation requires one complete [1,time,55] trajectory"
+                        )
+                    parts = heterogeneous_policy_loss(model(observations), actions)
+                    trajectory_losses.append(float(parts["loss"]))
+                    arm_losses.append(float(parts["arm_huber"]))
+                    gripper_losses.append(float(parts["gripper_cross_entropy"]))
             validation = float(np.mean(trajectory_losses))
             curve.append({"epoch": epoch, "training_loss": float(np.mean(training_losses)),
                           "trajectory_validation_loss": validation, "arm_validation_loss": float(np.mean(arm_losses)),
@@ -110,6 +124,7 @@ def train_mamba_seed(*, train_loader: Any, validation_loaders: Mapping[str, Any]
                   "best_checkpoint_sha256": sha256_file(output_directory / "best.pth"),
                   "final_checkpoint_sha256": sha256_file(output_directory / "final.pth"),
                   "curve": curve, "nonfinite_count": nonfinite,
+                  "selection_rule": "earliest minimum complete-trajectory validation loss",
                   "selection_uses_rollout_success": False, "locked_test_values_accessed": False,
                   "confirmatory_seed_opened": False, "device": device,
                   "deterministic_algorithms": True}

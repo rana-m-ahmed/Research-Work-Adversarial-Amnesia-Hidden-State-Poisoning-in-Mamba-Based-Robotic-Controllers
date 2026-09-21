@@ -135,9 +135,13 @@
       "display_name": "Clean Mamba competence",
       "cli": "hispa.cli.v5_pipeline run-g2",
       "notebook": "notebooks/prospective/KAGGLE_V5_G2_MAMBA_COMPETENCE.ipynb",
-      "tests": [],
+      "tests": [
+        "tests/pipeline/test_v5_g2.py",
+        "tests/prospective/test_v5_notebooks.py",
+        "tests/operator/test_v5_stage_registry.py"
+      ],
       "custody_stage": "g2",
-      "implemented": false,
+      "implemented": true,
       "required_files": [],
       "authorization_key": "training_authorized",
       "successor": "g3"
