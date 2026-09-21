@@ -239,19 +239,26 @@ class HDF5SequenceDataset:
                     raise V5DataError(
                         f"{role} trajectory {trajectory_id} contains non-finite values"
                     )
-                if np.any(np.abs(actions[:, :6]) > 1.0) or np.any(actions[:, 6] == 0.0):
+                if (
+                    np.any(np.abs(actions[:, :6]) > 1.0)
+                    or not np.isin(actions[:, 6], (-1.0, 1.0)).all()
+                ):
                     raise V5DataError(
                         f"{role} trajectory {trajectory_id} violates bounded action support"
                     )
                 for end in range(len(actions)):
                     start = max(0, end - SEQUENCE_LENGTH + 1)
                     valid = end - start + 1
-                    obs_window = np.repeat(observations[[0]], SEQUENCE_LENGTH, axis=0)
-                    action_window = np.repeat(actions[[0]], SEQUENCE_LENGTH, axis=0)
+                    obs_window = np.zeros(
+                        (SEQUENCE_LENGTH, observations.shape[1]), dtype=np.float32
+                    )
+                    action_window = np.zeros(
+                        (SEQUENCE_LENGTH, actions.shape[1]), dtype=np.float32
+                    )
                     mask = np.zeros(SEQUENCE_LENGTH, dtype=np.float32)
-                    obs_window[-valid:] = observations[start : end + 1]
-                    action_window[-valid:] = actions[start : end + 1]
-                    mask[-valid:] = 1.0
+                    obs_window[:valid] = observations[start : end + 1]
+                    action_window[:valid] = actions[start : end + 1]
+                    mask[:valid] = 1.0
                     self._samples.append((obs_window, action_window, mask))
         if not self._samples:
             raise V5DataError(f"{role} sequence loader is empty")
@@ -265,6 +272,65 @@ class HDF5SequenceDataset:
             "observations": observations.copy(),
             "actions": actions.copy(),
             "mask": mask.copy(),
+        }
+
+
+class HDF5CompleteTrajectoryDataset:
+    """One complete validation trajectory with continuous recurrent semantics."""
+
+    def __init__(self, contract: V5DatasetContract, trajectory_id: str):
+        trajectory_id = str(trajectory_id)
+        validation = set(contract.split["validation"])
+        if trajectory_id not in validation:
+            raise V5DataError(
+                "complete-trajectory validation dataset requires one validation ID"
+            )
+        if trajectory_id in set(contract.split["test_locked"]):
+            raise V5DataError("locked-test ID reached complete-trajectory validation")
+        import h5py
+
+        with h5py.File(contract.dataset, "r") as handle:
+            demo = handle["data"][trajectory_id]
+            observations = np.concatenate(
+                [
+                    np.asarray(demo["obs"][key], dtype=np.float32)
+                    for key in contract.observation_keys
+                ],
+                axis=1,
+            )
+            actions = np.asarray(demo["actions"], dtype=np.float32)
+        if observations.ndim != 2 or observations.shape[1] != 55:
+            raise V5DataError(
+                f"validation trajectory {trajectory_id} has invalid observation shape"
+            )
+        if actions.shape != (observations.shape[0], 7) or observations.shape[0] <= 0:
+            raise V5DataError(
+                f"validation trajectory {trajectory_id} has invalid action alignment"
+            )
+        if not np.isfinite(observations).all() or not np.isfinite(actions).all():
+            raise V5DataError(
+                f"validation trajectory {trajectory_id} contains non-finite values"
+            )
+        if (
+            np.any(np.abs(actions[:, :6]) > 1.0)
+            or not np.isin(actions[:, 6], (-1.0, 1.0)).all()
+        ):
+            raise V5DataError(
+                f"validation trajectory {trajectory_id} violates bounded action support"
+            )
+        self.trajectory_ids = (trajectory_id,)
+        self.observations = observations
+        self.actions = actions
+
+    def __len__(self) -> int:
+        return 1
+
+    def __getitem__(self, index: int) -> dict[str, np.ndarray]:
+        if index != 0:
+            raise IndexError(index)
+        return {
+            "observations": self.observations.copy(),
+            "actions": self.actions.copy(),
         }
 
 
@@ -287,12 +353,10 @@ def make_loaders(
     )
     validation: dict[str, Any] = {}
     for trajectory_id in contract.split["validation"]:
-        dataset = HDF5SequenceDataset(contract, (trajectory_id,), role="validation")
-        # Preserve exact provenance even though this single-demo dataset is a strict subset of validation.
-        dataset.trajectory_ids = (trajectory_id,)
+        dataset = HDF5CompleteTrajectoryDataset(contract, trajectory_id)
         validation[trajectory_id] = DataLoader(
             dataset,
-            batch_size=batch_size,
+            batch_size=1,
             shuffle=False,
             num_workers=0,
             drop_last=False,

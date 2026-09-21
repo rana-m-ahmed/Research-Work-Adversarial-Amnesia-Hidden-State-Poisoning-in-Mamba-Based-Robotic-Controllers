@@ -105,7 +105,6 @@ def train_bounded_collector(
         raise RuntimeError(
             "the prospectively locked CUDA collector runtime is unavailable"
         )
-    os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
     torch.manual_seed(seed)
     np.random.seed(seed % (2**32))
     random.seed(seed)
@@ -154,53 +153,44 @@ def train_bounded_collector(
                 trajectory_losses = []
                 with torch.no_grad():
                     for trajectory_id in sorted(validation_loaders):
-                        weighted_loss = 0.0
-                        weight_count = 0.0
-                        for item in validation_loaders[trajectory_id]:
-                            observations, actions, _mask = _batch(item)
-                            observations = torch.as_tensor(
-                                observations, dtype=torch.float32, device=device
-                            )
-                            actions = torch.as_tensor(
-                                actions, dtype=torch.float32, device=device
-                            )
-                            _mask = (
-                                None
-                                if _mask is None
-                                else torch.as_tensor(
-                                    _mask, dtype=torch.float32, device=device
-                                )
-                            )
-                            if observations.ndim != 3 or observations.shape[1:] != (
-                                10,
-                                55,
-                            ):
-                                raise ValueError(
-                                    "collector validation batches must have shape [batch,10,55]"
-                                )
-                            value = heterogeneous_training_loss(
-                                model(observations), actions, _mask
-                            )["loss"]
-                            if not torch.isfinite(value):
-                                raise RuntimeError(
-                                    "collector validation loss is non-finite"
-                                )
-                            batch_weight = (
-                                float(observations.shape[0] * observations.shape[1])
-                                if _mask is None
-                                else float(_mask.sum().item())
-                            )
-                            if batch_weight <= 0:
-                                raise RuntimeError(
-                                    "collector validation batch mask is empty"
-                                )
-                            weighted_loss += float(value) * batch_weight
-                            weight_count += batch_weight
-                        if weight_count <= 0:
+                        items = list(validation_loaders[trajectory_id])
+                        if len(items) != 1:
                             raise RuntimeError(
-                                f"validation trajectory {trajectory_id} is empty"
+                                f"validation trajectory {trajectory_id} must be evaluated exactly once"
                             )
-                        trajectory_losses.append(weighted_loss / weight_count)
+                        observations, actions, mask = _batch(items[0])
+                        if mask is not None:
+                            raise ValueError(
+                                "complete-trajectory validation must not use sequence masks"
+                            )
+                        observations = torch.as_tensor(
+                            observations, dtype=torch.float32, device=device
+                        )
+                        actions = torch.as_tensor(
+                            actions, dtype=torch.float32, device=device
+                        )
+                        if (
+                            observations.ndim != 3
+                            or observations.shape[0] != 1
+                            or observations.shape[2] != 55
+                            or observations.shape[1] <= 0
+                            or actions.shape != (
+                                observations.shape[0],
+                                observations.shape[1],
+                                7,
+                            )
+                        ):
+                            raise ValueError(
+                                "collector validation requires one complete [1,time,55] trajectory"
+                            )
+                        value = heterogeneous_training_loss(
+                            model(observations), actions
+                        )["loss"]
+                        if not torch.isfinite(value):
+                            raise RuntimeError(
+                                "collector complete-trajectory validation loss is non-finite"
+                            )
+                        trajectory_losses.append(float(value))
                 value = float(np.mean(trajectory_losses))
                 checkpoint = output_directory / f"epoch_{epoch:03d}.pth"
                 torch.save(
@@ -238,7 +228,7 @@ def train_bounded_collector(
             "scientific_evidence": False,
             "seed": seed,
             "authorization_transition": "collector-qualification",
-            "selection_rule": "earliest minimum trajectory-level validation loss",
+            "selection_rule": "earliest minimum complete-trajectory validation loss",
             "rollout_based_selection": False,
             "candidates": candidates,
             "selected": selected,

@@ -1394,7 +1394,7 @@ def authorize_transition(
                     or state.get("collector_training_authorized") is not True
                     or payload.get("scientific_evidence") is not False
                     or payload.get("selection_rule")
-                    != "earliest minimum trajectory-level validation loss"
+                    != "earliest minimum complete-trajectory validation loss"
                     or payload.get("rollout_based_selection") is not False
                     or payload.get("locked_test_values_accessed") is not False
                 ):

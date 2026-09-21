@@ -246,7 +246,7 @@ def train_v5_collector(
         "authorization_transition": "collector-qualification"
         if selected is not None
         else None,
-        "selection_rule": "earliest minimum trajectory-level validation loss",
+        "selection_rule": "earliest minimum complete-trajectory validation loss",
         "seed_selection_rule": "minimum validation loss; exact tie resolved by lower seed",
         "rollout_based_selection": False,
         "locked_training_seeds": list(LOCKED_TRAINING_SEEDS),
@@ -333,7 +333,7 @@ def audit_training_run(root: Path, run_directory: Path) -> dict[str, Any]:
         or decision.get("attempt_count") != 2
         or decision.get("locked_training_seeds") != list(LOCKED_TRAINING_SEEDS)
         or decision.get("selection_rule")
-        != "earliest minimum trajectory-level validation loss"
+        != "earliest minimum complete-trajectory validation loss"
         or decision.get("rollout_based_selection") is not False
         or decision.get("locked_test_values_accessed") is not False
         or execution_attestation.get("schema_version")

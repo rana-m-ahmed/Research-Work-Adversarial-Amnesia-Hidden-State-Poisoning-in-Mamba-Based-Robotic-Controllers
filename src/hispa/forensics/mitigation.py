@@ -98,8 +98,10 @@ def heterogeneous_training_loss(output: dict[str, Any], target: Any, mask: Any |
     if weight.shape != arm_per.shape or not torch.isfinite(weight).all() or torch.any(weight < 0) or torch.sum(weight) <= 0:
         raise ValueError("training loss mask is empty or malformed")
     valid = weight > 0
-    if torch.any(expected[..., 6][valid] == 0) or torch.any(torch.abs(expected[..., :6][valid]) > 1.0):
-        raise ValueError("unmasked training targets violate bounded arm or nonzero gripper support")
+    gripper = expected[..., 6][valid]
+    exact_gripper = (gripper == -1.0) | (gripper == 1.0)
+    if torch.any(~exact_gripper) or torch.any(torch.abs(expected[..., :6][valid]) > 1.0):
+        raise ValueError("unmasked training targets violate bounded arm or exact categorical gripper support")
     arm = torch.sum(arm_per * weight) / torch.sum(weight)
     gripper = torch.sum(gripper_per * weight) / torch.sum(weight)
     return {"loss": arm + gripper, "arm_huber": arm, "gripper_cross_entropy": gripper}

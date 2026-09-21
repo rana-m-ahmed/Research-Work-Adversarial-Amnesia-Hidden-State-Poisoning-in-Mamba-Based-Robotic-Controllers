@@ -123,18 +123,43 @@ def test_seed_selection_is_validation_only_and_lower_seed_breaks_exact_tie() -> 
         )
 
 
-def test_current_validation_timestep_coverage_requires_contract_review(tmp_path, monkeypatch) -> None:
-    """Characterize existing weighting; this test does not approve that estimand."""
+def test_training_windows_postpad_without_recurrent_prefix_contamination(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     dataset, manifest = _candidate_fixture(tmp_path, monkeypatch)
     contract = v5_data.inspect_candidate_dataset(dataset, manifest)
-    loader = v5_data.HDF5SequenceDataset(contract, (contract.split['validation'][0],), role='validation')
-    counts = {-1.0: 0, 1.0: 0}
-    for index in range(len(loader)):
-        sample = loader[index]
-        for action in sample['actions'][sample['mask'].astype(bool)]:
-            counts[float(action[6])] += 1
-    # Two real timesteps are evaluated three times: first twice, final once.
-    assert counts == {-1.0: 2, 1.0: 1}
+    train = v5_data.HDF5SequenceDataset(contract, contract.split["train"], role="train")
+    first = train[0]
+    assert first["mask"].tolist() == [1.0] + [0.0] * 9
+    assert np.all(first["observations"][1:] == 0.0)
+    assert np.all(first["actions"][1:] == 0.0)
+
+
+def test_validation_loader_exposes_each_complete_trajectory_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    dataset, manifest = _candidate_fixture(tmp_path, monkeypatch)
+    contract = v5_data.inspect_candidate_dataset(dataset, manifest)
+    _, validation = v5_data.make_loaders(contract, seed=LOCKED_TRAINING_SEEDS[0])
+    trajectory_id = contract.split["validation"][0]
+    batches = list(validation[trajectory_id])
+    assert len(batches) == 1
+    assert set(batches[0]) == {"observations", "actions"}
+    assert tuple(batches[0]["observations"].shape) == (1, 2, 55)
+    assert tuple(batches[0]["actions"].shape) == (1, 2, 7)
+
+
+def test_training_data_rejects_non_categorical_gripper(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    dataset, manifest = _candidate_fixture(tmp_path, monkeypatch)
+    h5py = pytest.importorskip("h5py")
+    with h5py.File(dataset, "r+") as handle:
+        handle["data"]["demo_0"]["actions"][0, 6] = 0.2
+    monkeypatch.setattr(v5_data, "DERIVED_DATASET_SHA256", sha256_file(dataset))
+    contract = v5_data.inspect_candidate_dataset(dataset, manifest)
+    with pytest.raises(v5_data.V5DataError, match="bounded action support"):
+        v5_data.HDF5SequenceDataset(contract, contract.split["train"], role="train")
 
 
 def _qualification_records(successes: int = 45) -> list[dict[str, object]]:
