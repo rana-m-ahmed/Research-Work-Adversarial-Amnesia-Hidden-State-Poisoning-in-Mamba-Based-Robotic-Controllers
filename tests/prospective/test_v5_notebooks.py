@@ -127,3 +127,21 @@ def test_qualification_and_collection_require_receipt_bound_private_inputs() -> 
     collection = (ROOT / "notebooks/prospective/KAGGLE_V5_DATASET_COLLECTION.ipynb").read_text(encoding="utf-8")
     assert collection.count("'--training-private-dataset'") == 1
     assert collection.count("'--qualification-private-dataset'") == 1
+
+
+def test_d1_notebook_is_output_free_receipt_bound_and_test_value_safe() -> None:
+    path = ROOT / "notebooks/prospective/KAGGLE_V5_D1_PHASE1.ipynb"
+    notebook = json.loads(path.read_text(encoding="utf-8"))
+    code = [cell for cell in notebook["cells"] if cell["cell_type"] == "code"]
+    assert code and all(cell["execution_count"] is None and cell["outputs"] == [] for cell in code)
+    for cell in code:
+        compile("".join(cell["source"]), "KAGGLE_V5_D1_PHASE1.ipynb:cell", "exec")
+    source = "\n".join("".join(cell["source"]) for cell in code)
+    assert "validate_successor_private_input" in source
+    assert "stage='collection'" in source
+    assert "'derive-phase1'" in source
+    assert "stage='phase1'" in source
+    assert "package_private_payload" in source
+    assert "test_access_authorized" in source
+    assert "v5_kaggle_bootstrap.py" in source
+    assert "Do not run G0A" in source

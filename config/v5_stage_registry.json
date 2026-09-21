@@ -75,9 +75,13 @@
       "display_name": "Double derivation and fresh Phase 1",
       "cli": "hispa.cli.v5_pipeline derive-phase1",
       "notebook": "notebooks/prospective/KAGGLE_V5_D1_PHASE1.ipynb",
-      "tests": [],
+      "tests": [
+        "tests/pipeline/test_v5_d1.py",
+        "tests/prospective/test_v5_notebooks.py",
+        "tests/operator/test_v5_stage_registry.py"
+      ],
       "custody_stage": "phase1",
-      "implemented": false,
+      "implemented": true,
       "required_files": [],
       "authorization_key": "phase1_authorized",
       "successor": "g0a"
