@@ -42,6 +42,7 @@ jobs:
       - name: Regenerate prospective notebooks deterministically
         run: |
           python scripts/generate_v5_execution_reset_notebooks.py
+          python scripts/generate_v5_release_certification_notebook.py
           git diff --exit-code
 
       - name: Git whitespace validation

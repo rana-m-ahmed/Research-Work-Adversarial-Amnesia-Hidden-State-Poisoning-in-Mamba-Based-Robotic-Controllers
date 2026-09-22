@@ -95,6 +95,11 @@ REQUIRED += (
     "docs/plans/V5_TO_G4_PROSPECTIVE_EXECUTION_ROADMAP.md",
     "docs/governance/ANTIGRAVITY_EXECUTION_HANDOFF_V5.md",
     "scripts/generate_v5_execution_reset_notebooks.py",
+    "scripts/v5_mamba_source_install.py",
+    "scripts/generate_v5_release_certification_notebook.py",
+    "src/hispa/cli/v5_release_certification.py",
+    "notebooks/prospective/KAGGLE_V5_RELEASE_CERTIFICATION.ipynb",
+    "tests/operator/test_v5_release_certification.py",
 )
 REQUIRED += tuple(
     f"diagnostics/collector_forensics/bootstrap/{name}.json" for name in (

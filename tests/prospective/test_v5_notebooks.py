@@ -105,7 +105,7 @@ def test_training_notebook_runs_two_attempt_workflow_without_old_v4_notebooks() 
     assert "v5_custody complete" in source and "CUSTODY_ROOT" in source
     assert "INVALID_PREREQUISITE" in source
     assert "data_accessed':False" in source
-    assert source.index("execution_runtime_attestation.json") < source.index("pip','install")
+    assert source.index("execution_runtime_attestation.json") < source.index("v5_kaggle_bootstrap.py")
 
 
 def test_qualification_and_collection_require_receipt_bound_private_inputs() -> (
