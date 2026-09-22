@@ -19,6 +19,7 @@ def test_release_certification_notebook_is_output_free_and_no_data() -> None:
     assert "Path('/kaggle/input')" in source
     assert "v5_mamba_source_install.py" in source
     assert "hispa.cli.v5_release_certification" in source
+    assert "--mamba-install-record" in source
     assert "a07faffa36a7b89e754b5de972418475bcdd77b6" in source
     assert "collector_training_derived.hdf5" not in source
     assert "bootstrap_training_manifest.json" not in source
@@ -46,6 +47,7 @@ def test_release_certification_cli_covers_all_pre_release_canaries() -> None:
         "_determinism_canary",
         "_mujoco_replay_canary",
         "run_fidelity_suite",
+        "mamba_install_record_sha256",
         "_g4_canary",
         "_custody_canary",
         '"pytest", "-q"',

@@ -71,7 +71,7 @@ if install.returncode != 0:
 install_result=json.loads(MAMBA_INSTALL.read_text(encoding='utf-8'))
 if install_result.get('decision')!='MAMBA_BUILD_IMPORT_PASS':
     raise RuntimeError('Pinned Mamba installation did not produce PASS.')"""),
-        code("""cert=subprocess.run([sys.executable,'-m','hispa.cli.v5_release_certification','--root',str(ROOT),'--mamba-source',str(MAMBA),'--output',str(RESULT_PATH)],cwd=ROOT,text=True,capture_output=True)
+        code("""cert=subprocess.run([sys.executable,'-m','hispa.cli.v5_release_certification','--root',str(ROOT),'--mamba-source',str(MAMBA),'--mamba-install-record',str(MAMBA_INSTALL),'--output',str(RESULT_PATH)],cwd=ROOT,text=True,capture_output=True)
 print(cert.stdout)
 if cert.returncode != 0:
     print(cert.stderr[-4000:])

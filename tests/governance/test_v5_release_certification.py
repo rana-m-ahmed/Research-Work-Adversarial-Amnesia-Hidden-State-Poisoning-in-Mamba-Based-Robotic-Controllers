@@ -29,6 +29,7 @@ def _certification(commit: str) -> dict:
         },
         "runtime_candidate_sha256": "a" * 64,
         "runtime_payload_hash": "b" * 64,
+        "mamba_install_record_sha256": "",
         "bc_rnn_determinism": {
             "decision": "PASS", "independent_process_count": 2, "result": {}
         },
@@ -68,8 +69,10 @@ def _mamba() -> dict:
 def _write(tmp_path: Path, certification: dict, mamba: dict) -> tuple[Path, Path]:
     first = tmp_path / "cert.json"
     second = tmp_path / "mamba.json"
-    first.write_text(json.dumps(certification), encoding="utf-8")
     second.write_text(json.dumps(mamba), encoding="utf-8")
+    from hispa.artifacts.records import sha256_file
+    certification["mamba_install_record_sha256"] = sha256_file(second)
+    first.write_text(json.dumps(certification), encoding="utf-8")
     return first, second
 
 

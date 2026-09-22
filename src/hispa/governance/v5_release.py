@@ -50,7 +50,7 @@ def validate_external_release_certification(
         "schema_version", "decision", "scientific_evidence", "data_accessed",
         "locked_test_values_accessed", "repository_commit", "no_data_session",
         "portable_checks", "runtime_candidate_sha256", "runtime_payload_hash",
-        "bc_rnn_determinism", "mujoco_integration_replay",
+        "mamba_install_record_sha256", "bc_rnn_determinism", "mujoco_integration_replay",
         "mamba_fidelity_smoke", "g4_canary", "custody_canary",
     }
     if (
@@ -63,6 +63,11 @@ def validate_external_release_certification(
         or _COMMIT.fullmatch(str(certification.get("repository_commit"))) is None
         or _SHA256.fullmatch(str(certification.get("runtime_candidate_sha256"))) is None
         or _SHA256.fullmatch(str(certification.get("runtime_payload_hash"))) is None
+        or _SHA256.fullmatch(
+            str(certification.get("mamba_install_record_sha256"))
+        ) is None
+        or certification.get("mamba_install_record_sha256")
+        != sha256_file(mamba_install_path.resolve(strict=True))
     ):
         raise V5ReleaseError("release certification violates its exact approval contract")
     no_data = certification.get("no_data_session")

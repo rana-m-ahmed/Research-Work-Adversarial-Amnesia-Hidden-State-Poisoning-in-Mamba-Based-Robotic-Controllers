@@ -333,7 +333,9 @@ def _custody_canary(output_root: Path) -> dict[str, Any]:
     }
 
 
-def run_certification(root: Path, mamba_source: Path, output: Path) -> dict[str, Any]:
+def run_certification(
+    root: Path, mamba_source: Path, mamba_install_record: Path, output: Path
+) -> dict[str, Any]:
     root = root.resolve(strict=True)
     output = output.resolve()
     if output.exists():
@@ -343,6 +345,18 @@ def run_certification(root: Path, mamba_source: Path, output: Path) -> dict[str,
             "release certification output must remain outside Git"
         )
     no_data = _no_attached_data()
+    install_record = mamba_install_record.resolve(strict=True)
+    try:
+        install_value = json.loads(install_record.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        raise ReleaseCertificationError("Mamba install record is malformed") from error
+    if (
+        not isinstance(install_value, dict)
+        or install_value.get("decision") != "MAMBA_BUILD_IMPORT_PASS"
+        or install_value.get("official_commit")
+        != "a07faffa36a7b89e754b5de972418475bcdd77b6"
+    ):
+        raise ReleaseCertificationError("Mamba install record is not a passing pinned build")
     state = validate_v5_authorization(root)
     if state.get("test_access_authorized") is not False:
         raise ReleaseCertificationError("locked-test access is unexpectedly enabled")
@@ -392,6 +406,7 @@ def run_certification(root: Path, mamba_source: Path, output: Path) -> dict[str,
         "portable_checks": checks,
         "runtime_candidate_sha256": sha256_file(candidate_path),
         "runtime_payload_hash": runtime_candidate["payload_hash"],
+        "mamba_install_record_sha256": sha256_file(install_record),
         "bc_rnn_determinism": determinism,
         "mujoco_integration_replay": mujoco,
         "mamba_fidelity_smoke": fidelity,
@@ -408,6 +423,7 @@ def main(argv: list[str] | None = None) -> int:
         "--root", type=Path, default=Path(__file__).resolve().parents[3]
     )
     parser.add_argument("--mamba-source", type=Path)
+    parser.add_argument("--mamba-install-record", type=Path)
     parser.add_argument("--output", type=Path)
     parser.add_argument("--bc-rnn-child", action="store_true")
     args = parser.parse_args(argv)
@@ -425,10 +441,18 @@ def main(argv: list[str] | None = None) -> int:
             result, sort_keys=True, separators=(",", ":")
         ))
         return 0
-    if args.mamba_source is None or args.output is None:
-        parser.error("--mamba-source and --output are required for certification")
+    if (
+        args.mamba_source is None
+        or args.mamba_install_record is None
+        or args.output is None
+    ):
+        parser.error(
+            "--mamba-source, --mamba-install-record and --output are required for certification"
+        )
     try:
-        result = run_certification(args.root, args.mamba_source, args.output)
+        result = run_certification(
+            args.root, args.mamba_source, args.mamba_install_record, args.output
+        )
     except Exception as error:
         result = {
             "schema_version": "hispa-v5-release-certification/v1",
