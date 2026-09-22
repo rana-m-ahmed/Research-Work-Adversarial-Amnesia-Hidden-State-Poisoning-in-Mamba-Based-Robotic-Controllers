@@ -1,0 +1,107 @@
+"""Generate the no-science V5 Kaggle release-certification notebook."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+REPOSITORY_URL = "https://github.com/rana-m-ahmed/Research-Work-Adversarial-Amnesia-Hidden-State-Poisoning-in-Mamba-Based-Robotic-Controllers.git"
+MAMBA_COMMIT = "a07faffa36a7b89e754b5de972418475bcdd77b6"
+
+
+def code(source: str) -> dict[str, object]:
+    return {"cell_type": "code", "execution_count": None, "metadata": {}, "outputs": [],
+            "source": [line + "\n" for line in source.splitlines()]}
+
+
+def markdown(source: str) -> dict[str, object]:
+    return {"cell_type": "markdown", "metadata": {}, "source": [source + "\n"]}
+
+
+notebook = {
+    "cells": [
+        markdown(
+            "# V5 no-science release certification\n\n"
+            "Run in a fresh private Kaggle session with Internet and exactly two T4 GPUs. "
+            "Attach **no Dataset**. This notebook runs repository QA, a C0 candidate capture, "
+            "isolated deterministic BC-RNN canaries, MuJoCo full-state replay, a forced source "
+            "build of the exact pinned Mamba commit, reduced G1 fidelity, G4 statistical/optimizer "
+            "canaries, and a custody packaging dry-run. It does not execute C1-G4 science and "
+            "cannot authorize any stage."
+        ),
+        code(f"""import base64,json,os,subprocess,sys
+from pathlib import Path
+from kaggle_secrets import UserSecretsClient
+REPOSITORY_URL={REPOSITORY_URL!r}
+MAMBA_COMMIT={MAMBA_COMMIT!r}
+ROOT=Path('/kaggle/working/Research-Work-Adversarial-Amnesia-Hidden-State-Poisoning-in-Mamba-Based-Robotic-Controllers')
+MAMBA=Path('/kaggle/working/mamba-official')
+RESULT_PATH=Path('/kaggle/working/hispa-v5-release-certification.json')
+if any(path.is_file() or path.is_symlink() for path in Path('/kaggle/input').rglob('*')):
+    raise RuntimeError('Release certification requires no attached Kaggle Dataset.')
+if ROOT.exists() or MAMBA.exists() or RESULT_PATH.exists():
+    raise RuntimeError('Release certification requires a fresh Kaggle session.')
+def git(secret,args):
+    header='AUTHORIZATION: basic '+base64.b64encode(f'x-access-token:{{secret}}'.encode()).decode()
+    try:
+        result=subprocess.run(['git','-c',f'http.extraHeader={{header}}',*args],text=True,capture_output=True)
+        if result.returncode:
+            raise RuntimeError((result.stderr or result.stdout).replace(header,'[REDACTED]')[-2000:])
+        return result.stdout.strip()
+    finally:
+        header=None
+secret=UserSecretsClient().get_secret('GITHUB_TOKEN')
+if not secret:
+    raise RuntimeError('Enable only GITHUB_TOKEN for the private repository clone.')
+try:
+    git(secret,['clone','--branch','main',REPOSITORY_URL,str(ROOT)])
+finally:
+    secret=None
+subprocess.run([sys.executable,str(ROOT/'scripts/v5_kaggle_bootstrap.py'),'--root',str(ROOT)],check=True)
+subprocess.run(['git','clone','https://github.com/state-spaces/mamba.git',str(MAMBA)],check=True)
+subprocess.run(['git','checkout',MAMBA_COMMIT],cwd=MAMBA,check=True)
+os.chdir(ROOT);sys.path.insert(0,str(ROOT/'src'))
+print('RELEASE_CERT_SOURCE_COMMIT='+subprocess.run(['git','rev-parse','HEAD'],cwd=ROOT,text=True,capture_output=True,check=True).stdout.strip())"""),
+        code("""MAMBA_INSTALL=Path('/kaggle/working/hispa-v5-mamba-install.json')
+install=subprocess.run([sys.executable,str(ROOT/'scripts/v5_mamba_source_install.py'),'--source',str(MAMBA),'--output',str(MAMBA_INSTALL)],cwd=ROOT,text=True,capture_output=True)
+print(install.stdout)
+if install.returncode != 0:
+    print(install.stderr[-4000:])
+    raise RuntimeError('Pinned Mamba forced source build/import preflight failed. Preserve the install JSON; do not start C0.')
+install_result=json.loads(MAMBA_INSTALL.read_text(encoding='utf-8'))
+if install_result.get('decision')!='MAMBA_BUILD_IMPORT_PASS':
+    raise RuntimeError('Pinned Mamba installation did not produce PASS.')"""),
+        code("""cert=subprocess.run([sys.executable,'-m','hispa.cli.v5_release_certification','--root',str(ROOT),'--mamba-source',str(MAMBA),'--output',str(RESULT_PATH)],cwd=ROOT,text=True,capture_output=True)
+print(cert.stdout)
+if cert.returncode != 0:
+    print(cert.stderr[-4000:])
+RESULT=json.loads(RESULT_PATH.read_text(encoding='utf-8'))
+print('HISPA_V5_RELEASE_CERTIFICATION_JSON='+json.dumps(RESULT,sort_keys=True,separators=(',',':')))
+if RESULT.get('decision')!='RELEASE_CERTIFICATION_PASS':
+    raise RuntimeError('Release certification is INVALID. Preserve outputs and do not start C0.')"""),
+        code("""from IPython.display import FileLink,display
+display(FileLink(str(RESULT_PATH)))
+display(FileLink(str(MAMBA_INSTALL)))
+candidate=RESULT_PATH.parent/(RESULT_PATH.stem+'_artifacts')/'c0_candidate.json'
+if candidate.is_file():
+    display(FileLink(str(candidate)))
+print('PASS: no-science V5 release certification completed.')
+print('SAVE VERSION: preserve all /kaggle/working/hispa-v5-release-certification* outputs and the Mamba install JSON for independent review. This PASS does not authorize C0 or any scientific stage.')"""),
+    ],
+    "metadata": {
+        "kernelspec": {"display_name": "Python 3", "language": "python", "name": "python3"},
+        "language_info": {"name": "python", "version": "3.12"},
+    },
+    "nbformat": 4,
+    "nbformat_minor": 5,
+}
+
+
+def main() -> int:
+    target = ROOT / "notebooks/prospective/KAGGLE_V5_RELEASE_CERTIFICATION.ipynb"
+    target.write_text(json.dumps(notebook, indent=1) + "\n", encoding="utf-8")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
