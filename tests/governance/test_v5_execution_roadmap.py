@@ -5,7 +5,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-from hispa.cli.qa_v5 import EXECUTION_ATTESTATION, missing_stage_prerequisites
+from hispa.cli.qa_v5 import full_route_readiness, missing_stage_prerequisites
+from hispa.governance.v5_protocol import EXECUTION_ATTESTATION_RELATIVE
+from hispa.governance.v5_release import RELEASE_CERTIFICATION_ATTESTATION_RELATIVE
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -17,24 +19,33 @@ def test_pytest_temp_ignore_is_exact_and_does_not_hide_other_untracked_paths(tmp
     assert ".pytest_temp*" not in ignore and "*pytest_temp*" not in ignore
 
 
-def test_stage_qa_fails_closed_for_unimplemented_future_workflow() -> None:
+def test_downstream_route_is_implemented_but_d1_remains_execution_blocked() -> None:
+    ready, missing = full_route_readiness(ROOT)
+    assert ready is True and missing == []
     completed = subprocess.run(
         [sys.executable, "-m", "hispa.cli.qa_v5", "--stage", "d1"],
         cwd=ROOT, text=True, capture_output=True,
     )
     assert completed.returncode == 1
-    assert '"decision":"INVALID_NOT_IMPLEMENTED"' in completed.stdout
+    assert '"decision":"INVALID_PREREQUISITE"' in completed.stdout
+    assert '"implemented":true' in completed.stdout
 
 
-def test_c1_through_c3_require_reviewed_execution_attestation(tmp_path: Path) -> None:
+def test_c0_and_c1_through_c3_require_their_reviewed_attestations(tmp_path: Path) -> None:
+    execution = EXECUTION_ATTESTATION_RELATIVE.as_posix()
+    release = RELEASE_CERTIFICATION_ATTESTATION_RELATIVE.as_posix()
+    assert missing_stage_prerequisites(tmp_path, "c0") == [release]
     for stage in ("c1", "c2", "c3"):
-        assert missing_stage_prerequisites(tmp_path, stage) == [EXECUTION_ATTESTATION]
-    path = tmp_path / EXECUTION_ATTESTATION
-    path.parent.mkdir(parents=True)
-    path.write_text("{}\n", encoding="utf-8")
+        assert missing_stage_prerequisites(tmp_path, stage) == [execution]
+    release_path = tmp_path / release
+    release_path.parent.mkdir(parents=True)
+    release_path.write_text("{}\n", encoding="utf-8")
+    assert missing_stage_prerequisites(tmp_path, "c0") == []
+    execution_path = tmp_path / execution
+    execution_path.parent.mkdir(parents=True, exist_ok=True)
+    execution_path.write_text("{}\n", encoding="utf-8")
     for stage in ("c1", "c2", "c3"):
         assert missing_stage_prerequisites(tmp_path, stage) == []
-    assert missing_stage_prerequisites(tmp_path, "c0") == []
 
 
 def test_single_execution_guide_covers_custody_and_terminal_outcomes() -> None:
