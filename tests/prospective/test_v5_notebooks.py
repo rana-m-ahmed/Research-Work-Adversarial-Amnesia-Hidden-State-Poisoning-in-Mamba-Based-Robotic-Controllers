@@ -195,6 +195,9 @@ def test_g1_notebook_is_output_free_and_pins_official_mamba() -> None:
     assert "a07faffa36a7b89e754b5de972418475bcdd77b6" in source
     assert "v5_mamba_source_install.py" in source
     assert "MAMBA_BUILD_IMPORT_PASS" in source
+    assert "mamba_dependency_versions" in source
+    assert "mamba_nvcc_version" in source
+    assert "release_certification_attestation.json" in source
     assert "'run-g1'" in source
     assert "stage='g1'" in source
     assert "test_access_authorized" in source

@@ -164,6 +164,9 @@ def approve_release_certification(
         ),
         "runtime_payload_hash": certification["runtime_payload_hash"],
         "official_mamba_commit": mamba["official_commit"],
+        "mamba_source_tree": mamba["source_tree"],
+        "mamba_dependency_versions": mamba["dependency_versions"],
+        "mamba_nvcc_version": mamba["nvcc"]["version"],
         "data_accessed": False,
         "locked_test_access_authorized": False,
     }
@@ -182,7 +185,8 @@ def validate_release_certification_attestation(
         "schema_version", "decision", "scientific_evidence", "approved_utc",
         "approved_base_commit", "certification_sha256",
         "mamba_install_record_sha256", "runtime_payload_hash",
-        "official_mamba_commit", "data_accessed",
+        "official_mamba_commit", "mamba_source_tree",
+        "mamba_dependency_versions", "mamba_nvcc_version", "data_accessed",
         "locked_test_access_authorized",
     }
     if (
@@ -199,6 +203,18 @@ def validate_release_certification_attestation(
             )
         )
         or value.get("official_mamba_commit") != PINNED_MAMBA_COMMIT
+        or _COMMIT.fullmatch(str(value.get("mamba_source_tree"))) is None
+        or not isinstance(value.get("mamba_dependency_versions"), dict)
+        or set(value["mamba_dependency_versions"]) != {
+            "torch", "packaging", "wheel", "ninja",
+            "einops", "triton", "transformers",
+        }
+        or any(
+            not isinstance(item, str) or not item
+            for item in value["mamba_dependency_versions"].values()
+        )
+        or not isinstance(value.get("mamba_nvcc_version"), str)
+        or not value["mamba_nvcc_version"]
         or value.get("data_accessed") is not False
         or value.get("locked_test_access_authorized") is not False
     ):
