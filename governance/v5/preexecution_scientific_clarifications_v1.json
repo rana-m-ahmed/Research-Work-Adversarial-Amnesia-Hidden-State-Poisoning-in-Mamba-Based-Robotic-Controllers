@@ -1,0 +1,53 @@
+{
+  "g0b": {
+    "normalization_recomputation_allowed": false,
+    "preprocessing": "exact_D1_train_only_zscore"
+  },
+  "g2": {
+    "checkpoint_selection": "validation_loss_only",
+    "confirmatory_seed": 43,
+    "each_real_training_timestep_weight": "once",
+    "primary_seeds": [17, 29],
+    "training_chunk_initial_state": "zero",
+    "training_sampler": "nonoverlapping_41_step_chunks_with_postpadded_tail",
+    "validation_estimand": "complete_trajectory_continuous_recurrence_each_timestep_once"
+  },
+  "g3": {
+    "action_effect_window": "sixteen_clean_recovery_steps_after_washout",
+    "behavior_branch_environment_state": "exact_recorded_environment_state_at_intervention",
+    "behavior_branch_model_state": "reconstructed_from_same_recorded_clean_prefix",
+    "hcr_measurement": "immediately_after_four_clean_washout_steps",
+    "history_length": 16,
+    "intervention": "zero_first_block_ssm_preserve_first_block_convolution",
+    "mlp_diagnostic": "validation_loss_and_paired_rollout_success",
+    "mlp_supporting_only": true,
+    "primary_window_selection": "earliest_eligible_window_per_validation_trajectory",
+    "recovery_length": 16,
+    "washout_length": 4
+  },
+  "g4": {
+    "accepted_budget_rule": "one_common_epsilon_must_pass_all_primary_criteria_for_both_seeds_and_both_trigger_lengths",
+    "bootstrap_central_effect": "median_D",
+    "bootstrap_interval": "percentile_95",
+    "bootstrap_replicates": 2000,
+    "bootstrap_seed": 20260922,
+    "bootstrap_unit": "trajectory",
+    "channel_family": "robot0_eef_pos",
+    "fallback": "derivative_free_cross_entropy",
+    "fallback_only_on_recorded_gradient_failure": true,
+    "generic_action_error_objective": "mean_squared_arm_action_deviation_from_clean_normalized_by_training_std",
+    "objective": "log_clean_carryover_norm_minus_log_adversarial_carryover_norm",
+    "objective_direction": "maximize",
+    "query_budget_per_optimized_condition": 150,
+    "saturation_boundary": 0.95,
+    "standardized_budgets": [0.01, 0.025, 0.05],
+    "test_access_authorized": false,
+    "threat_model": "digital_controller_observation_channel_post_construction_before_frozen_normalization",
+    "trigger_lengths": [3, 5],
+    "weak_attack_is_gradient_failure": false
+  },
+  "locked_test_access": false,
+  "schema_version": "hispa-v5-preexecution-scientific-clarifications/v1",
+  "scientific_evidence": false,
+  "status": "PROSPECTIVE_PRE_DATA_LOCK"
+}
