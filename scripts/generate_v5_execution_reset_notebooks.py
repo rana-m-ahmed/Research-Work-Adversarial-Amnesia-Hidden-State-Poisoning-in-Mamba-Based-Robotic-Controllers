@@ -41,14 +41,16 @@ try:
     else: git(secret,['clone','--branch',BRANCH,REPOSITORY_URL,str(ROOT)])
 finally: secret=None
 RELEASE_CERTIFICATION_REQUIRED=globals().get('RELEASE_CERTIFICATION_REQUIRED',False)
+RELEASE_CERTIFICATION_READY=True
 if RELEASE_CERTIFICATION_REQUIRED:
     sys.path.insert(0,str(ROOT/'src'))
     try:
         from hispa.governance.v5_release import validate_release_certification_attestation
         validate_release_certification_attestation(ROOT,require_committed=True)
     except Exception as error:
+        RELEASE_CERTIFICATION_READY=False
         print('HISPA_C0_RESULT_JSON='+json.dumps({'decision':'INVALID_PREREQUISITE','scientific_evidence':False,'error':'approved no-science release certification is absent, malformed, or stale','detail':f'{type(error).__name__}: {error}','data_accessed':False},sort_keys=True,separators=(',',':')))
-        raise RuntimeError('STOP: C0 release-certification prerequisite failed before runtime installation.') from error
+        print('STOP: C0 did not install the runtime or capture a candidate.')
 EXECUTION_ATTESTATION_REQUIRED=globals().get('EXECUTION_ATTESTATION_REQUIRED',False)
 EXECUTION_ATTESTATION_READY=True; EXECUTION_ATTESTATION_ERROR=None
 if EXECUTION_ATTESTATION_REQUIRED:
@@ -61,7 +63,7 @@ if EXECUTION_ATTESTATION_REQUIRED:
         EXECUTION_ATTESTATION_READY=False; EXECUTION_ATTESTATION_ERROR=str(error)
         print('HISPA_C1_RESULT_JSON='+json.dumps({{'decision':'INVALID_PREREQUISITE','scientific_evidence':False,'error':'approved C0 execution-runtime attestation is absent or invalid in origin/main','detail':EXECUTION_ATTESTATION_ERROR,'data_accessed':False,'next_action':'run KAGGLE_V5_RUNTIME_BASELINE.ipynb in two fresh no-data sessions, preserve both candidates, then obtain the reviewed execution-runtime-amendment commit'}},sort_keys=True,separators=(',',':')))
         print('STOP: C1 did not install the scientific runtime, discover attachments, open data, or begin training.')
-if EXECUTION_ATTESTATION_READY:
+if RELEASE_CERTIFICATION_READY and EXECUTION_ATTESTATION_READY:
     subprocess.run([sys.executable,str(ROOT/'scripts/v5_kaggle_bootstrap.py'),'--root',str(ROOT)],check=True)
     os.chdir(ROOT); sys.path.insert(0,str(ROOT/'src'))
     SOURCE_COMMIT=subprocess.run(['git','rev-parse','HEAD'],cwd=ROOT,text=True,capture_output=True,check=True).stdout.strip()'''
@@ -69,7 +71,7 @@ if EXECUTION_ATTESTATION_READY:
 
 def guarded(source: str) -> str:
     """Make a scientific cell a no-op after a clean prerequisite stop."""
-    return "if EXECUTION_ATTESTATION_READY:\n" + textwrap.indent(source, "    ")
+    return "if RELEASE_CERTIFICATION_READY and EXECUTION_ATTESTATION_READY:\n" + textwrap.indent(source, "    ")
 
 
 def notebook(cells: list[dict[str, object]]) -> dict[str, object]:
@@ -83,7 +85,7 @@ def write(name: str, content: dict[str, object]) -> None:
 write('KAGGLE_V5_RUNTIME_BASELINE.ipynb', notebook([
     markdown('# V5 C0 runtime payload baseline\n\nRun this notebook twice in two fresh private Kaggle sessions before C1. It opens no dataset and performs no scientific work. After Session A, save the candidate JSON as a private Dataset with the filename `hispa-v5-execution-runtime-candidate-a.json`; attach it to Session B.'),
     cell("RELEASE_CERTIFICATION_REQUIRED=True\n" + BOOTSTRAP),
-    cell("""from hispa.cli.validate_repository import main as validate_repository
+    cell(guarded("""from hispa.cli.validate_repository import main as validate_repository
 from hispa.cli.result import parse_cli_result
 from hispa.artifacts.records import sha256_file
 from IPython.display import FileLink, display
@@ -123,7 +125,7 @@ if C0_CAPTURE_READY:
             sidecar=archive.with_suffix('.zip.sha256'); sidecar.write_text(sha256_file(archive)+'  '+archive.name+'\\n',encoding='utf-8')
             display(FileLink(str(archive))); display(FileLink(str(sidecar)))
             print('C0 SESSION B COMPLETE: use Save Version to preserve the review directory, ZIP, and sidecar. Provide the untouched bundle for independent review; approval and the governance-only amendment commit are mandatory before C1.')
-print('HISPA_C0_RESULT_JSON='+json.dumps(RESULT,sort_keys=True,separators=(',',':')))"""),
+print('HISPA_C0_RESULT_JSON='+json.dumps(RESULT,sort_keys=True,separators=(',',':')))""")),
 ]))
 
 write('KAGGLE_V5_COLLECTOR_TRAINING.ipynb', notebook([

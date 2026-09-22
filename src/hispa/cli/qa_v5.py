@@ -95,7 +95,11 @@ def main(argv: list[str] | None = None) -> int:
     if missing_prerequisites:
         emit_cli_result({"decision": "INVALID_PREREQUISITE", "scientific_evidence": False,
                          "stage": args.stage, "stage_contract": contract,
-                         "error": "required reviewed predecessor artifact is absent; run and approve C0 before C1"})
+                         "error": (
+                             "approved no-science release certification is absent; certify and approve before C0"
+                             if args.stage == "c0"
+                             else "required reviewed predecessor artifact is absent; complete predecessor custody/audit before this stage"
+                         )})
         return 1
     prerequisite_error = None
     try:
