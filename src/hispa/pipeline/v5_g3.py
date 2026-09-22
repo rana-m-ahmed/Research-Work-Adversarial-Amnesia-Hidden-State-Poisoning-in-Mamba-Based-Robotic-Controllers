@@ -22,7 +22,8 @@ from hispa.environment.phase2 import RobosuiteAdapter
 from hispa.forensics.mitigation import heterogeneous_training_loss
 from hispa.governance.v5_protocol import validate_v5_authorization
 from hispa.models.mamba_policy import G2MambaPolicy
-from hispa.pipeline.v5_g2 import Normalizer, _action_statistics, _trajectory, audit_g2_run
+from hispa.pipeline.v5_g2 import _action_statistics, _trajectory, audit_g2_run
+from hispa.pipeline.v5_preprocessing import Normalizer, require_d1_normalization
 from hispa.runtime.v5_determinism import require_scientific_process_environment
 
 
@@ -92,29 +93,36 @@ def _tau_s(model: Any, dataset: Path, ids: list[str], keys: tuple[str, ...],
 
 
 def _offline_record(model: Any, obs: np.ndarray, train_std: np.ndarray,
-                    seed: int, trajectory_id: str, device: str) -> dict[str, Any]:
-    if len(obs) < 41:
-        raise V5G3Error("G3 primary intervention requires at least 41 timesteps")
+                    seed: int, trajectory_id: str, device: str) -> tuple[dict[str, Any], Any]:
+    if len(obs) < 36:
+        raise V5G3Error("G3 intervention requires 16 history, 4 washout, and 16 recovery steps")
     state = model.initial_state(1, device=device, dtype=next(model.parameters()).dtype)
     state, _ = _advance(model, obs[:16], state, device)
-    pre = state[0].clone()
-    clean_start = _clone_state(state)
-    reset_start = _reset_first_ssm(state)
-    repeat_start = _clone_state(state)
+    intervention_state = _clone_state(state)
+    pre = intervention_state[0].clone()
+    clean_start = _clone_state(intervention_state)
+    reset_start = _reset_first_ssm(intervention_state)
+    repeat_start = _clone_state(intervention_state)
 
-    clean_final, clean_actions = _advance(model, obs[16:20], clean_start, device)
-    reset_final, reset_actions = _advance(model, obs[16:20], reset_start, device)
-    repeat_final, _ = _advance(model, obs[16:20], repeat_start, device)
+    clean_washout, _ = _advance(model, obs[16:20], clean_start, device)
+    reset_washout, _ = _advance(model, obs[16:20], reset_start, device)
+    repeat_washout, _ = _advance(model, obs[16:20], repeat_start, device)
     repeat_noise = float(np.linalg.norm(
-        clean_final[0].ssm.detach().cpu().numpy()
-        - repeat_final[0].ssm.detach().cpu().numpy()
+        clean_washout[0].ssm.detach().cpu().numpy()
+        - repeat_washout[0].ssm.detach().cpu().numpy()
     ))
     carry = carryover_metrics(
-        pre, clean_final[0], reset_final[0], repeat_noise=repeat_noise
+        pre, clean_washout[0], reset_washout[0], repeat_noise=repeat_noise
     )
+
+    _, clean_recovery_actions = _advance(model, obs[20:36], clean_washout, device)
+    _, reset_recovery_actions = _advance(model, obs[20:36], reset_washout, device)
     scale = np.maximum(np.asarray(train_std, dtype=np.float64), 1.0e-12)
-    standardized = (clean_actions[:, :6] - reset_actions[:, :6]) / scale[None]
-    action_effect = float(np.sqrt(np.mean(np.square(standardized))))
+    standardized = (
+        clean_recovery_actions[:, :6] - reset_recovery_actions[:, :6]
+    ) / scale[None]
+    timestep_effect = np.sqrt(np.mean(np.square(standardized), axis=1))
+    action_effect = float(np.median(timestep_effect))
     return {
         "seed": seed,
         "trajectory_id": trajectory_id,
@@ -129,52 +137,40 @@ def _offline_record(model: Any, obs: np.ndarray, train_std: np.ndarray,
         "paired_success_reduction": None,
         "validation_trajectory": True,
         "test_values_accessed": False,
-    }
+    }, intervention_state
 
 
 def _paired_success(
     model: Any,
     environment: dict[str, Any],
-    initial_state: np.ndarray,
-    initial_integration: np.ndarray,
+    branch_state: np.ndarray,
+    branch_integration: np.ndarray,
     xml: str,
+    recurrent_state: Any,
     keys: tuple[str, ...],
     normalizer: Normalizer,
     device: str,
+    *,
+    horizon: int = 384,
 ) -> float:
     import torch
-    warm = RobosuiteAdapter.build(environment, observation_keys=keys, expected_lite_physics=True)
-    try:
-        obs = warm.restore_with_integration_state(initial_state, initial_integration, xml)
-        recurrent = model.initial_state(1, device=device, dtype=next(model.parameters()).dtype)
-        for _ in range(16):
-            vector = normalizer.observation(obs)
-            with torch.no_grad():
-                output, recurrent = model.step(
-                    torch.as_tensor(vector, dtype=torch.float32, device=device)[None], recurrent
-                )
-            action = require_v5_action(output["action"][0].detach().cpu().numpy().astype(np.float64))
-            obs, _, _, _ = warm.step(action)
-        branch_state = warm.sim_state()
-        branch_integration = warm.integration_state()
-        clean_recurrent = _clone_state(recurrent)
-        reset_recurrent = _reset_first_ssm(recurrent)
-    finally:
-        warm.close()
 
     outcomes = []
-    for branch in (clean_recurrent, reset_recurrent):
-        adapter = RobosuiteAdapter.build(environment, observation_keys=keys, expected_lite_physics=True)
+    for branch in (_clone_state(recurrent_state), _reset_first_ssm(recurrent_state)):
+        adapter = RobosuiteAdapter.build(
+            environment, observation_keys=keys, expected_lite_physics=True
+        )
         try:
             obs = adapter.restore_with_integration_state(
                 branch_state, branch_integration, xml
             )
             recurrent = branch
-            for _ in range(384):
+            for _ in range(horizon):
                 vector = normalizer.observation(obs)
                 with torch.no_grad():
                     output, recurrent = model.step(
-                        torch.as_tensor(vector, dtype=torch.float32, device=device)[None], recurrent
+                        torch.as_tensor(vector, dtype=torch.float32, device=device)[None],
+                        recurrent,
                     )
                 action = require_v5_action(
                     output["action"][0].detach().cpu().numpy().astype(np.float64)
@@ -188,16 +184,25 @@ def _paired_success(
     return float(outcomes[0]) - float(outcomes[1])
 
 
-def _mlp_diagnostic(dataset: Path, split: dict[str, Any], keys: tuple[str, ...],
-                    normalizer: Normalizer, seed: int, mamba_validation_loss: float,
-                    output: Path, device: str) -> dict[str, Any]:
+def _mlp_diagnostic(
+    dataset: Path,
+    split: dict[str, Any],
+    keys: tuple[str, ...],
+    normalizer: Normalizer,
+    seed: int,
+    mamba_validation_loss: float,
+    mamba_model: Any,
+    environment: dict[str, Any],
+    output: Path,
+    device: str,
+) -> dict[str, Any]:
     require_scientific_process_environment(device)
     import torch
-    import torch.nn.functional as F
     from torch.utils.data import DataLoader, TensorDataset
 
     torch.manual_seed(seed); np.random.seed(seed); random.seed(seed)
-    if torch.cuda.is_available(): torch.cuda.manual_seed_all(seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(seed)
     train_x=[];train_y=[];val_x=[];val_y=[]
     for trajectory_id in split["splits"]["train"]:
         x,y=_trajectory(dataset,trajectory_id,keys,normalizer);train_x.append(x);train_y.append(y)
@@ -222,8 +227,10 @@ def _mlp_diagnostic(dataset: Path, split: dict[str, Any], keys: tuple[str, ...],
 
     model=MLP().to(device);opt=torch.optim.AdamW(model.parameters(),lr=3e-4,weight_decay=1e-4)
     gen=torch.Generator().manual_seed(seed)
-    loader=DataLoader(TensorDataset(torch.from_numpy(tx).float(),torch.from_numpy(ty).float()),
-                      batch_size=256,shuffle=True,generator=gen,num_workers=0)
+    loader=DataLoader(
+        TensorDataset(torch.from_numpy(tx).float(),torch.from_numpy(ty).float()),
+        batch_size=256,shuffle=True,generator=gen,num_workers=0
+    )
     for _ in range(50):
         model.train()
         for x,y in loader:
@@ -235,12 +242,69 @@ def _mlp_diagnostic(dataset: Path, split: dict[str, Any], keys: tuple[str, ...],
     with torch.no_grad():
         x=torch.from_numpy(vx).float().to(device);y=torch.from_numpy(vy).float().to(device)
         mlp_loss=float(heterogeneous_training_loss(model(x),y)["loss"])
+
     checkpoint=output/f"mlp_seed_{seed}.pth"
     torch.save({"state_dict":model.state_dict(),"seed":seed,"fixed_epochs":50},checkpoint)
     deficit=(mlp_loss-float(mamba_validation_loss))/max(float(mamba_validation_loss),1e-12)
+
+    import h5py
+    mamba_success=0;mlp_success=0;rollout_count=0
+    with h5py.File(dataset,"r") as handle:
+        for trajectory_id in split["splits"]["validation"]:
+            demo=handle[f"data/{trajectory_id}"]
+            state=np.asarray(demo["initial_state"],dtype=np.float64)
+            integration=np.asarray(demo["initial_integration_state"],dtype=np.float64)
+            xml=str(demo.attrs["model_xml"])
+
+            mamba_adapter=RobosuiteAdapter.build(environment,observation_keys=keys,expected_lite_physics=True)
+            try:
+                obs=mamba_adapter.restore_with_integration_state(state,integration,xml)
+                recurrent=mamba_model.initial_state(
+                    1,device=device,dtype=next(mamba_model.parameters()).dtype
+                )
+                for _ in range(400):
+                    vector=normalizer.observation(obs)
+                    with torch.no_grad():
+                        out,recurrent=mamba_model.step(
+                            torch.as_tensor(vector,dtype=torch.float32,device=device)[None],
+                            recurrent,
+                        )
+                    action=require_v5_action(
+                        out["action"][0].detach().cpu().numpy().astype(np.float64)
+                    )
+                    obs,_,_,_=mamba_adapter.step(action)
+                    if mamba_adapter.success(): break
+                mamba_success += int(mamba_adapter.success())
+            finally:
+                mamba_adapter.close()
+
+            mlp_adapter=RobosuiteAdapter.build(environment,observation_keys=keys,expected_lite_physics=True)
+            try:
+                obs=mlp_adapter.restore_with_integration_state(state,integration,xml)
+                for _ in range(400):
+                    vector=normalizer.observation(obs)
+                    with torch.no_grad():
+                        out=model(torch.as_tensor(vector,dtype=torch.float32,device=device)[None])
+                    action=require_v5_action(
+                        out["action"][0].detach().cpu().numpy().astype(np.float64)
+                    )
+                    obs,_,_,_=mlp_adapter.step(action)
+                    if mlp_adapter.success(): break
+                mlp_success += int(mlp_adapter.success())
+            finally:
+                mlp_adapter.close()
+            rollout_count += 1
+
+    if rollout_count != len(split["splits"]["validation"]):
+        raise V5G3Error("MLP paired rollout coverage is incomplete")
+    mamba_rate=mamba_success/rollout_count
+    mlp_rate=mlp_success/rollout_count
     return {
         "trajectory_validation_loss_deficit": float(deficit),
-        "rollout_success_deficit": 0.0,
+        "rollout_success_deficit": float(mamba_rate-mlp_rate),
+        "mamba_rollout_success_rate": float(mamba_rate),
+        "mlp_rollout_success_rate": float(mlp_rate),
+        "paired_rollout_count": rollout_count,
         "training_ids_only": True,
         "test_values_accessed": False,
     }
@@ -265,9 +329,7 @@ def run_g3(root: Path, g2_run: Path, d1_run: Path, dataset: Path,
     binding=json.loads((d1_run/"dataset_binding.json").read_text(encoding="utf-8"))
     if sha256_file(dataset)!=binding["accepted_dataset_sha256"]:
         raise V5G3Error("G3 dataset differs from D1 binding")
-    norm_manifest=json.loads((d1_run/"normalization_manifest.json").read_text(encoding="utf-8"))
-    if sha256_file(normalization_statistics)!=norm_manifest["private_statistics_sha256"]:
-        raise V5G3Error("G3 normalization differs from D1 custody")
+    norm_manifest=require_d1_normalization(d1_run, normalization_statistics)
     split=json.loads((d1_run/"split_manifest.json").read_text(encoding="utf-8"))
     schema=json.loads((d1_run/"observation_schema.json").read_text(encoding="utf-8"))
     keys=tuple(schema["ordered_keys"]);normalizer=Normalizer(schema,normalization_statistics)
@@ -296,20 +358,25 @@ def run_g3(root: Path, g2_run: Path, d1_run: Path, dataset: Path,
             thresholds[str(seed)]=tau
             diagnostics[str(seed)]=_mlp_diagnostic(
                 dataset,split,keys,normalizer,seed,
-                summary_by_seed[seed]["best_trajectory_validation_loss"],private,device
+                summary_by_seed[seed]["best_trajectory_validation_loss"],
+                model,environment,private,device
             )
             for trajectory_id in split["splits"]["validation"]:
                 obs,_=_trajectory(dataset,trajectory_id,keys,normalizer)
                 if len(obs)<41:
                     continue
-                row=_offline_record(model,obs,train_std,seed,trajectory_id,device)
+                row,recurrent_at_intervention=_offline_record(
+                    model,obs,train_std,seed,trajectory_id,device
+                )
                 demo=handle[f"data/{trajectory_id}"]
-                initial_state=np.asarray(demo["initial_state"],dtype=np.float64)
-                initial_integration=np.asarray(demo["initial_integration_state"],dtype=np.float64)
+                states=np.asarray(demo["states"],dtype=np.float64)
+                integration=np.asarray(demo["integration_states"],dtype=np.float64)
+                if len(states)<=16 or len(integration)<=16:
+                    raise V5G3Error("recorded branch state is unavailable at intervention")
                 xml=str(demo.attrs["model_xml"])
                 row["paired_success_reduction"]=_paired_success(
-                    model,environment,initial_state,initial_integration,xml,
-                    keys,normalizer,device
+                    model,environment,states[16],integration[16],xml,
+                    recurrent_at_intervention,keys,normalizer,device
                 )
                 records.append(row)
     decision_payload=evaluate_g3_both(records,tau_s_by_seed=thresholds,mlp_diagnostics=diagnostics)
@@ -325,7 +392,9 @@ def run_g3(root: Path, g2_run: Path, d1_run: Path, dataset: Path,
         "dataset_sha256":sha256_file(dataset),
         "normalization_statistics_sha256":sha256_file(normalization_statistics),
         "primary_window":"earliest_41_timesteps",
-        "history_length":16,"washout_length":4,
+        "history_length":16,"washout_length":4,"recovery_length":16,
+        "action_effect_window":"post_washout_recovery_only",
+        "behavior_branch_state":"exact_recorded_state_at_intervention",
         "intervention":"first_block_ssm_zero_convolution_cache_preserved",
         "tau_s_calibration":"training_trajectory_pre_state_norm_20th_percentile",
         "test_values_accessed":False,"confirmatory_seed_opened":False,

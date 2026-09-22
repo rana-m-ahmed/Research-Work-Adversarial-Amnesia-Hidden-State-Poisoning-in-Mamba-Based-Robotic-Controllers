@@ -19,3 +19,13 @@ def test_g3_ssm_reset_preserves_convolution() -> None:
     assert torch.equal(reset.convolution,state.convolution)
     assert torch.count_nonzero(reset.ssm)==0
     assert torch.count_nonzero(state.ssm)!=0
+
+
+def test_g3_source_declares_post_washout_recovery_and_exact_recorded_branch() -> None:
+    from pathlib import Path
+    source=(Path(__file__).resolve().parents[2]/"src/hispa/pipeline/v5_g3.py").read_text(encoding="utf-8")
+    assert "obs[16:20]" in source
+    assert "obs[20:36]" in source
+    assert 'states[16]' in source and 'integration[16]' in source
+    assert "initial_state" not in source[source.index("def _paired_success"):source.index("def _mlp_diagnostic")]
+    assert '"rollout_success_deficit": 0.0' not in source
