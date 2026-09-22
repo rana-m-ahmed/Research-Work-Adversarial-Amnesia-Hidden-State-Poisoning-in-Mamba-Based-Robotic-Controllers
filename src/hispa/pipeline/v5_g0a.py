@@ -28,6 +28,8 @@ REQUIRED = {
     "input_binding.json",
     "transition_metrics.json",
     "self_replay_metrics.json",
+    "integration_transition_metrics.json",
+    "integration_self_replay_metrics.json",
     "full_replay_metrics.json",
     "observation_restore_metrics.json",
     "parity_decision.json",
@@ -112,8 +114,13 @@ def run_g0a(
     ]
     candidate_records: list[dict[str, Any]] = []
     self_records: list[dict[str, Any]] = []
+    integration_candidate_records: list[dict[str, Any]] = []
+    integration_self_records: list[dict[str, Any]] = []
     replay_records: list[dict[str, Any]] = []
     observation_errors: list[float] = []
+    derivation_validation = adapters[0].validate_observation_derivations()
+    if derivation_validation.get("passed") is not True:
+        raise V5ParityError("runtime observation derivation validation failed")
     import h5py
     try:
         with h5py.File(dataset, "r") as handle:
@@ -147,17 +154,26 @@ def run_g0a(
 
                 for timestep, action in enumerate(actions):
                     predictions = []
+                    integration_predictions = []
                     for adapter in adapters:
                         adapter.restore_with_integration_state(
                             states[timestep], integration[timestep], xml
                         )
                         adapter.step(action)
                         predictions.append(adapter.sim_state())
+                        integration_predictions.append(adapter.integration_state())
                     candidate_records.append(
                         state_error(predictions[0], next_states[timestep])
                     )
+                    integration_candidate_records.append(
+                        state_error(integration_predictions[0], next_integration[timestep])
+                    )
                     for prediction in predictions[1:]:
                         self_records.append(state_error(prediction, predictions[0]))
+                    for prediction in integration_predictions[1:]:
+                        integration_self_records.append(
+                            state_error(prediction, integration_predictions[0])
+                        )
 
                 expected_success = bool(demo.attrs.get("success", False))
                 repetitions: list[bool] = []
@@ -185,13 +201,20 @@ def run_g0a(
                         float(np.max(np.abs(restored_vector - recorded_vector)))
                     )
                     deviations: list[float] = []
+                    integration_deviations: list[float] = []
                     for timestep, action in enumerate(actions):
                         adapter.step(action)
                         deviations.append(
                             state_error(adapter.sim_state(), next_states[timestep])["linf"]
                         )
+                        integration_deviations.append(
+                            state_error(
+                                adapter.integration_state(), next_integration[timestep]
+                            )["linf"]
+                        )
                     repetitions.append(adapter.success())
-                    q99_values.append(float(np.quantile(deviations, 0.99)))
+                    combined = deviations + integration_deviations
+                    q99_values.append(float(np.quantile(combined, 0.99)))
                 replay_records.append(
                     {
                         "trajectory_id": trajectory_id,
@@ -211,6 +234,15 @@ def run_g0a(
     candidate = summarize_errors(candidate_records, PARITY["minimum_transition_count"])
     self_summary = summarize_errors(self_records, PARITY["minimum_transition_count"])
     transition = qualify_transition_distribution(candidate, self_summary, PARITY)
+    integration_candidate = summarize_errors(
+        integration_candidate_records, PARITY["minimum_transition_count"]
+    )
+    integration_self_summary = summarize_errors(
+        integration_self_records, PARITY["minimum_transition_count"]
+    )
+    integration_transition = qualify_transition_distribution(
+        integration_candidate, integration_self_summary, PARITY
+    )
     # V5 C3 success is directly recorded by the same runtime rather than reconstructed.
     replay_for_qualifier = [
         dict(row, success_label_source="source_dones_terminal")
@@ -255,6 +287,15 @@ def run_g0a(
     run.write_json("self_replay_metrics.json", {
         "summary": vars(self_summary), "independent_adapter_count": len(adapters)
     })
+    run.write_json("integration_transition_metrics.json", integration_transition | {
+        "complete_transition_coverage": len(integration_candidate_records),
+        "state_spec": "mjSTATE_INTEGRATION",
+    })
+    run.write_json("integration_self_replay_metrics.json", {
+        "summary": vars(integration_self_summary),
+        "independent_adapter_count": len(adapters),
+        "state_spec": "mjSTATE_INTEGRATION",
+    })
     run.write_json("full_replay_metrics.json", {
         **{k: v for k, v in replay.items() if k != "trajectories"},
         "trajectory_count": len(replay_records),
@@ -265,8 +306,14 @@ def run_g0a(
         "tolerance": 1.0e-7,
         "passed": observation_passed,
         "comparison_count": len(observation_errors),
+        "kinematic_derivation_validation": derivation_validation,
     })
-    passed = transition["passed"] and replay["passed"] and observation_passed
+    passed = (
+        transition["passed"]
+        and integration_transition["passed"]
+        and replay["passed"]
+        and observation_passed
+    )
     decision_name = "PASS" if passed else "FAIL"
     decision = {
         "schema_version": "hispa-v5-g0a-decision/v1",
@@ -274,6 +321,7 @@ def run_g0a(
         "scientific_evidence": True,
         "authorization_transition": "reference" if passed else None,
         "transition_parity_passed": transition["passed"],
+        "integration_transition_parity_passed": integration_transition["passed"],
         "full_replay_passed": replay["passed"],
         "observation_restore_passed": observation_passed,
         "test_values_accessed": False,
@@ -299,16 +347,21 @@ def audit_g0a_run(
         )
     decision = json.loads((run_directory / "parity_decision.json").read_text(encoding="utf-8"))
     transition = json.loads((run_directory / "transition_metrics.json").read_text(encoding="utf-8"))
+    integration_transition = json.loads(
+        (run_directory / "integration_transition_metrics.json").read_text(encoding="utf-8")
+    )
     replay = json.loads((run_directory / "full_replay_metrics.json").read_text(encoding="utf-8"))
     observation = json.loads((run_directory / "observation_restore_metrics.json").read_text(encoding="utf-8"))
     expected = "PASS" if (
         transition.get("passed") is True
+        and integration_transition.get("passed") is True
         and replay.get("passed") is True
         and observation.get("passed") is True
     ) else "FAIL"
     if (
         manifest.get("scientific_evidence") is not True
         or decision.get("decision") != expected
+        or decision.get("integration_transition_parity_passed") != integration_transition.get("passed")
         or decision.get("test_values_accessed") is not False
     ):
         raise V5ArtifactError("G0A decision or split boundary is inconsistent")

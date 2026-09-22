@@ -155,7 +155,7 @@ def _resolve_schema_and_dependency(
     target = [item for item in resolved["features"] if item["identifier"] == "robot0_eef_pos"]
     if len(target) != 1 or target[0]["width"] != 3:
         raise V5D1Error("robot0_eef_pos is absent, ambiguous, or not three-dimensional")
-    target[0]["dependency_classification"] = "direct_controller_input_channel"
+    target[0]["dependency_classification"] = "kinematically_derived_proprioceptive_observation"
     target[0]["raw_unit_interpretation"] = "metre"
     body = {key: value for key, value in resolved.items() if key != "schema_hash"}
     resolved["schema_hash"] = canonical_json_hash(body)
@@ -166,14 +166,18 @@ def _resolve_schema_and_dependency(
         records.append(
             {
                 "feature_identifier": feature["identifier"],
-                "classification": "direct_controller_input_channel" if attack else "unresolved",
-                "parent_features": [],
-                "derivation_source": feature["source_dataset"] if attack else "UNRESOLVED",
+                "classification": "kinematically_derived_proprioceptive_observation" if attack else "unresolved",
+                "parent_features": ["MuJoCo simulator state", "robot model kinematics"] if attack else [],
+                "derivation_source": "robosuite.robots.robot.Robot._hand_pos[right]" if attack else "UNRESOLVED",
                 "recomputation_function": (
-                    "not_required_digital_channel_threat_model" if attack else "UNRESOLVED"
+                    "hispa.environment.phase2.validate_eef_position_implementation" if attack else "UNRESOLVED"
                 ),
                 "physical_unit": "metre" if attack else "UNRESOLVED",
-                "recomputation_available": False,
+                "recomputation_available": attack,
+                "attack_interface": (
+                    "digital_controller_observation_channel_post_construction_before_frozen_normalization"
+                    if attack else "NOT_ATTACK_ELIGIBLE"
+                ),
                 "tm_sensor_attack_eligible": attack,
             }
         )
@@ -206,7 +210,9 @@ def _attack_contract(
     return {
         "schema_version": "hispa-v5-attack-feature-contract/v1",
         "feature_identifier": "robot0_eef_pos",
-        "threat_model": "digital_controller_input_channel_after_observation_construction",
+        "source_classification": "kinematically_derived_proprioceptive_observation",
+        "attack_interface": "digital_controller_observation_channel_post_construction_before_frozen_normalization",
+        "threat_model": "digital_controller_observation_channel_post_construction_before_frozen_normalization",
         "physical_unit": "metre",
         "start_offset": feature["start_offset"],
         "end_offset": feature["end_offset"],
@@ -336,6 +342,8 @@ def run_d1(
         {
             "schema_version": "hispa-v5-attack-feature-contract-manifest/v1",
             "feature_identifier": "robot0_eef_pos",
+            "source_classification": attack["source_classification"],
+            "attack_interface": attack["attack_interface"],
             "threat_model": attack["threat_model"],
             "physical_unit": "metre",
             "start_offset": attack["start_offset"],
@@ -401,6 +409,9 @@ def audit_d1_run(
         or decision.get("test_values_accessed") is not False
         or decision.get("normalization_training_only") is not True
         or len(target) != 1
+        or target[0].get("classification") != "kinematically_derived_proprioceptive_observation"
+        or target[0].get("recomputation_available") is not True
+        or target[0].get("attack_interface") != "digital_controller_observation_channel_post_construction_before_frozen_normalization"
         or target[0].get("tm_sensor_attack_eligible") is not True
     ):
         raise V5ArtifactError("D1 evidence violates its prospective contract")
