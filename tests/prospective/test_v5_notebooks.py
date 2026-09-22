@@ -88,6 +88,9 @@ def test_c0_runtime_baseline_notebook_is_output_free_and_cannot_open_data() -> N
     assert "testzip" in source and "Save Version" in source
     assert "C0_CAPTURE_READY" in source and "C0_COMPARISON_READY" in source
     assert "C0 candidate capture was INVALID" in source
+    assert "release_certification_attestation" in source
+    assert "validate_release_certification_attestation" in source
+    assert source.index("release_certification_attestation") < source.index("v5_kaggle_bootstrap.py")
     assert "C:\\Users" not in source and "D:\\research" not in source
 
 

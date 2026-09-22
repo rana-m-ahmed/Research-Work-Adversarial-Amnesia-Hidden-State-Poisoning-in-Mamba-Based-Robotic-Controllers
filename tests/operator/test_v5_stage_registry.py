@@ -25,6 +25,9 @@ def test_stage_registry_is_single_ordered_route_contract() -> None:
     assert tuple(registry) == EXPECTED_STAGES
     assert all(registry[name].implemented for name in ("c0", "c1", "c2", "c3", "d1", "g0a", "g0b", "g1", "g2", "g3", "g4"))
     assert registry["g4"].tests
+    assert registry["c0"].required_files == (
+        "governance/v5/release_certification_attestation.json",
+    )
     assert registry["c3"].successor == "d1"
     assert registry["g4"].successor is None
     for stage, spec in registry.items():

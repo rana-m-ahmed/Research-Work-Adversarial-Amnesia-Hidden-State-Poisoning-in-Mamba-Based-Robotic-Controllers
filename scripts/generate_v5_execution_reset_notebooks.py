@@ -40,6 +40,15 @@ try:
         git(secret,['-C',str(ROOT),'fetch','origin',BRANCH]); git(secret,['-C',str(ROOT),'checkout',BRANCH]); git(secret,['-C',str(ROOT),'merge','--ff-only',f'origin/{{BRANCH}}'])
     else: git(secret,['clone','--branch',BRANCH,REPOSITORY_URL,str(ROOT)])
 finally: secret=None
+RELEASE_CERTIFICATION_REQUIRED=globals().get('RELEASE_CERTIFICATION_REQUIRED',False)
+if RELEASE_CERTIFICATION_REQUIRED:
+    sys.path.insert(0,str(ROOT/'src'))
+    try:
+        from hispa.governance.v5_release import validate_release_certification_attestation
+        validate_release_certification_attestation(ROOT,require_committed=True)
+    except Exception as error:
+        print('HISPA_C0_RESULT_JSON='+json.dumps({'decision':'INVALID_PREREQUISITE','scientific_evidence':False,'error':'approved no-science release certification is absent, malformed, or stale','detail':f'{type(error).__name__}: {error}','data_accessed':False},sort_keys=True,separators=(',',':')))
+        raise RuntimeError('STOP: C0 release-certification prerequisite failed before runtime installation.') from error
 EXECUTION_ATTESTATION_REQUIRED=globals().get('EXECUTION_ATTESTATION_REQUIRED',False)
 EXECUTION_ATTESTATION_READY=True; EXECUTION_ATTESTATION_ERROR=None
 if EXECUTION_ATTESTATION_REQUIRED:
@@ -73,7 +82,7 @@ def write(name: str, content: dict[str, object]) -> None:
 
 write('KAGGLE_V5_RUNTIME_BASELINE.ipynb', notebook([
     markdown('# V5 C0 runtime payload baseline\n\nRun this notebook twice in two fresh private Kaggle sessions before C1. It opens no dataset and performs no scientific work. After Session A, save the candidate JSON as a private Dataset with the filename `hispa-v5-execution-runtime-candidate-a.json`; attach it to Session B.'),
-    cell(BOOTSTRAP),
+    cell("RELEASE_CERTIFICATION_REQUIRED=True\n" + BOOTSTRAP),
     cell("""from hispa.cli.validate_repository import main as validate_repository
 from hispa.cli.result import parse_cli_result
 from hispa.artifacts.records import sha256_file
