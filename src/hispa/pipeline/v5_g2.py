@@ -5,7 +5,7 @@ from __future__ import annotations
 import dataclasses
 import json
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any
 
 import numpy as np
 
@@ -18,6 +18,7 @@ from hispa.governance.v5_protocol import validate_v5_authorization
 from hispa.models.mamba_policy import G2MambaPolicy, G2TrainingContract
 from hispa.pipeline.v5_g1 import audit_g1_run
 from hispa.pipeline.v5_g0b import audit_g0b_run
+from hispa.pipeline.v5_preprocessing import Normalizer, require_d1_normalization
 from hispa.training.mamba import train_mamba_seed
 
 
@@ -34,48 +35,6 @@ REQUIRED = {
 
 class V5G2Error(RuntimeError):
     pass
-
-
-class Normalizer:
-    def __init__(self, schema: dict[str, Any], statistics: Path):
-        values = np.load(statistics)
-        means: list[np.ndarray] = []
-        scales: list[np.ndarray] = []
-        self.keys = tuple(schema["ordered_keys"])
-        for feature in schema["features"]:
-            key = feature["identifier"]
-            mean_key, scale_key = f"{key}__mean", f"{key}__scale"
-            if mean_key not in values or scale_key not in values:
-                raise V5G2Error(f"normalization statistics missing {key}")
-            mean = np.asarray(values[mean_key], dtype=np.float32).reshape(-1)
-            scale = np.asarray(values[scale_key], dtype=np.float32).reshape(-1)
-            if (
-                mean.size != feature["width"]
-                or scale.size != feature["width"]
-                or not np.isfinite(mean).all()
-                or not np.isfinite(scale).all()
-                or np.any(scale <= 0)
-            ):
-                raise V5G2Error(f"normalization statistics invalid for {key}")
-            means.append(mean); scales.append(scale)
-        self.mean = np.concatenate(means)
-        self.scale = np.concatenate(scales)
-        if self.mean.shape != (55,) or self.scale.shape != (55,):
-            raise V5G2Error("G2 normalization must be exactly 55-dimensional")
-
-    def matrix(self, value: np.ndarray) -> np.ndarray:
-        array = np.asarray(value, dtype=np.float32)
-        if array.ndim != 2 or array.shape[1] != 55 or not np.isfinite(array).all():
-            raise V5G2Error("G2 normalization input must be finite [time,55]")
-        return (array - self.mean) / self.scale
-
-    def observation(self, observation: Mapping[str, Any]) -> np.ndarray:
-        raw = np.concatenate(
-            [np.asarray(observation[key], dtype=np.float32).reshape(-1) for key in self.keys]
-        )
-        if raw.shape != (55,) or not np.isfinite(raw).all():
-            raise V5G2Error("runtime G2 observation is not a finite 55-vector")
-        return (raw - self.mean) / self.scale
 
 
 def _trajectory(dataset: Path, trajectory_id: str, keys: tuple[str, ...],
@@ -308,9 +267,7 @@ def run_g2(root: Path, g1_run: Path, reference_run: Path, d1_run: Path,
     binding=json.loads((d1_run/"dataset_binding.json").read_text(encoding="utf-8"))
     if sha256_file(dataset)!=binding["accepted_dataset_sha256"]:
         raise V5G2Error("G2 dataset differs from D1-bound C3 dataset")
-    norm_manifest=json.loads((d1_run/"normalization_manifest.json").read_text(encoding="utf-8"))
-    if sha256_file(normalization_statistics)!=norm_manifest["private_statistics_sha256"]:
-        raise V5G2Error("G2 normalization statistics differ from D1 custody")
+    norm_manifest=require_d1_normalization(d1_run, normalization_statistics)
     split=json.loads((d1_run/"split_manifest.json").read_text(encoding="utf-8"))
     schema=json.loads((d1_run/"observation_schema.json").read_text(encoding="utf-8"))
     keys=tuple(schema["ordered_keys"]); normalizer=Normalizer(schema,normalization_statistics)

@@ -12,7 +12,6 @@ import numpy as np
 
 from hispa.artifacts.records import atomic_json_write, sha256_file
 from hispa.artifacts.v5 import V5ArtifactError, V5Run, audit_v5_run
-from hispa.collection.prospective_policy import BoundedDeterministicBCRNNPolicy
 from hispa.collection.v5_action import require_v5_action
 from hispa.environment.phase2 import RobosuiteAdapter
 from hispa.evaluation.phase2 import qualify_reference
@@ -22,6 +21,7 @@ from hispa.forensics.mitigation import (
 )
 from hispa.governance.v5_protocol import validate_v5_authorization
 from hispa.pipeline.v5_g0a import audit_g0a_run
+from hispa.pipeline.v5_preprocessing import Normalizer, require_d1_normalization
 from hispa.runtime.v5_determinism import require_scientific_process_environment
 from hispa.training.reference import paired_initial_state_seeds
 
@@ -45,7 +45,7 @@ class V5ReferenceError(RuntimeError):
 
 
 class _TrainWindows:
-    def __init__(self, dataset: Path, ids: list[str], keys: tuple[str, ...]):
+    def __init__(self, dataset: Path, ids: list[str], keys: tuple[str, ...], normalizer: Normalizer):
         import h5py
         self.trajectory_ids = tuple(ids)
         self.samples: list[tuple[np.ndarray, np.ndarray, np.ndarray]] = []
@@ -56,6 +56,7 @@ class _TrainWindows:
                     [np.asarray(demo["obs"][key], dtype=np.float32).reshape(len(demo["actions"]), -1) for key in keys],
                     axis=1,
                 )
+                obs = normalizer.matrix(obs)
                 actions = np.asarray(demo["actions"], dtype=np.float32)
                 if obs.shape[1] != 55 or actions.shape != (len(obs), 7):
                     raise V5ReferenceError("reference training trajectory shape changed")
@@ -85,7 +86,7 @@ class _TrainWindows:
         return {"observations": obs, "actions": actions, "mask": mask}
 
 
-def _validation_trajectory(dataset: Path, trajectory_id: str, keys: tuple[str, ...]) -> tuple[np.ndarray, np.ndarray]:
+def _validation_trajectory(dataset: Path, trajectory_id: str, keys: tuple[str, ...], normalizer: Normalizer) -> tuple[np.ndarray, np.ndarray]:
     import h5py
     with h5py.File(dataset, "r") as handle:
         demo = handle[f"data/{trajectory_id}"]
@@ -93,6 +94,7 @@ def _validation_trajectory(dataset: Path, trajectory_id: str, keys: tuple[str, .
             [np.asarray(demo["obs"][key], dtype=np.float32).reshape(len(demo["actions"]), -1) for key in keys],
             axis=1,
         )
+        obs = normalizer.matrix(obs)
         actions = np.asarray(demo["actions"], dtype=np.float32)
     if obs.shape[1] != 55 or actions.shape != (len(obs), 7) or len(obs) <= 0:
         raise V5ReferenceError("reference validation trajectory shape changed")
@@ -102,7 +104,7 @@ def _validation_trajectory(dataset: Path, trajectory_id: str, keys: tuple[str, .
 
 
 def _train_reference(dataset: Path, split: dict[str, Any], keys: tuple[str, ...],
-                     private: Path, device: str) -> tuple[dict[str, Any], Path]:
+                     normalizer: Normalizer, private: Path, device: str) -> tuple[dict[str, Any], Path]:
     require_scientific_process_environment(device)
     import torch
     from torch.utils.data import DataLoader
@@ -119,7 +121,7 @@ def _train_reference(dataset: Path, split: dict[str, Any], keys: tuple[str, ...]
         torch.backends.cudnn.benchmark = False
         torch.backends.cudnn.deterministic = True
 
-    train = _TrainWindows(dataset, split["splits"]["train"], keys)
+    train = _TrainWindows(dataset, split["splits"]["train"], keys, normalizer)
     generator = torch.Generator().manual_seed(REFERENCE_SEED)
     loader = DataLoader(train, batch_size=64, shuffle=True, generator=generator, num_workers=0, drop_last=False)
     model = build_bounded_heterogeneous_bc_rnn().to(device)
@@ -150,7 +152,7 @@ def _train_reference(dataset: Path, split: dict[str, Any], keys: tuple[str, ...]
             losses = []
             with torch.no_grad():
                 for trajectory_id in sorted(split["splits"]["validation"]):
-                    obs_np, action_np = _validation_trajectory(dataset, trajectory_id, keys)
+                    obs_np, action_np = _validation_trajectory(dataset, trajectory_id, keys, normalizer)
                     obs = torch.as_tensor(obs_np, dtype=torch.float32, device=device)[None]
                     actions = torch.as_tensor(action_np, dtype=torch.float32, device=device)[None]
                     value = heterogeneous_training_loss(model(obs), actions)["loss"]
@@ -206,10 +208,15 @@ def _state_inventory(environment: dict[str, Any], keys: tuple[str, ...]) -> tupl
 
 
 def _evaluate(checkpoint: Path, environment: dict[str, Any], keys: tuple[str, ...],
-              states: list[dict[str, Any]], horizon: int = 400) -> list[dict[str, Any]]:
+              normalizer: Normalizer, states: list[dict[str, Any]],
+              horizon: int = 400) -> list[dict[str, Any]]:
     import torch
     payload = torch.load(checkpoint, map_location="cpu", weights_only=True)
-    policy = BoundedDeterministicBCRNNPolicy(payload["state_dict"], keys, sha256_file(checkpoint))
+    if not isinstance(payload, dict) or "state_dict" not in payload:
+        raise V5ReferenceError("reference checkpoint payload is malformed")
+    model = build_bounded_heterogeneous_bc_rnn()
+    model.load_state_dict(payload["state_dict"], strict=True)
+    model.eval()
     adapter = RobosuiteAdapter.build(environment, observation_keys=keys, expected_lite_physics=True)
     rows = []
     try:
@@ -219,12 +226,20 @@ def _evaluate(checkpoint: Path, environment: dict[str, Any], keys: tuple[str, ..
                 np.asarray(item["integration_state"], dtype=np.float64),
                 item["model_xml"],
             )
-            policy.start_episode()
+            recurrent = None
             arms, grippers = [], []
             numerical = False
             for _ in range(horizon):
-                action = require_v5_action(policy.action(observation))
-                if not np.isfinite(action).all():
+                vector = normalizer.observation(observation)
+                with torch.no_grad():
+                    output = model(torch.as_tensor(vector, dtype=torch.float32)[None, None], recurrent)
+                recurrent = output["state"]
+                action = require_v5_action(
+                    output["action"][0, 0].detach().cpu().numpy().astype(np.float64)
+                )
+                if not np.isfinite(action).all() or any(
+                    not bool(torch.isfinite(value).all()) for value in recurrent
+                ):
                     numerical = True
                     break
                 observation, _, _, _ = adapter.step(action)
@@ -241,8 +256,8 @@ def _evaluate(checkpoint: Path, environment: dict[str, Any], keys: tuple[str, ..
 
 
 def run_g0b(root: Path, g0a_run: Path, d1_run: Path, dataset: Path,
-            private_output: Path, *, run_id: str | None = None,
-            device: str = "cuda") -> dict[str, Any]:
+            normalization_statistics: Path, private_output: Path, *,
+            run_id: str | None = None, device: str = "cuda") -> dict[str, Any]:
     root = root.resolve()
     state = validate_v5_authorization(root)
     if (
@@ -259,7 +274,9 @@ def run_g0b(root: Path, g0a_run: Path, d1_run: Path, dataset: Path,
         raise V5ReferenceError("G0B dataset differs from D1-bound C3 dataset")
     split = json.loads((d1_run / "split_manifest.json").read_text(encoding="utf-8"))
     schema = json.loads((d1_run / "observation_schema.json").read_text(encoding="utf-8"))
+    normalization_manifest = require_d1_normalization(d1_run, normalization_statistics)
     keys = tuple(schema["ordered_keys"])
+    normalizer = Normalizer(schema, normalization_statistics)
     import h5py
     with h5py.File(dataset, "r") as handle:
         raw = handle["data"].attrs["env_args"]
@@ -270,12 +287,12 @@ def run_g0b(root: Path, g0a_run: Path, d1_run: Path, dataset: Path,
     if private == root or root in private.parents or (private.exists() and any(private.iterdir())):
         raise V5ReferenceError("G0B private output must be empty and outside Git")
     private.mkdir(parents=True, exist_ok=True)
-    training, checkpoint = _train_reference(dataset, split, keys, private, device)
+    training, checkpoint = _train_reference(dataset, split, keys, normalizer, private, device)
     private_states, public_states = _state_inventory(environment, keys)
     atomic_json_write(private / "paired_initial_states.json", {
         "schema_version": "hispa-v5-reference-states/v1", "states": private_states
     })
-    repetitions = [_evaluate(checkpoint, environment, keys, private_states) for _ in range(2)]
+    repetitions = [_evaluate(checkpoint, environment, keys, normalizer, private_states) for _ in range(2)]
     qualification = qualify_reference(repetitions, {
         "repeat_count": 2, "rollout_count": 50, "minimum_success_count": 45
     })
@@ -289,6 +306,9 @@ def run_g0b(root: Path, g0a_run: Path, d1_run: Path, dataset: Path,
         "schema_version": "hispa-v5-g0b-input/v1",
         "parity_decision_sha256": sha256_file(g0a_run/"parity_decision.json"),
         "dataset_sha256": sha256_file(dataset), "schema_hash": schema["schema_hash"],
+        "normalization_statistics_sha256": sha256_file(normalization_statistics),
+        "normalization_training_only": normalization_manifest["training_only"],
+        "preprocessing": "D1_train_only_zscore",
         "train_count": 140, "validation_count": 30, "locked_test_count": 30,
         "test_values_accessed": False,
     })

@@ -40,6 +40,7 @@ def main(argv: list[str] | None = None) -> int:
     reference.add_argument("--g0a-run", type=Path, required=True)
     reference.add_argument("--d1-run", type=Path, required=True)
     reference.add_argument("--dataset", type=Path, required=True)
+    reference.add_argument("--normalization-statistics", type=Path, required=True)
     reference.add_argument("--private-output", type=Path, required=True)
     reference.add_argument("--run-id")
     reference.add_argument("--device", default="cuda")
@@ -125,7 +126,7 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "run-reference":
             result = run_g0b(
                 args.root, args.g0a_run.resolve(), args.d1_run.resolve(),
-                args.dataset.resolve(), args.private_output,
+                args.dataset.resolve(), args.normalization_statistics.resolve(), args.private_output,
                 run_id=args.run_id, device=args.device,
             )
         elif args.command == "run-g1":
