@@ -7,7 +7,9 @@ import pytest
 
 from hispa.governance.v5_release import (
     V5ReleaseError,
+    approve_release_certification,
     validate_external_release_certification,
+    validate_release_certification_attestation,
 )
 
 
@@ -105,3 +107,46 @@ def test_release_certification_external_payload_mutations_fail(
     first, second = _write(tmp_path, certification, mamba)
     with pytest.raises(V5ReleaseError):
         validate_external_release_certification(first, second)
+
+
+def _git(root: Path, *args: str) -> str:
+    import subprocess
+    result = subprocess.run(["git", *args], cwd=root, text=True, capture_output=True, check=True)
+    return result.stdout.strip()
+
+
+def test_release_approval_is_exact_single_file_child_and_stales_after_code_change(
+    tmp_path: Path,
+) -> None:
+    root = tmp_path / "repo"
+    root.mkdir()
+    _git(root, "init")
+    _git(root, "config", "user.email", "test@example.invalid")
+    _git(root, "config", "user.name", "Test")
+    (root / "baseline.txt").write_text("baseline\n", encoding="utf-8")
+    _git(root, "add", "baseline.txt")
+    _git(root, "commit", "-m", "baseline")
+    base = _git(root, "rev-parse", "HEAD")
+
+    external = tmp_path / "external"
+    external.mkdir()
+    certification = _certification(base)
+    first, second = _write(external, certification, _mamba())
+
+    approve_release_certification(root, first, second)
+    assert validate_release_certification_attestation(
+        root, require_committed=False
+    )["approved_base_commit"] == base
+
+    relative = "governance/v5/release_certification_attestation.json"
+    _git(root, "add", relative)
+    _git(root, "commit", "-m", "approve release")
+    assert validate_release_certification_attestation(
+        root, require_committed=True
+    )["approved_base_commit"] == base
+
+    (root / "unrelated.txt").write_text("changed\n", encoding="utf-8")
+    _git(root, "add", "unrelated.txt")
+    _git(root, "commit", "-m", "unrelated")
+    with pytest.raises(V5ReleaseError, match="direct single-file child"):
+        validate_release_certification_attestation(root, require_committed=True)
