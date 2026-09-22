@@ -190,6 +190,8 @@ def test_g1_notebook_is_output_free_and_pins_official_mamba() -> None:
         compile("".join(cell["source"]), "KAGGLE_V5_G1_MAMBA_FIDELITY.ipynb:cell", "exec")
     source = "\n".join("".join(cell["source"]) for cell in code)
     assert "a07faffa36a7b89e754b5de972418475bcdd77b6" in source
+    assert "v5_mamba_source_install.py" in source
+    assert "MAMBA_BUILD_IMPORT_PASS" in source
     assert "'run-g1'" in source
     assert "stage='g1'" in source
     assert "test_access_authorized" in source
