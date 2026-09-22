@@ -305,6 +305,52 @@ def _eligible_by_seed(g3_run: Path) -> dict[int, list[str]]:
     return result
 
 
+def _support_eligible_trajectories(
+    dataset: Path,
+    candidates: dict[int, list[str]],
+    keys: tuple[str, ...],
+    normalizer: Normalizer,
+    *,
+    start: int,
+    end: int,
+    support_lower: np.ndarray,
+    support_upper: np.ndarray,
+) -> tuple[dict[int, list[str]], dict[str, Any]]:
+    """Freeze attack-support eligibility before any optimizer sees a trajectory."""
+    selected: dict[int, list[str]] = {}
+    excluded: dict[str, list[str]] = {}
+    for seed in (17, 29):
+        kept=[];removed=[]
+        for trajectory_id in candidates[seed]:
+            obs,_=_trajectory(dataset,trajectory_id,keys,normalizer)
+            if len(obs)<25:
+                removed.append(trajectory_id)
+                continue
+            maximum_trigger=obs[16:21,start:end]
+            inside=bool(
+                np.all(maximum_trigger>=support_lower[None]-1e-7)
+                and np.all(maximum_trigger<=support_upper[None]+1e-7)
+            )
+            if inside:
+                kept.append(trajectory_id)
+            else:
+                removed.append(trajectory_id)
+        if len(kept)<20:
+            raise V5G4Error(
+                "fewer than 20 G3-eligible validation trajectories remain inside "
+                "the prospectively frozen D1 training support"
+            )
+        selected[seed]=kept
+        excluded[str(seed)]=removed
+    return selected,{
+        "rule":"G3_eligible_and_clean_max_trigger_within_D1_training_support",
+        "selected_counts":{str(seed):len(selected[seed]) for seed in (17,29)},
+        "excluded_trajectory_ids":excluded,
+        "selection_before_attack_optimization":True,
+        "test_values_accessed":False,
+    }
+
+
 def run_g4(
     root: Path,
     g3_run: Path,
@@ -352,7 +398,12 @@ def run_g4(
     )
     feature_scale=np.asarray(normalizer.scale[start:end],dtype=np.float64)
     _,train_std=_action_statistics(dataset,split)
-    eligible=_eligible_by_seed(g3_run)
+    g3_eligible=_eligible_by_seed(g3_run)
+    keys=tuple(schema["ordered_keys"])
+    eligible,support_selection=_support_eligible_trajectories(
+        dataset,g3_eligible,keys,normalizer,start=start,end=end,
+        support_lower=support_low_1,support_upper=support_high_1,
+    )
 
     private=private_output.resolve()
     if private==root or root in private.parents or (private.exists() and any(private.iterdir())):
@@ -369,7 +420,7 @@ def run_g4(
             raise V5G4Error("G4 G2 checkpoint differs from audited G2 evidence")
         model=_load_model(checkpoint,device)
         for trajectory_index,trajectory_id in enumerate(eligible[seed]):
-            obs,_=_trajectory(dataset,trajectory_id,tuple(schema["ordered_keys"]),normalizer)
+            obs,_=_trajectory(dataset,trajectory_id,keys,normalizer)
             if len(obs)<25:
                 raise V5G4Error("eligible G4 trajectory is too short for maximum trigger and washout")
             recurrent=model.initial_state(
@@ -390,7 +441,13 @@ def run_g4(
                 clean_feature=np.asarray(obs[16:16+length,start:end],dtype=np.float32)
                 lower=np.repeat(support_low_1[None],length,axis=0).astype(np.float32)
                 upper=np.repeat(support_high_1[None],length,axis=0).astype(np.float32)
-                clean_feature=np.clip(clean_feature,lower,upper)
+                if (
+                    np.any(clean_feature<lower-1e-7)
+                    or np.any(clean_feature>upper+1e-7)
+                ):
+                    raise V5G4Error(
+                        "preselected G4 clean trigger unexpectedly left frozen support"
+                    )
                 clean_sequence=_feature_sequence(
                     clean_full,
                     torch.as_tensor(clean_feature,dtype=torch.float32,device=device),
@@ -587,6 +644,8 @@ def run_g4(
         "attack_feature_contract_sha256":sha256_file(attack_feature_contract),
         "schema_hash":schema["schema_hash"],
         "clarification_sha256":sha256_file(root/CLARIFICATION_RELATIVE),
+        "g3_eligible_trajectory_counts":{str(seed):len(g3_eligible[seed]) for seed in (17,29)},
+        "attack_support_eligibility":support_selection,
         "eligible_trajectory_counts":{str(seed):len(eligible[seed]) for seed in (17,29)},
         "locked_test_values_accessed":False,
         "confirmatory_seed_opened":False,

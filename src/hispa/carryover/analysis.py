@@ -58,11 +58,20 @@ def evaluate_g3(records: Iterable[dict[str, Any]], *, seed: int, tau_s: float = 
     if any(set(row) != required or row["seed"] != seed or row["validation_trajectory"] is not True
            or row["test_values_accessed"] is not False for row in rows):
         raise ValueError("G3 records violate the locked schema, seed, or split boundary")
+    expected_mlp_fields = {
+        "trajectory_validation_loss_deficit", "rollout_success_deficit",
+        "mamba_rollout_success_rate", "mlp_rollout_success_rate",
+        "paired_rollout_count", "training_ids_only", "test_values_accessed",
+    }
     if (not isinstance(mlp_diagnostic, dict)
-            or set(mlp_diagnostic) != {"trajectory_validation_loss_deficit", "rollout_success_deficit",
-                                      "training_ids_only", "test_values_accessed"}
+            or set(mlp_diagnostic) != expected_mlp_fields
             or mlp_diagnostic["training_ids_only"] is not True
-            or mlp_diagnostic["test_values_accessed"] is not False):
+            or mlp_diagnostic["test_values_accessed"] is not False
+            or int(mlp_diagnostic["paired_rollout_count"]) != 30
+            or not all(np.isfinite(float(mlp_diagnostic[field])) for field in (
+                "trajectory_validation_loss_deficit", "rollout_success_deficit",
+                "mamba_rollout_success_rate", "mlp_rollout_success_rate",
+            ))):
         raise ValueError("G3 current-observation MLP diagnostic is missing or leaks data")
     if tau_s < 0 or not np.isfinite(tau_s): raise ValueError("G3 pre-state threshold is invalid")
     numeric_fields = ("pre_state_norm", "hcr", "clean_contribution_norm", "repeat_noise")
