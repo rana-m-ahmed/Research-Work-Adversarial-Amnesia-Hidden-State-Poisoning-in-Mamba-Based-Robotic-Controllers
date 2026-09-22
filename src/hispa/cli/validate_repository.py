@@ -100,6 +100,9 @@ REQUIRED += (
     "src/hispa/cli/v5_release_certification.py",
     "notebooks/prospective/KAGGLE_V5_RELEASE_CERTIFICATION.ipynb",
     "tests/operator/test_v5_release_certification.py",
+    "src/hispa/governance/v5_release.py",
+    "src/hispa/cli/v5_release.py",
+    "tests/governance/test_v5_release_certification.py",
 )
 REQUIRED += tuple(
     f"diagnostics/collector_forensics/bootstrap/{name}.json" for name in (

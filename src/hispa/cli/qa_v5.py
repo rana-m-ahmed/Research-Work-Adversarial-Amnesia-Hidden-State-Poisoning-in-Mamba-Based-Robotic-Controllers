@@ -98,17 +98,27 @@ def main(argv: list[str] | None = None) -> int:
                          "error": "required reviewed predecessor artifact is absent; run and approve C0 before C1"})
         return 1
     prerequisite_error = None
-    if args.stage != "c0":
-        try:
+    try:
+        if args.stage == "c0":
+            from hispa.governance.v5_release import (
+                validate_release_certification_attestation,
+            )
+
+            validate_release_certification_attestation(root, require_committed=True)
+        else:
             from hispa.governance.v5_protocol import validate_execution_attestation
 
             validate_execution_attestation(root)
-        except Exception as error:
-            prerequisite_error = f"{type(error).__name__}: {error}"
+    except Exception as error:
+        prerequisite_error = f"{type(error).__name__}: {error}"
     if prerequisite_error:
         emit_cli_result({"decision": "INVALID_PREREQUISITE", "scientific_evidence": False,
                          "stage": args.stage, "stage_contract": contract,
-                         "error": "reviewed execution attestation is malformed or stale",
+                         "error": (
+                             "reviewed release certification is malformed or stale"
+                             if args.stage == "c0"
+                             else "reviewed execution attestation is malformed or stale"
+                         ),
                          "detail": prerequisite_error})
         return 1
     temporary = Path(tempfile.mkdtemp(prefix="hispa-v5-qa-"))

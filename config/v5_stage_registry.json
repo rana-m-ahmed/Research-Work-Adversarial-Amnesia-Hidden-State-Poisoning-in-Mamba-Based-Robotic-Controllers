@@ -13,7 +13,9 @@
       ],
       "custody_stage": null,
       "implemented": true,
-      "required_files": [],
+      "required_files": [
+        "governance/v5/release_certification_attestation.json"
+      ],
       "authorization_key": null,
       "successor": "c1"
     },

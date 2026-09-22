@@ -20,6 +20,10 @@ from hispa.governance.v5_protocol import (
 )
 from hispa.artifacts.v5 import V5_EVIDENCE_RELATIVE, audit_v5_run
 from hispa.artifacts.v5_custody import custody_receipt_path, validate_public_custody_receipt
+from hispa.governance.v5_release import (
+    RELEASE_CERTIFICATION_ATTESTATION_RELATIVE,
+    validate_release_certification_attestation,
+)
 
 
 REPOSITORY_URL = (
@@ -40,6 +44,10 @@ _STAGES = {
     "execution-runtime-amendment": (
         frozenset({EXECUTION_ATTESTATION_RELATIVE.as_posix()}),
         "governance(v5): approve execution runtime attestation",
+    ),
+    "release-certification-amendment": (
+        frozenset({RELEASE_CERTIFICATION_ATTESTATION_RELATIVE.as_posix()}),
+        "governance(v5): approve release certification",
     ),
     "authorize-collector-training": (
         frozenset({AUTHORIZATION_RELATIVE.as_posix()}),
@@ -232,6 +240,8 @@ def push_v5_governance(
         validate_runtime_manifest(root / RUNTIME_MANIFEST_RELATIVE)
     elif stage == "execution-runtime-amendment":
         validate_execution_attestation(root)
+    elif stage == "release-certification-amendment":
+        validate_release_certification_attestation(root, require_committed=False)
     elif stage == "protocol-lock":
         state = validate_v5_authorization(root)
         if (
@@ -304,6 +314,8 @@ def push_v5_governance(
         raise V5ProtocolError("remote v5 governance commit verification failed")
     if _git(root, ["status", "--porcelain=v1", "--untracked-files=all"]):
         raise V5ProtocolError("v5 governance delivery did not leave a clean repository")
+    if stage == "release-certification-amendment":
+        validate_release_certification_attestation(root, require_committed=True)
     return commit
 
 
