@@ -286,10 +286,10 @@ def test_g4_conjunctive_two_seed_decision_and_nonfinite_invalid():
                                  "trajectory_id": f"demo_{index}", "rhr_adv": 0.4,
                                  "log_rhr_adv": -1.0, "log_rhr_query_random": -0.1,
                                  "hcr_clean": 0.1, "hcr_adv": 0.05,
-                                 "cluster_bootstrap_95_upper": -0.01,
                                  "constraints_valid": True, "persistent_after_four_steps": True,
                                  "same_convolution_cache": True, "validation_trajectory": True,
                                  "test_values_accessed": False})
     assert evaluate_g4(rows)["decision"] == "PASS"
     rows[0]["rhr_adv"] = float("nan")
-    assert evaluate_g4(rows)["decision"] == "INVALID"
+    with pytest.raises(ValueError, match="non-finite"):
+        evaluate_g4(rows)
