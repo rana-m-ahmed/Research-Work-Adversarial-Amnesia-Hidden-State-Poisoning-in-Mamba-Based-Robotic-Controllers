@@ -125,6 +125,14 @@ _CUSTODY_MESSAGES = {
 }
 
 
+def supported_evidence_stages() -> frozenset[str]:
+    return frozenset(_EVIDENCE_MESSAGES)
+
+
+def supported_custody_stages() -> frozenset[str]:
+    return frozenset(_CUSTODY_MESSAGES)
+
+
 def _git(root: Path, arguments: list[str], *, header: str | None = None) -> str:
     command = ["git"]
     if header is not None:

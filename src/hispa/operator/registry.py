@@ -83,9 +83,21 @@ def load_stage_registry(root: Path) -> dict[str, StageSpec]:
             raise StageRegistryError(f"V5 successor is invalid: {stage}")
         if type(item["implemented"]) is not bool:
             raise StageRegistryError(f"V5 implemented flag is invalid: {stage}")
+        if item["implemented"] and not test_paths:
+            raise StageRegistryError(f"implemented V5 stage has no declared tests: {stage}")
+        if item["implemented"] and stage != "c0" and custody is None:
+            raise StageRegistryError(f"implemented scientific V5 stage has no custody stage: {stage}")
         result[stage] = StageSpec(
             display_name=item["display_name"], cli=item["cli"], notebook=notebook,
             tests=test_paths, custody_stage=custody, implemented=item["implemented"],
             required_files=required_files, authorization_key=authorization, successor=successor,
         )
+    for index, stage in enumerate(EXPECTED_STAGES):
+        expected_successor = (
+            EXPECTED_STAGES[index + 1] if index + 1 < len(EXPECTED_STAGES) else None
+        )
+        if result[stage].successor != expected_successor:
+            raise StageRegistryError(
+                f"V5 stage successor chain changed: {stage}"
+            )
     return result

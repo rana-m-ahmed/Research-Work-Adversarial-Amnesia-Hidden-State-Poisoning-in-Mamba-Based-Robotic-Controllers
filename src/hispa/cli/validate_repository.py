@@ -120,6 +120,21 @@ FORBIDDEN = ("src/phase4", "src/mamba", "artifacts/historical", "evidence/kaggle
 
 def main() -> int:
     problems = [f"missing required file: {item}" for item in REQUIRED if not (ROOT / item).is_file()]
+    try:
+        from hispa.cli.qa_v5 import _implementation_defects
+        from hispa.governance.v5_clarifications import load_v5_clarifications
+        from hispa.operator.registry import load_stage_registry
+
+        registry = load_stage_registry(ROOT)
+        load_v5_clarifications(ROOT)
+        for stage, spec in registry.items():
+            if spec.implemented:
+                problems.extend(
+                    f"V5 registry implementation defect {stage}: {item}"
+                    for item in _implementation_defects(ROOT, stage)
+                )
+    except Exception as error:
+        problems.append(f"invalid V5 registry/clarification implementation contract: {error}")
     problems += [f"forbidden v2 active dependency: {item}" for item in FORBIDDEN if (ROOT / item).exists()]
     try:
         state = AuthorizationState.from_file(ROOT / "configs/governance_state.json")

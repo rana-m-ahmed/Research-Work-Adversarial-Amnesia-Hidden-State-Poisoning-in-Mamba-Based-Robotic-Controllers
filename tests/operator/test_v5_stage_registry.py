@@ -27,6 +27,11 @@ def test_stage_registry_is_single_ordered_route_contract() -> None:
     assert registry["g4"].tests
     assert registry["c3"].successor == "d1"
     assert registry["g4"].successor is None
+    for stage, spec in registry.items():
+        if spec.implemented:
+            assert spec.tests
+            assert (ROOT / spec.notebook).is_file()
+            assert all((ROOT / path).is_file() for path in spec.tests)
 
 
 def test_stage_registry_rejects_unknown_fields(tmp_path: Path) -> None:

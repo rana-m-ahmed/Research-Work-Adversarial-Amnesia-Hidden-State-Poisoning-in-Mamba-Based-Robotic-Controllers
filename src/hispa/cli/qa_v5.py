@@ -22,11 +22,44 @@ COMMON_TESTS = (
 STAGE_REGISTRY = load_stage_registry(ROOT)
 
 
+def _implementation_defects(root: Path, stage: str) -> list[str]:
+    import importlib
+
+    from hispa.governance.v5_delivery import (
+        supported_custody_stages,
+        supported_evidence_stages,
+    )
+
+    spec = load_stage_registry(root)[stage]
+    defects: list[str] = []
+    if not spec.implemented:
+        defects.append("implemented=false")
+    if not (root / spec.notebook).is_file():
+        defects.append("notebook-missing")
+    if not spec.tests:
+        defects.append("tests-empty")
+    for test_path in spec.tests:
+        if not (root / test_path).is_file():
+            defects.append(f"test-missing:{test_path}")
+    module_name = spec.cli.split()[0]
+    try:
+        importlib.import_module(module_name)
+    except Exception as error:
+        defects.append(f"cli-import:{type(error).__name__}")
+    if spec.custody_stage is not None:
+        if spec.custody_stage not in supported_evidence_stages():
+            defects.append("delivery-unsupported")
+        if spec.custody_stage not in supported_custody_stages():
+            defects.append("custody-unsupported")
+    return defects
+
+
 def full_route_readiness(root: Path) -> tuple[bool, list[str]]:
-    """Return whether every post-collection workflow has a dedicated V5 shell."""
-    missing = [stage for stage, spec in STAGE_REGISTRY.items()
-               if stage in {"d1", "g0a", "g0b", "g1", "g2", "g3", "g4"}
-               and (not spec.implemented or not (root / spec.notebook).is_file())]
+    """Require complete executable/custody/test shells before C3 authorization."""
+    missing: list[str] = []
+    for stage in ("d1", "g0a", "g0b", "g1", "g2", "g3", "g4"):
+        defects = _implementation_defects(root.resolve(), stage)
+        missing.extend(f"{stage}:{item}" for item in defects)
     return not missing, missing
 
 
@@ -48,14 +81,16 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     root, spec = args.root.resolve(), STAGE_REGISTRY[args.stage]
     missing_prerequisites = missing_stage_prerequisites(root, args.stage)
+    implementation_defects = _implementation_defects(root, args.stage)
     contract = {"cli": spec.cli, "notebook": spec.notebook, "custody_stage": spec.custody_stage,
                 "notebook_exists": (root / spec.notebook).is_file(), "implemented": spec.implemented,
+                "tests": list(spec.tests), "implementation_defects": implementation_defects,
                 "required_files": list(spec.required_files),
                 "missing_prerequisites": missing_prerequisites}
-    if not spec.implemented:
+    if implementation_defects:
         emit_cli_result({"decision": "INVALID_NOT_IMPLEMENTED", "scientific_evidence": False,
                          "stage": args.stage, "stage_contract": contract,
-                         "error": "dedicated V5 workflow and mutation suite are not implemented"})
+                         "error": "dedicated V5 workflow, tests, delivery, or custody are incomplete"})
         return 1
     if missing_prerequisites:
         emit_cli_result({"decision": "INVALID_PREREQUISITE", "scientific_evidence": False,

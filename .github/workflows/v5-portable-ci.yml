@@ -36,9 +36,8 @@ jobs:
       - name: Validate repository
         run: python -m hispa.cli.validate_repository
 
-      - name: Run V5 portable tests
-        run: |
-          python -m pytest -q             tests/governance/test_v5_protocol_lock.py             tests/governance/test_v5_execution_roadmap.py             tests/prospective/test_v5_collector.py             tests/prospective/test_v5_notebooks.py             tests/operator/test_v5_stage_registry.py
+      - name: Run full portable test suite
+        run: python -m pytest -q
 
       - name: Regenerate prospective notebooks deterministically
         run: |
