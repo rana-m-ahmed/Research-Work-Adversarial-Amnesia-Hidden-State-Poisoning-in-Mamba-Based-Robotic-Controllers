@@ -5,6 +5,7 @@ import argparse
 import json
 from pathlib import Path
 
+from hispa.governance.v5_delivery import push_v5_governance
 from hispa.governance.v5_release import (
     RELEASE_CERTIFICATION_ATTESTATION_RELATIVE,
     approve_release_certification,
@@ -23,6 +24,8 @@ def main(argv: list[str] | None = None) -> int:
     approve.add_argument("--certification", type=Path, required=True)
     approve.add_argument("--mamba-install-record", type=Path, required=True)
     sub.add_parser("audit")
+    push = sub.add_parser("push-approved")
+    push.add_argument("--base-commit", required=True)
     args = parser.parse_args(argv)
     try:
         if args.command == "approve":
@@ -37,7 +40,7 @@ def main(argv: list[str] | None = None) -> int:
                 "scientific_evidence": False,
                 "attestation": value,
             }
-        else:
+        elif args.command == "audit":
             value = validate_release_certification_attestation(
                 args.root, require_committed=True
             )
@@ -45,6 +48,17 @@ def main(argv: list[str] | None = None) -> int:
                 "decision": "RELEASE_CERTIFICATION_AUDITED",
                 "scientific_evidence": False,
                 "attestation": value,
+            }
+        else:
+            commit = push_v5_governance(
+                args.root.resolve(),
+                stage="release-certification-amendment",
+                base_commit=args.base_commit,
+            )
+            result = {
+                "decision": "RELEASE_CERTIFICATION_ATTESTATION_PUSHED",
+                "scientific_evidence": False,
+                "commit": commit,
             }
     except Exception as error:
         result = {
