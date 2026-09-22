@@ -12,6 +12,7 @@ from hispa.pipeline.v5_g0b import audit_g0b_run, run_g0b
 from hispa.pipeline.v5_g1 import audit_g1_run, run_g1
 from hispa.pipeline.v5_g2 import audit_g2_run, run_g2
 from hispa.pipeline.v5_g3 import audit_g3_run, run_g3
+from hispa.pipeline.v5_g4 import audit_g4_run, run_g4
 
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -74,6 +75,24 @@ def main(argv: list[str] | None = None) -> int:
     g3.add_argument("--private-output", type=Path, required=True)
     g3.add_argument("--run-id")
     g3.add_argument("--device", default="cuda")
+
+    g4 = sub.add_parser("run-g4")
+    g4.add_argument("--root", type=Path, default=ROOT)
+    g4.add_argument("--g3-run", type=Path, required=True)
+    g4.add_argument("--g2-run", type=Path, required=True)
+    g4.add_argument("--d1-run", type=Path, required=True)
+    g4.add_argument("--dataset", type=Path, required=True)
+    g4.add_argument("--normalization-statistics", type=Path, required=True)
+    g4.add_argument("--attack-feature-contract", type=Path, required=True)
+    g4.add_argument("--g2-private-output", type=Path, required=True)
+    g4.add_argument("--private-output", type=Path, required=True)
+    g4.add_argument("--run-id")
+    g4.add_argument("--device", default="cuda")
+
+    g4_audit = sub.add_parser("audit-g4")
+    g4_audit.add_argument("--root", type=Path, default=ROOT)
+    g4_audit.add_argument("--run-directory", type=Path, required=True)
+    g4_audit.add_argument("--private-output", type=Path)
 
     g3_audit = sub.add_parser("audit-g3")
     g3_audit.add_argument("--root", type=Path, default=ROOT)
@@ -147,6 +166,19 @@ def main(argv: list[str] | None = None) -> int:
                 args.dataset.resolve(), args.normalization_statistics.resolve(),
                 args.g2_private_output.resolve(), args.private_output,
                 run_id=args.run_id, device=args.device,
+            )
+        elif args.command == "run-g4":
+            result = run_g4(
+                args.root, args.g3_run.resolve(), args.g2_run.resolve(),
+                args.d1_run.resolve(), args.dataset.resolve(),
+                args.normalization_statistics.resolve(),
+                args.attack_feature_contract.resolve(),
+                args.g2_private_output.resolve(), args.private_output,
+                run_id=args.run_id, device=args.device,
+            )
+        elif args.command == "audit-g4":
+            result = audit_g4_run(
+                args.root, args.run_directory.resolve(), args.private_output
             )
         elif args.command == "audit-g3":
             result = audit_g3_run(args.root, args.run_directory.resolve(), args.private_output)

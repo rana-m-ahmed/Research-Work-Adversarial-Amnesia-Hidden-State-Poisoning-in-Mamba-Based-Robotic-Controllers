@@ -165,9 +165,15 @@
       "display_name": "Adversarial-amnesia validation",
       "cli": "hispa.cli.v5_pipeline run-g4",
       "notebook": "notebooks/prospective/KAGGLE_V5_G4_ATTACK.ipynb",
-      "tests": [],
+      "tests": [
+        "tests/pipeline/test_v5_g4.py",
+        "tests/pipeline/test_v5_g4_statistics.py",
+        "tests/pipeline/test_v5_g3_g4_integration.py",
+        "tests/prospective/test_v5_notebooks.py",
+        "tests/operator/test_v5_stage_registry.py"
+      ],
       "custody_stage": "g4",
-      "implemented": false,
+      "implemented": true,
       "required_files": [],
       "authorization_key": "attack_validation_authorized",
       "successor": null

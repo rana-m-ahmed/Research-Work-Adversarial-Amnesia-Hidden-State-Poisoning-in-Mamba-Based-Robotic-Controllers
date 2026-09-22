@@ -226,3 +226,21 @@ def test_g3_notebook_is_output_free_custody_bound_and_fail_terminal() -> None:
     assert "stage='g3'" in source
     assert "If G3 is FAIL, the present pilot stops" in source
     assert "test_access_authorized" in source
+
+
+def test_g4_notebook_is_output_free_custody_bound_and_test_locked() -> None:
+    path = ROOT / "notebooks/prospective/KAGGLE_V5_G4_ATTACK.ipynb"
+    notebook = json.loads(path.read_text(encoding="utf-8"))
+    code = [cell for cell in notebook["cells"] if cell["cell_type"] == "code"]
+    assert code and all(cell["execution_count"] is None and cell["outputs"] == [] for cell in code)
+    for cell in code:
+        compile("".join(cell["source"]), "KAGGLE_V5_G4_ATTACK.ipynb:cell", "exec")
+    source = "\n".join("".join(cell["source"]) for cell in code)
+    assert source.count("validate_successor_private_input") >= 4
+    assert "'run-g4'" in source
+    assert "scientific_child_environment" in source
+    assert "stage='g4'" in source
+    assert "attack_validation_authorized" in source
+    assert "test_access_authorized" in source
+    assert "seed_43" not in source
+    assert "confirmatory planning only" in source
