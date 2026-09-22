@@ -22,6 +22,8 @@ def _condition_rows():
                             "measurement_after_washout_steps":4,
                             "feature_window_standardized":(
                                 np.zeros((length,3),dtype=float).tolist()
+                                if count==0
+                                else np.full((length,3),epsilon,dtype=float).tolist()
                             ),
                             "test_values_accessed":False,
                             "contribution_norm":0.1,"hcr":0.1,
