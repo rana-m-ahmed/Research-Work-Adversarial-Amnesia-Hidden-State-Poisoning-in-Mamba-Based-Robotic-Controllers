@@ -49,7 +49,7 @@ if RELEASE_CERTIFICATION_REQUIRED:
         validate_release_certification_attestation(ROOT,require_committed=True)
     except Exception as error:
         RELEASE_CERTIFICATION_READY=False
-        print('HISPA_C0_RESULT_JSON='+json.dumps({'decision':'INVALID_PREREQUISITE','scientific_evidence':False,'error':'approved no-science release certification is absent, malformed, or stale','detail':f'{type(error).__name__}: {error}','data_accessed':False},sort_keys=True,separators=(',',':')))
+        print('HISPA_C0_RESULT_JSON='+json.dumps({{'decision':'INVALID_PREREQUISITE','scientific_evidence':False,'error':'approved no-science release certification is absent, malformed, or stale','detail':f'{{type(error).__name__}}: {{error}}','data_accessed':False}},sort_keys=True,separators=(',',':')))
         print('STOP: C0 did not install the runtime or capture a candidate.')
 EXECUTION_ATTESTATION_REQUIRED=globals().get('EXECUTION_ATTESTATION_REQUIRED',False)
 EXECUTION_ATTESTATION_READY=True; EXECUTION_ATTESTATION_ERROR=None
