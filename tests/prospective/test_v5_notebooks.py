@@ -173,6 +173,9 @@ def test_g0b_notebook_is_output_free_bounded_and_deterministic() -> None:
     assert "validate_successor_private_input" in source
     assert "'run-reference'" in source
     assert "scientific_child_environment" in source
+    assert "normalization_manifest.json" in source
+    assert "'--normalization-statistics'" in source
+    assert "stage='phase1'" in source
     assert "stage='reference'" in source
     assert "test_access_authorized" in source
     assert "separate G0/G1 authorization" in source
