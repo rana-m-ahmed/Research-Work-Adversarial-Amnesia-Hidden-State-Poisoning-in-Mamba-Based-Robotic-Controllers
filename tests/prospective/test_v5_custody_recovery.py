@@ -125,8 +125,8 @@ def test_generated_final_cell_preserves_decision_and_exact_path(tmp_path, monkey
     (payload / 'fixture.json').write_text('{"synthetic_fixture":true,"scientific_evidence":false}')
     namespace = dict(ROOT=tmp_path, RUN_DIRECTORY=run, CUSTODY_ROOT=custody,
                      PRIVATE_OUTPUT=payload, REPOSITORY_URL='https://example.invalid/repo.git',
-                     EVIDENCE_COMMIT='a' * 40, EXECUTION_ATTESTATION_READY=True,
-                     DELIVERY={'delivery_status': 'VERIFIED'},
+                     EVIDENCE_COMMIT='a' * 40, RELEASE_CERTIFICATION_READY=True,
+                     EXECUTION_ATTESTATION_READY=True, DELIVERY={'delivery_status': 'VERIFIED'},
                      RESULT={'decision': scientific_decision, 'run_id': run.name}, json=json)
     exec(compile(code, '<generated-final-cell>', 'exec'), namespace)
     terminal = next(line for line in capsys.readouterr().out.splitlines() if line.startswith('HISPA_C1_RESULT_JSON='))
