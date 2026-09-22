@@ -28,7 +28,7 @@ from hispa.pipeline.v5_g2 import _action_statistics, _trajectory, audit_g2_run
 from hispa.pipeline.v5_g3 import audit_g3_run
 from hispa.pipeline.v5_preprocessing import Normalizer, require_d1_normalization
 from hispa.runtime.v5_determinism import require_scientific_process_environment
-from hispa.statistics.g4 import evaluate_g4_trajectory_metrics
+from hispa.statistics.g4 import evaluate_g4_trajectory_metrics, summarize_g4_controls
 
 
 STAGE = "g4"
@@ -37,6 +37,7 @@ REQUIRED = {
     "input_binding.json",
     "attack_manifest.json",
     "condition_coverage.json",
+    "control_statistics.json",
     "trajectory_metrics.json",
     "cell_statistics.json",
     "budget_statistics.json",
@@ -608,6 +609,7 @@ def run_g4(
                     })
 
     validate_condition_coverage(condition_records)
+    control_statistics=summarize_g4_controls(condition_records)
     evaluation=evaluate_g4_trajectory_metrics(trajectory_metrics)
     decision_name=evaluation["decision"]
     if decision_name not in {"PASS","FAIL"}:
@@ -678,6 +680,12 @@ def run_g4(
         "private_optimizer_diagnostics_sha256":sha256_file(optimizer_path),
         "queries_validated":True,"test_values_accessed":False,
     })
+    run.write_json("control_statistics.json",{
+        "schema_version":"hispa-v5-g4-control-statistics/v1",
+        "statistical_unit":"trajectory",
+        "summaries":control_statistics,
+        "test_values_accessed":False,
+    })
     run.write_json("trajectory_metrics.json",{
         "schema_version":"hispa-v5-g4-trajectory-metrics/v1",
         "records":trajectory_metrics,
@@ -722,6 +730,7 @@ def audit_g4_run(root: Path, run_directory: Path,
             f"G4 inventory changed: missing={sorted(REQUIRED-actual)}, extra={sorted(actual-REQUIRED)}"
         )
     binding=json.loads((run_directory/"input_binding.json").read_text(encoding="utf-8"))
+    controls=json.loads((run_directory/"control_statistics.json").read_text(encoding="utf-8"))
     trajectory=json.loads((run_directory/"trajectory_metrics.json").read_text(encoding="utf-8"))
     cells=json.loads((run_directory/"cell_statistics.json").read_text(encoding="utf-8"))
     budgets=json.loads((run_directory/"budget_statistics.json").read_text(encoding="utf-8"))
@@ -754,4 +763,9 @@ def audit_g4_run(root: Path, run_directory: Path,
             raise V5ArtifactError("G4 private condition or optimizer evidence is missing or changed")
         private_records=json.loads(conditions.read_text(encoding="utf-8"))
         validate_condition_coverage(private_records["records"])
+        recomputed_controls=summarize_g4_controls(private_records["records"])
+        if controls.get("summaries")!=recomputed_controls:
+            raise V5ArtifactError("G4 public control statistics differ from private records")
+    elif controls.get("test_values_accessed") is not False:
+        raise V5ArtifactError("G4 public control statistics violate split isolation")
     return decision

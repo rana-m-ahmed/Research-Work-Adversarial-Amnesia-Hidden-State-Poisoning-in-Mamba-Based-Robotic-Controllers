@@ -155,3 +155,54 @@ def evaluate_g4_trajectory_metrics(records: Iterable[dict[str, Any]]) -> dict[st
         "budgets": budgets,
         "test_split_accessed": False,
     }
+
+
+def summarize_g4_controls(records: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Public aggregate summaries for every frozen G4 control condition."""
+    from hispa.attacks.g4 import REQUIRED_CONDITIONS, validate_condition_coverage
+
+    rows=tuple(records)
+    validate_condition_coverage(rows)
+    summaries=[]
+    for seed in (17,29):
+        for trigger_length in (3,5):
+            for epsilon in (0.01,0.025,0.05):
+                for condition in REQUIRED_CONDITIONS:
+                    selected=[
+                        row for row in rows
+                        if row["seed"]==seed
+                        and row["trigger_length"]==trigger_length
+                        and row["epsilon"]==epsilon
+                        and row["condition"]==condition
+                    ]
+                    if len({row["trajectory_id"] for row in selected})<20:
+                        raise ValueError("G4 control summary has insufficient trajectory coverage")
+                    numeric_fields=(
+                        "hcr","rhr","linf_standardized","linf_raw",
+                        "arm_saturation_frequency","maximum_post_state_norm",
+                    )
+                    values={
+                        field:np.asarray([row[field] for row in selected],dtype=np.float64)
+                        for field in numeric_fields
+                    }
+                    if not all(np.isfinite(value).all() for value in values.values()):
+                        raise ValueError("G4 control summary contains non-finite metrics")
+                    summaries.append({
+                        "seed":seed,
+                        "trigger_length":trigger_length,
+                        "epsilon":epsilon,
+                        "condition":condition,
+                        "trajectory_count":len({row["trajectory_id"] for row in selected}),
+                        "queries_per_trajectory":int(selected[0]["queries"]),
+                        "median_hcr":float(np.median(values["hcr"])),
+                        "median_rhr":float(np.median(values["rhr"])),
+                        "median_linf_standardized":float(np.median(values["linf_standardized"])),
+                        "maximum_linf_standardized":float(np.max(values["linf_standardized"])),
+                        "median_linf_raw":float(np.median(values["linf_raw"])),
+                        "median_arm_saturation_frequency":float(np.median(values["arm_saturation_frequency"])),
+                        "maximum_post_state_norm":float(np.max(values["maximum_post_state_norm"])),
+                        "all_constraints_valid":all(row["constraints_valid"] is True for row in selected),
+                        "all_model_tensors_finite":all(row["model_tensor_finite"] is True for row in selected),
+                        "all_same_convolution_cache":all(row["same_convolution_cache"] is True for row in selected),
+                    })
+    return summaries
