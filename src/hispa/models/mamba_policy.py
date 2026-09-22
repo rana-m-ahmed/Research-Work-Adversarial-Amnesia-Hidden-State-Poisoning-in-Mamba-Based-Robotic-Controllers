@@ -80,7 +80,7 @@ class G2MambaPolicy:
                 result, _decoded = self._decode(encoded); result["state"] = tuple(next_states)
                 return (result, tuple(next_states)) if return_state else result
 
-            def step(self, observation, state=None, *, return_telemetry: bool = False):
+            def step(self, observation, state=None, *, return_telemetry: bool = False, enforce_finite: bool = True):
                 if observation.ndim != 2 or observation.shape[-1] != 55:
                     raise ValueError("G2 step expects [batch,55]")
                 encoded, encoder_telemetry = self._encode(observation)
@@ -91,7 +91,8 @@ class G2MambaPolicy:
                 for block, block_state in zip(self.blocks, current_states, strict=True):
                     if return_telemetry:
                         encoded, next_state, telemetry = block.step(
-                            encoded, block_state, return_telemetry=True
+                            encoded, block_state, return_telemetry=True,
+                            enforce_finite=enforce_finite,
                         )
                         block_telemetry.append(telemetry)
                     else:
@@ -107,7 +108,7 @@ class G2MambaPolicy:
                 }
                 tensors = [value for value in telemetry.values() if hasattr(value, "dtype")]
                 tensors.extend(value for layer in block_telemetry for value in layer.values())
-                if any(not torch.isfinite(value).all() for value in tensors):
+                if enforce_finite and any(not torch.isfinite(value).all() for value in tensors):
                     raise RuntimeError("G2 inference telemetry contains a non-finite value")
                 return result, tuple(next_states), telemetry
 

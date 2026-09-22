@@ -163,35 +163,116 @@ def _classification_metrics(target: np.ndarray, predicted: np.ndarray) -> dict[s
     }
 
 
+def _empty_internal_telemetry() -> dict[str, float | int]:
+    return {
+        "encoder_nonfinite_count": 0,
+        "convolution_cache_nonfinite_count": 0,
+        "ssm_state_nonfinite_count": 0,
+        "decoder_nonfinite_count": 0,
+        "arm_output_nonfinite_count": 0,
+        "gripper_logit_nonfinite_count": 0,
+        "recurrent_state_max_norm": 0.0,
+    }
+
+
+def _merge_internal_telemetry(target: dict[str, float | int],
+                              source: dict[str, float | int]) -> None:
+    for key in target:
+        if key == "recurrent_state_max_norm":
+            target[key] = max(float(target[key]), float(source[key]))
+        else:
+            target[key] = int(target[key]) + int(source[key])
+
+
+def _step_with_telemetry(model: Any, vector: np.ndarray, recurrent: Any,
+                         device: str) -> tuple[Any, Any, dict[str, float | int]]:
+    import torch
+
+    with torch.no_grad():
+        output, recurrent, telemetry = model.step(
+            torch.as_tensor(vector, dtype=torch.float32, device=device)[None],
+            recurrent,
+            return_telemetry=True,
+            enforce_finite=False,
+        )
+    counts = _empty_internal_telemetry()
+    encoder_keys = (
+        "model_input_normalized_observation",
+        "first_hidden_activation",
+        "normalized_hidden_activation",
+        "final_embedding",
+    )
+    counts["encoder_nonfinite_count"] = sum(
+        int(not bool(torch.isfinite(telemetry[key]).all())) for key in encoder_keys
+    )
+    counts["decoder_nonfinite_count"] = int(
+        not bool(torch.isfinite(telemetry["decoder_activation"]).all())
+    )
+    counts["arm_output_nonfinite_count"] = int(
+        not bool(torch.isfinite(telemetry["arm_logits"]).all())
+        or not bool(torch.isfinite(telemetry["arm_action"]).all())
+        or not bool(torch.isfinite(telemetry["final_action"]).all())
+    )
+    counts["gripper_logit_nonfinite_count"] = int(
+        not bool(torch.isfinite(telemetry["gripper_logits"]).all())
+    )
+    maximum = 0.0
+    for layer in telemetry["mamba_layers"]:
+        counts["convolution_cache_nonfinite_count"] += int(
+            not bool(torch.isfinite(layer["convolution_after"]).all())
+        )
+        counts["ssm_state_nonfinite_count"] += int(
+            not bool(torch.isfinite(layer["ssm_after"]).all())
+        )
+        if bool(torch.isfinite(layer["convolution_after"]).all()):
+            maximum = max(maximum, float(torch.linalg.vector_norm(layer["convolution_after"])))
+        if bool(torch.isfinite(layer["ssm_after"]).all()):
+            maximum = max(maximum, float(torch.linalg.vector_norm(layer["ssm_after"])))
+    counts["recurrent_state_max_norm"] = maximum
+    return output, recurrent, counts
+
+
 def _validation_metrics(model: Any, dataset: Path, ids: list[str], keys: tuple[str, ...],
                         normalizer: Normalizer, train_mean: np.ndarray,
                         train_std: np.ndarray, device: str) -> dict[str, Any]:
     import torch
-    predicted_arms, target_arms, predicted_grips, target_grips = [], [], [], []
-    nonfinite = 0
-    with torch.no_grad():
-        model.eval()
-        for trajectory_id in ids:
-            obs, actions = _trajectory(dataset, trajectory_id, keys, normalizer)
-            tensor = torch.as_tensor(obs, dtype=torch.float32, device=device)[None]
-            output = model(tensor)
-            prediction = output["action"][0].detach().cpu().numpy().astype(np.float64)
-            if prediction.shape != actions.shape or not np.isfinite(prediction).all():
-                nonfinite += 1
-                continue
-            predicted_arms.append(prediction[:, :6])
-            target_arms.append(actions[:, :6].astype(np.float64))
-            predicted_grips.append(prediction[:, 6])
-            target_grips.append(actions[:, 6].astype(np.float64))
-    if nonfinite or not predicted_arms:
-        raise V5G2Error("G2 validation produced non-finite or empty predictions")
-    pa=np.concatenate(predicted_arms); ta=np.concatenate(target_arms)
-    pg=np.concatenate(predicted_grips); tg=np.concatenate(target_grips)
+
+    predicted_arms=[];target_arms=[];predicted_grips=[];target_grips=[]
+    telemetry_total=_empty_internal_telemetry()
+    model.eval()
+    for trajectory_id in ids:
+        obs,actions=_trajectory(dataset,trajectory_id,keys,normalizer)
+        recurrent=model.initial_state(
+            1,device=device,dtype=next(model.parameters()).dtype
+        )
+        predictions=[]
+        for vector in obs:
+            output,recurrent,counts=_step_with_telemetry(
+                model,vector,recurrent,device
+            )
+            _merge_internal_telemetry(telemetry_total,counts)
+            predictions.append(
+                output["action"][0].detach().cpu().numpy().astype(np.float64)
+            )
+        prediction=np.asarray(predictions,dtype=np.float64)
+        if prediction.shape!=actions.shape:
+            raise V5G2Error("G2 validation prediction shape changed")
+        predicted_arms.append(prediction[:,:6])
+        target_arms.append(actions[:,:6].astype(np.float64))
+        predicted_grips.append(prediction[:,6])
+        target_grips.append(actions[:,6].astype(np.float64))
+    pa=np.concatenate(predicted_arms);ta=np.concatenate(target_arms)
+    pg=np.concatenate(predicted_grips);tg=np.concatenate(target_grips)
     rmse=np.sqrt(np.mean((pa-ta)**2,axis=0))
     baseline=np.sqrt(np.mean((ta-train_mean[None])**2,axis=0))
     cls=_classification_metrics(tg,pg)
+    detailed_nonfinite=sum(
+        int(telemetry_total[key])
+        for key in telemetry_total
+        if key.endswith("_nonfinite_count")
+    )
     return {
-        "nonfinite_count": nonfinite,
+        "nonfinite_count": detailed_nonfinite,
         "arm_rmse": rmse.tolist(),
         "train_action_std": train_std.tolist(),
         "constant_baseline_arm_rmse": baseline.tolist(),
@@ -202,14 +283,14 @@ def _validation_metrics(model: Any, dataset: Path, ids: list[str], keys: tuple[s
         "gripper_exact_rate": float(np.mean(np.isin(pg,(-1.0,1.0)))),
         "model_saturation_frequency": float(np.mean(np.abs(pa)>=0.95)),
         "expert_saturation_frequency": float(np.mean(np.abs(ta)>=0.95)),
+        **telemetry_total,
     }
 
-
 def _rollouts(model: Any, environment: dict[str, Any], states: list[dict[str, Any]],
-              keys: tuple[str, ...], normalizer: Normalizer, device: str) -> float:
-    import torch
+              keys: tuple[str, ...], normalizer: Normalizer, device: str) -> dict[str, Any]:
     adapter=RobosuiteAdapter.build(environment,observation_keys=keys,expected_lite_physics=True)
     successes=0
+    telemetry_total=_empty_internal_telemetry()
     try:
         for item in states:
             obs=adapter.restore_with_integration_state(
@@ -221,10 +302,10 @@ def _rollouts(model: Any, environment: dict[str, Any], states: list[dict[str, An
             recurrent=model.initial_state(1,device=parameter.device,dtype=parameter.dtype)
             for _ in range(400):
                 vector=normalizer.observation(obs)
-                with torch.no_grad():
-                    output,recurrent=model.step(
-                        torch.as_tensor(vector,dtype=torch.float32,device=device)[None],recurrent
-                    )
+                output,recurrent,counts=_step_with_telemetry(
+                    model,vector,recurrent,device
+                )
+                _merge_internal_telemetry(telemetry_total,counts)
                 action=require_v5_action(
                     output["action"][0].detach().cpu().numpy().astype(np.float64)
                 )
@@ -234,8 +315,10 @@ def _rollouts(model: Any, environment: dict[str, Any], states: list[dict[str, An
             successes += int(adapter.success())
     finally:
         adapter.close()
-    return successes/len(states)
-
+    return {
+        "success_rate": successes/len(states),
+        "telemetry": telemetry_total,
+    }
 
 def _load_model(checkpoint: Path, device: str):
     import torch
@@ -316,9 +399,17 @@ def run_g2(root: Path, g1_run: Path, reference_run: Path, d1_run: Path,
             model,dataset,split["splits"]["validation"],keys,normalizer,
             train_mean,train_std,device,
         )
-        rollout_success=_rollouts(model,environment,states,keys,normalizer,device)
+        rollout=_rollouts(model,environment,states,keys,normalizer,device)
+        for key,value in rollout["telemetry"].items():
+            if key == "recurrent_state_max_norm":
+                metrics[key]=max(float(metrics[key]),float(value))
+            else:
+                metrics[key]=int(metrics[key])+int(value)
+        metrics["nonfinite_count"]=sum(
+            int(metrics[key]) for key in metrics if key.endswith("_nonfinite_count")
+        )
         record={
-            "seed":seed,"rollout_count":50,"rollout_success_rate":rollout_success,
+            "seed":seed,"rollout_count":50,"rollout_success_rate":rollout["success_rate"],
             **metrics,
             "checkpoint_hash_valid":sha256_file(checkpoint)==training["best_checkpoint_sha256"],
             "configuration_hash_valid":contract==G2TrainingContract(),

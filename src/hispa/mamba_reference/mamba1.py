@@ -83,7 +83,7 @@ class TransparentMamba1:
                 if state.ssm.shape != (batch, self.config.d_inner, self.config.d_state):
                     raise ValueError("Mamba SSM state shape mismatch")
 
-            def step(self, value, state: Mamba1State | None = None, *, return_telemetry: bool = False):
+            def step(self, value, state: Mamba1State | None = None, *, return_telemetry: bool = False, enforce_finite: bool = True):
                 if value.ndim != 2 or value.shape[-1] != self.config.d_model:
                     raise ValueError("Mamba step input must have shape [batch,d_model]")
                 state = self.initial_state(value.shape[0], device=value.device, dtype=value.dtype) if state is None else state
@@ -114,7 +114,7 @@ class TransparentMamba1:
                     "B": B, "C": C, "dA": delta_A, "dB": delta_B,
                     "pre_gate_output": pre_gate, "post_gate_output": post_gate,
                 }
-                if any(not torch.isfinite(item).all() for item in telemetry.values()):
+                if enforce_finite and any(not torch.isfinite(item).all() for item in telemetry.values()):
                     raise RuntimeError("transparent Mamba telemetry contains a non-finite value")
                 return output, next_state, telemetry
 

@@ -23,6 +23,10 @@ def evaluate_g2(records: Iterable[dict[str, Any]], *, reference_success: float) 
             "valid_gripper_rate", "evaluator_clipping_events", "arm_range_violations",
             "gripper_exact_rate", "model_saturation_frequency", "expert_saturation_frequency",
             "checkpoint_hash_valid", "configuration_hash_valid", "mocked", "test_values_accessed",
+            "encoder_nonfinite_count", "convolution_cache_nonfinite_count",
+            "ssm_state_nonfinite_count", "decoder_nonfinite_count",
+            "arm_output_nonfinite_count", "gripper_logit_nonfinite_count",
+            "recurrent_state_max_norm",
         }
         if set(row) != required or row["mocked"] is True or row["test_values_accessed"] is True:
             return {"decision": "INVALID", "reason": "G2 record schema, provenance, or split isolation failed",
@@ -34,6 +38,7 @@ def evaluate_g2(records: Iterable[dict[str, Any]], *, reference_success: float) 
             row["rollout_success_rate"], row["gripper_balanced_accuracy"], row["gripper_macro_f1"],
             row["gripper_recall_negative"], row["gripper_recall_positive"], row["valid_gripper_rate"],
             row["gripper_exact_rate"], row["model_saturation_frequency"], row["expert_saturation_frequency"],
+            row["recurrent_state_max_norm"],
         ], dtype=np.float64)))
         if arm_rmse.shape != (6,) or std.shape != (6,) or baseline.shape != (6,) or not np.isfinite(numerics).all():
             return {"decision": "INVALID", "reason": "G2 metric dimensions or finiteness failed",
@@ -41,7 +46,15 @@ def evaluate_g2(records: Iterable[dict[str, Any]], *, reference_success: float) 
         nrmse = arm_rmse / np.maximum(std, 1.0e-12)
         arm_balance = float(np.max(nrmse) / max(float(np.mean(nrmse)), 1.0e-12))
         criteria = {
-            "stability": int(row["nonfinite_count"]) == 0,
+            "stability": (
+                int(row["nonfinite_count"]) == 0
+                and int(row["encoder_nonfinite_count"]) == 0
+                and int(row["convolution_cache_nonfinite_count"]) == 0
+                and int(row["ssm_state_nonfinite_count"]) == 0
+                and int(row["decoder_nonfinite_count"]) == 0
+                and int(row["arm_output_nonfinite_count"]) == 0
+                and int(row["gripper_logit_nonfinite_count"]) == 0
+            ),
             "arm_improvement": float(np.mean(arm_rmse)) <= 0.70 * float(np.mean(baseline)),
             "arm_balance": arm_balance <= 3.0,
             "gripper": (row["gripper_balanced_accuracy"] >= 0.75 and row["gripper_macro_f1"] >= 0.70
