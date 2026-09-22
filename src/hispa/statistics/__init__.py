@@ -1,1 +1,1 @@
-"""Reserved: hierarchical statistics contract is not yet implemented."""
+"""Statistical helpers for prospectively frozen V5 gates."""

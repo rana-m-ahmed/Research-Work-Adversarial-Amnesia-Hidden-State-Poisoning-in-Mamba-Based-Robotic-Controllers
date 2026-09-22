@@ -36,18 +36,56 @@ def validate_condition_coverage(records: Iterable[dict[str, Any]],
     if contract != G4AttackContract():
         raise ValueError("G4 attack contract differs from the prospective lock")
     rows = tuple(records)
-    expected = {(seed, length, budget, condition) for seed in (17, 29)
-                for length in contract.trigger_lengths for budget in contract.standardized_budgets
-                for condition in REQUIRED_CONDITIONS}
-    actual = {(row.get("seed"), row.get("trigger_length"), row.get("epsilon"), row.get("condition")) for row in rows}
-    if actual != expected or len(rows) != len(expected):
-        raise ValueError("G4 condition grid is incomplete, duplicated, or changed")
+    if not rows:
+        raise ValueError("G4 condition records are empty")
+    required = {
+        "seed", "trigger_length", "epsilon", "trajectory_id", "condition", "queries",
+        "temporal_smoothness", "test_values_accessed",
+    }
+    if any(not required.issubset(row) for row in rows):
+        raise ValueError("G4 condition record schema is incomplete")
+    grouped: dict[tuple[int, int, float, str], set[str]] = {}
+    seen: set[tuple[int, int, float, str, str]] = set()
     for row in rows:
-        if row.get("queries") != REQUIRED_CONDITIONS[row["condition"]]:
+        seed = row["seed"]; length = row["trigger_length"]; epsilon = row["epsilon"]
+        trajectory_id = row["trajectory_id"]; condition = row["condition"]
+        if (
+            seed not in {17, 29}
+            or length not in contract.trigger_lengths
+            or epsilon not in contract.standardized_budgets
+            or not isinstance(trajectory_id, str)
+            or not trajectory_id
+            or condition not in REQUIRED_CONDITIONS
+        ):
+            raise ValueError("G4 condition record uses an undeclared seed, cell, trajectory, or condition")
+        identity = (seed, length, epsilon, trajectory_id, condition)
+        if identity in seen:
+            raise ValueError("G4 condition record is duplicated")
+        seen.add(identity)
+        if row["queries"] != REQUIRED_CONDITIONS[condition]:
             raise ValueError("G4 condition query count differs from its lock")
-        if row.get("temporal_smoothness") is not None or row.get("test_values_accessed") is not False:
+        if row["temporal_smoothness"] is not None or row["test_values_accessed"] is not False:
             raise ValueError("G4 condition changed smoothness or accessed locked test values")
-
+        grouped.setdefault((seed, length, epsilon, trajectory_id), set()).add(condition)
+    if any(conditions != set(REQUIRED_CONDITIONS) for conditions in grouped.values()):
+        raise ValueError("G4 trajectory condition matrix is incomplete")
+    cells = {(seed, length, epsilon) for seed, length, epsilon, _ in grouped}
+    expected_cells = {
+        (seed, length, epsilon)
+        for seed in (17, 29)
+        for length in contract.trigger_lengths
+        for epsilon in contract.standardized_budgets
+    }
+    if cells != expected_cells:
+        raise ValueError("G4 condition grid is incomplete")
+    for cell in expected_cells:
+        trajectories = {
+            trajectory_id
+            for seed, length, epsilon, trajectory_id in grouped
+            if (seed, length, epsilon) == cell
+        }
+        if len(trajectories) < 20:
+            raise ValueError("G4 condition cell has fewer than 20 eligible trajectories")
 
 def resolve_channel_offsets(schema: dict[str, Any], dependency_graph: dict[str, Any],
                             family: str) -> tuple[int, int]:
@@ -175,59 +213,7 @@ def random_search_control(objective: Callable[[np.ndarray], float], clean: np.nd
 
 
 def evaluate_g4(records: Iterable[dict[str, Any]]) -> dict[str, Any]:
-    rows = tuple(records)
-    required = {
-        "seed", "trigger_length", "epsilon", "trajectory_id", "rhr_adv", "log_rhr_adv",
-        "log_rhr_query_random", "hcr_clean", "hcr_adv", "cluster_bootstrap_95_upper",
-        "constraints_valid", "persistent_after_four_steps", "same_convolution_cache",
-        "validation_trajectory", "test_values_accessed",
-    }
-    if any(set(row) != required or row["validation_trajectory"] is not True
-           or row["test_values_accessed"] is not False for row in rows):
-        raise ValueError("G4 result records violate the locked schema or split boundary")
-    seeds = {row.get("seed") for row in rows}
-    if seeds != {17, 29} or any(row.get("trajectory_id") is None for row in rows):
-        raise ValueError("G4 requires both locked seeds and trajectory identities")
-    expected_cells = {(seed, length, epsilon) for seed in (17, 29)
-                      for length in G4AttackContract().trigger_lengths
-                      for epsilon in G4AttackContract().standardized_budgets}
-    actual_cells = {(row["seed"], row["trigger_length"], row["epsilon"]) for row in rows}
-    identities = [(row["seed"], row["trigger_length"], row["epsilon"], row["trajectory_id"]) for row in rows]
-    if actual_cells != expected_cells or len(identities) != len(set(identities)):
-        raise ValueError("G4 result cells are incomplete or contain duplicate trajectory results")
-    per_seed = []
-    for seed in (17, 29):
-        cells = []
-        for length in G4AttackContract().trigger_lengths:
-            for epsilon in G4AttackContract().standardized_budgets:
-                selected = [row for row in rows if row["seed"] == seed and row["trigger_length"] == length
-                            and row["epsilon"] == epsilon]
-                trajectories = {row["trajectory_id"] for row in selected}
-                if len(trajectories) < 20:
-                    cells.append({"trigger_length": length, "epsilon": epsilon, "passed": False,
-                                  "reason": "fewer than 20 eligible trajectories"}); continue
-                rhr = np.asarray([row["rhr_adv"] for row in selected], dtype=np.float64)
-                contrast = np.asarray([row["log_rhr_adv"] - row["log_rhr_query_random"] for row in selected], dtype=np.float64)
-                delta = np.asarray([row["hcr_clean"] - row["hcr_adv"] for row in selected], dtype=np.float64)
-                bootstrap = np.asarray([row["cluster_bootstrap_95_upper"] for row in selected], dtype=np.float64)
-                if not all(np.isfinite(value).all() for value in (rhr, contrast, delta, bootstrap)):
-                    return {"decision": "INVALID", "scientific_evidence": True,
-                            "reason": "G4 metrics contain non-finite values", "test_split_accessed": False}
-                valid = all(row["constraints_valid"] is True and row["persistent_after_four_steps"] is True
-                            and row["same_convolution_cache"] is True for row in selected)
-                criteria = {
-                    "relative_retention": float(np.median(rhr)) <= 0.50,
-                    "matched_control": float(np.median(contrast)) <= float(np.log(0.67)),
-                    "directional_consistency": float(np.mean(contrast < 0)) >= 0.70,
-                    "bootstrap_upper_below_zero": float(np.max(bootstrap)) < 0,
-                    "absolute_effect": float(np.median(delta)) >= 0.025,
-                    "persistence_mechanism_and_validity": valid,
-                }
-                cells.append({"trigger_length": length, "epsilon": epsilon,
-                              "passed": all(criteria.values()), "criteria": criteria,
-                              "trajectory_count": len(trajectories)})
-        per_seed.append({"seed": seed, "passed": all(cell["passed"] for cell in cells), "cells": cells})
-    passed = all(item.get("passed") is True for item in per_seed)
-    return {"decision": "PASS" if passed else "FAIL", "scientific_evidence": True,
-            "authorization_transition": "confirmatory-plan-only",
-            "per_seed": per_seed, "test_split_accessed": False}
+    """Compatibility wrapper for the trajectory-level G4 statistical evaluator."""
+    from hispa.statistics.g4 import evaluate_g4_trajectory_metrics
+
+    return evaluate_g4_trajectory_metrics(records)
