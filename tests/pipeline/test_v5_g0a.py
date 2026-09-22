@@ -28,3 +28,13 @@ def test_integration_state_mutation_exceeds_zero_self_replay_envelope() -> None:
     mutated=recorded.copy();mutated[3]=1.0e-3
     delta=float(np.max(np.abs(mutated-recorded)))
     assert delta>1.0e-4
+
+
+def test_g0a_full_replay_keeps_compact_and_integration_envelopes_separate() -> None:
+    from pathlib import Path
+    source=(Path(__file__).resolve().parents[2]/"src/hispa/pipeline/v5_g0a.py").read_text(encoding="utf-8")
+    assert '"q99_state_deviation": max(q99_values)' in source
+    assert '"q99_integration_state_deviation": max(' in source
+    assert "integration_replay_limit" in source
+    assert "integration_self_summary.q99_linf" in source
+    assert "combined = deviations + integration_deviations" not in source

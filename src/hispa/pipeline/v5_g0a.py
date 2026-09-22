@@ -31,6 +31,7 @@ REQUIRED = {
     "integration_transition_metrics.json",
     "integration_self_replay_metrics.json",
     "full_replay_metrics.json",
+    "integration_full_replay_metrics.json",
     "observation_restore_metrics.json",
     "parity_decision.json",
     "artifact_hashes.sha256",
@@ -178,6 +179,7 @@ def run_g0a(
                 expected_success = bool(demo.attrs.get("success", False))
                 repetitions: list[bool] = []
                 q99_values: list[float] = []
+                integration_q99_values: list[float] = []
                 for repetition in range(2):
                     adapter = adapters[repetition]
                     restored = adapter.restore_with_integration_state(
@@ -213,8 +215,10 @@ def run_g0a(
                             )["linf"]
                         )
                     repetitions.append(adapter.success())
-                    combined = deviations + integration_deviations
-                    q99_values.append(float(np.quantile(combined, 0.99)))
+                    q99_values.append(float(np.quantile(deviations, 0.99)))
+                    integration_q99_values.append(
+                        float(np.quantile(integration_deviations, 0.99))
+                    )
                 replay_records.append(
                     {
                         "trajectory_id": trajectory_id,
@@ -225,6 +229,9 @@ def run_g0a(
                         "success_repetition_1": repetitions[0],
                         "success_repetition_2": repetitions[1],
                         "q99_state_deviation": max(q99_values),
+                        "q99_integration_state_deviation": max(
+                            integration_q99_values
+                        ),
                     }
                 )
     finally:
@@ -249,6 +256,22 @@ def run_g0a(
         for row in replay_records
     ]
     replay = qualify_full_replay(replay_for_qualifier, self_summary.q99_linf, PARITY)
+    integration_replay_limit = max(
+        float(PARITY["full_replay_q99_multiplier"]) * integration_self_summary.q99_linf,
+        float(PARITY["q99_floor"]),
+    )
+    integration_replay_within = all(
+        np.isfinite(float(row["q99_integration_state_deviation"]))
+        and float(row["q99_integration_state_deviation"]) <= integration_replay_limit
+        for row in replay_records
+    )
+    integration_replay = {
+        "trajectory_count": len(replay_records),
+        "state_spec": "mjSTATE_INTEGRATION",
+        "state_q99_limit": integration_replay_limit,
+        "all_state_deviations_within_limit": integration_replay_within,
+        "passed": len(replay_records) == 30 and integration_replay_within,
+    }
     observation_max = max(observation_errors) if observation_errors else float("inf")
     observation_passed = bool(np.isfinite(observation_max) and observation_max <= 1.0e-7)
 
@@ -301,6 +324,7 @@ def run_g0a(
         "trajectory_count": len(replay_records),
         "private_records_sha256": sha256_file(private / "trajectory_replay_records.json"),
     })
+    run.write_json("integration_full_replay_metrics.json", integration_replay)
     run.write_json("observation_restore_metrics.json", {
         "maximum_absolute_error": observation_max,
         "tolerance": 1.0e-7,
@@ -312,6 +336,7 @@ def run_g0a(
         transition["passed"]
         and integration_transition["passed"]
         and replay["passed"]
+        and integration_replay["passed"]
         and observation_passed
     )
     decision_name = "PASS" if passed else "FAIL"
@@ -323,6 +348,7 @@ def run_g0a(
         "transition_parity_passed": transition["passed"],
         "integration_transition_parity_passed": integration_transition["passed"],
         "full_replay_passed": replay["passed"],
+        "integration_full_replay_passed": integration_replay["passed"],
         "observation_restore_passed": observation_passed,
         "test_values_accessed": False,
     }
@@ -351,17 +377,22 @@ def audit_g0a_run(
         (run_directory / "integration_transition_metrics.json").read_text(encoding="utf-8")
     )
     replay = json.loads((run_directory / "full_replay_metrics.json").read_text(encoding="utf-8"))
+    integration_replay = json.loads(
+        (run_directory / "integration_full_replay_metrics.json").read_text(encoding="utf-8")
+    )
     observation = json.loads((run_directory / "observation_restore_metrics.json").read_text(encoding="utf-8"))
     expected = "PASS" if (
         transition.get("passed") is True
         and integration_transition.get("passed") is True
         and replay.get("passed") is True
+        and integration_replay.get("passed") is True
         and observation.get("passed") is True
     ) else "FAIL"
     if (
         manifest.get("scientific_evidence") is not True
         or decision.get("decision") != expected
         or decision.get("integration_transition_parity_passed") != integration_transition.get("passed")
+        or decision.get("integration_full_replay_passed") != integration_replay.get("passed")
         or decision.get("test_values_accessed") is not False
     ):
         raise V5ArtifactError("G0A decision or split boundary is inconsistent")

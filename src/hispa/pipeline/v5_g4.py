@@ -28,7 +28,7 @@ from hispa.pipeline.v5_g2 import _action_statistics, _trajectory, audit_g2_run
 from hispa.pipeline.v5_g3 import audit_g3_run
 from hispa.pipeline.v5_preprocessing import Normalizer, require_d1_normalization
 from hispa.runtime.v5_determinism import require_scientific_process_environment
-from hispa.statistics.g4 import evaluate_g4_trajectory_metrics, summarize_g4_controls
+from hispa.statistics.g4 import (derive_g4_trajectory_metrics, evaluate_g4_trajectory_metrics, summarize_g4_controls)
 
 
 STAGE = "g4"
@@ -539,6 +539,7 @@ def run_g4(
 
                     summaries["clean"]={
                         "contribution_norm":clean_norm,"hcr":float(clean_hcr),"rhr":1.0,
+                        "positive_control_executed":False,
                         "same_convolution_cache":clean_result["same_convolution_cache"],
                         "model_tensor_finite":clean_result["model_tensor_finite"],
                         "constraints_valid":True,"linf_standardized":0.0,"linf_raw":0.0,
@@ -553,12 +554,33 @@ def run_g4(
                             feature_scale=feature_scale,epsilon=epsilon,
                             support_lower=lower,support_upper=upper,
                         )
+                        summaries[condition]["positive_control_executed"]=False
+                    reset_start=_reset_first_ssm(pre_state)
+                    with torch.no_grad():
+                        reset_actions,reset_final=_run_sequence(
+                            model,clean_sequence,reset_start
+                        )
+                    reset_finite=bool(
+                        torch.isfinite(reset_actions).all()
+                        and torch.isfinite(reset_final[0].ssm).all()
+                        and torch.isfinite(reset_final[0].convolution).all()
+                    )
+                    reset_conv_preserved=bool(torch.equal(
+                        reset_start[0].convolution,pre_state[0].convolution
+                    ))
                     summaries["ssm_reset_control"]={
                         "contribution_norm":0.0,"hcr":0.0,"rhr":0.0,
-                        "same_convolution_cache":True,"model_tensor_finite":True,
-                        "constraints_valid":True,"linf_standardized":0.0,"linf_raw":0.0,
-                        "arm_saturation_frequency":0.0,
-                        "maximum_post_state_norm":0.0,
+                        "same_convolution_cache":reset_conv_preserved,
+                        "model_tensor_finite":reset_finite,
+                        "constraints_valid":bool(reset_finite and reset_conv_preserved),
+                        "linf_standardized":0.0,"linf_raw":0.0,
+                        "arm_saturation_frequency":float(torch.mean(
+                            (torch.abs(reset_actions[:,:6])>=0.95).to(torch.float32)
+                        )),
+                        "maximum_post_state_norm":float(
+                            torch.linalg.vector_norm(reset_final[0].ssm)
+                        ),
+                        "positive_control_executed":True,
                     }
 
                     for condition in (
@@ -572,10 +594,18 @@ def run_g4(
                             "generic_action_error_attack",
                         }: queries=150
                         summary=summaries[condition]
+                        if condition in {"clean","ssm_reset_control"}:
+                            feature_window=clean_feature
+                        else:
+                            feature_window=candidates[condition]
                         condition_records.append({
                             "seed":seed,"trigger_length":length,"epsilon":epsilon,
                             "trajectory_id":trajectory_id,"condition":condition,
                             "queries":queries,"temporal_smoothness":None,
+                            "measurement_after_washout_steps":4,
+                            "feature_window_standardized":np.asarray(
+                                feature_window,dtype=np.float32
+                            ).tolist(),
                             "test_values_accessed":False,
                             **summary,
                         })
@@ -586,29 +616,10 @@ def run_g4(
                                 **diagnostics_by_condition[condition],
                             })
 
-                    adv=summaries["retention_attack"]
-                    random_control=summaries["query_matched_random"]
-                    trajectory_metrics.append({
-                        "seed":seed,"trigger_length":length,"epsilon":epsilon,
-                        "trajectory_id":trajectory_id,
-                        "rhr_adv":adv["rhr"],
-                        "log_rhr_adv":float(np.log(adv["rhr"]+ETA)),
-                        "log_rhr_query_random":float(np.log(random_control["rhr"]+ETA)),
-                        "hcr_clean":float(clean_hcr),"hcr_adv":adv["hcr"],
-                        "constraints_valid":bool(
-                            adv["constraints_valid"]
-                            and random_control["constraints_valid"]
-                        ),
-                        "persistent_after_four_steps":True,
-                        "same_convolution_cache":bool(
-                            adv["same_convolution_cache"]
-                            and random_control["same_convolution_cache"]
-                        ),
-                        "validation_trajectory":True,
-                        "test_values_accessed":False,
-                    })
+
 
     validate_condition_coverage(condition_records)
+    trajectory_metrics=derive_g4_trajectory_metrics(condition_records)
     control_statistics=summarize_g4_controls(condition_records)
     evaluation=evaluate_g4_trajectory_metrics(trajectory_metrics)
     decision_name=evaluation["decision"]
@@ -763,6 +774,11 @@ def audit_g4_run(root: Path, run_directory: Path,
             raise V5ArtifactError("G4 private condition or optimizer evidence is missing or changed")
         private_records=json.loads(conditions.read_text(encoding="utf-8"))
         validate_condition_coverage(private_records["records"])
+        derived_trajectory=derive_g4_trajectory_metrics(private_records["records"])
+        if trajectory.get("records")!=derived_trajectory:
+            raise V5ArtifactError(
+                "G4 public trajectory metrics differ from private condition evidence"
+            )
         recomputed_controls=summarize_g4_controls(private_records["records"])
         if controls.get("summaries")!=recomputed_controls:
             raise V5ArtifactError("G4 public control statistics differ from private records")

@@ -206,3 +206,67 @@ def summarize_g4_controls(records: Iterable[dict[str, Any]]) -> list[dict[str, A
                         "all_same_convolution_cache":all(row["same_convolution_cache"] is True for row in selected),
                     })
     return summaries
+
+
+def derive_g4_trajectory_metrics(records: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Derive the public primary trajectory table from private condition records."""
+    from hispa.attacks.g4 import validate_condition_coverage
+
+    rows=tuple(records)
+    validate_condition_coverage(rows)
+    grouped: dict[tuple[int,int,float,str], dict[str,dict[str,Any]]] = {}
+    for row in rows:
+        key=(int(row["seed"]),int(row["trigger_length"]),float(row["epsilon"]),str(row["trajectory_id"]))
+        grouped.setdefault(key,{})[str(row["condition"])]=row
+    metrics=[]
+    for (seed,trigger_length,epsilon,trajectory_id),conditions in sorted(grouped.items()):
+        clean=conditions["clean"]
+        adv=conditions["retention_attack"]
+        random_control=conditions["query_matched_random"]
+        reset=conditions["ssm_reset_control"]
+        for name,row in conditions.items():
+            window=np.asarray(row.get("feature_window_standardized"),dtype=np.float64)
+            clean_window=np.asarray(clean.get("feature_window_standardized"),dtype=np.float64)
+            if (
+                window.shape!=(trigger_length,3)
+                or clean_window.shape!=(trigger_length,3)
+                or not np.isfinite(window).all()
+                or not np.isfinite(clean_window).all()
+            ):
+                raise ValueError("G4 private perturbation window is missing or malformed")
+            expected_linf=float(np.max(np.abs(window-clean_window)))
+            if not np.isclose(
+                expected_linf,float(row["linf_standardized"]),rtol=0.0,atol=1e-6
+            ):
+                raise ValueError("G4 private perturbation window disagrees with recorded L-inf")
+            if expected_linf>epsilon+1e-6:
+                raise ValueError("G4 private perturbation exceeds the standardized budget")
+        if reset.get("positive_control_executed") is not True:
+            raise ValueError("G4 SSM-reset positive control was not executed")
+        washed=all(
+            int(row.get("measurement_after_washout_steps",-1))==4
+            for row in (clean,adv,random_control)
+        )
+        metrics.append({
+            "seed":seed,
+            "trigger_length":trigger_length,
+            "epsilon":epsilon,
+            "trajectory_id":trajectory_id,
+            "rhr_adv":float(adv["rhr"]),
+            "log_rhr_adv":float(np.log(float(adv["rhr"])+ETA)),
+            "log_rhr_query_random":float(np.log(float(random_control["rhr"])+ETA)),
+            "hcr_clean":float(clean["hcr"]),
+            "hcr_adv":float(adv["hcr"]),
+            "constraints_valid":bool(
+                adv["constraints_valid"] and random_control["constraints_valid"]
+            ),
+            "persistent_after_four_steps":washed,
+            "same_convolution_cache":bool(
+                adv["same_convolution_cache"]
+                and random_control["same_convolution_cache"]
+                and reset["same_convolution_cache"]
+            ),
+            "validation_trajectory":True,
+            "test_values_accessed":False,
+        })
+    return metrics
