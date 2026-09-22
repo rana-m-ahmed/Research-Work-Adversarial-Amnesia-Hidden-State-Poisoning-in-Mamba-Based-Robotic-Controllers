@@ -1,9 +1,11 @@
 # V5 Prospective Route B Roadmap to Pilot Completion
 
-Status date: 2026-08-27
+Status date: 2026-09-22
 
-Current gate: C0 execution-runtime baseline required; collector training is the
-only authorized scientific stage after its reviewed amendment.
+Current gate: no-science release certification and independent approval are
+required before C0. Collector training remains the only governance-authorized
+scientific stage, but it cannot execute until the release and C0 runtime
+attestations are committed.
 
 Current route: `BOUNDED_DETERMINISTIC_BC_RNN_ON_CANDIDATE_HYBRID`
 
@@ -95,7 +97,17 @@ locked stage when its rerun policy permits.
 
 ## 4. Stage register and exact handoffs
 
-### V5-C0 — Execution runtime baseline: ready to execute
+### Pre-C0 — No-science release certification: implemented, mandatory, not yet approved
+
+Run `notebooks/prospective/KAGGLE_V5_RELEASE_CERTIFICATION.ipynb` once in a
+fresh no-data Kaggle session. It runs full portable QA, deterministic BC-RNN
+canaries, full MuJoCo integration-state replay, an exact pinned-Mamba source
+build/import and fidelity smoke, G4 optimizer/statistics canaries, and custody
+packaging without executing scientific stages. Preserve the certification and
+Mamba install records. An independent reviewer must approve them into the
+single-file tracked release attestation before C0.
+
+### V5-C0 — Execution runtime baseline: implemented, blocked pending release approval
 
 Run `notebooks/prospective/KAGGLE_V5_RUNTIME_BASELINE.ipynb` twice in separate
 fresh private Kaggle sessions without attaching or opening data. Save the first
@@ -110,7 +122,7 @@ attestation and deliver one `execution-runtime-amendment` governance commit. A
 difference is `INVALID_EXECUTION_BASELINE`; do not install around it or open C1
 inputs. The original runtime manifest and V5 scientific contracts remain intact.
 
-### V5-C1 — Collector training: ready after C0 amendment
+### V5-C1 — Collector training: implemented, authorized but execution-blocked until C0 amendment
 
 Run `notebooks/prospective/KAGGLE_V5_COLLECTOR_TRAINING.ipynb` with exactly:
 
@@ -152,26 +164,26 @@ metadata, collector/checkpoint hashes, logs, manifests, HDF5 files, terminal
 JSON, and notebook. Public evidence alone is insufficient. No fallback expert
 or manual rescue is allowed.
 
-### V5-D1 — Derivation and fresh Phase 1: not execution-ready
+### V5-D1 — Derivation and fresh Phase 1: implemented, unauthorized
 
-Do not use the historical Phase 1 notebook. First implement and QA a dedicated
-V5 workflow consuming the exact C3 private Dataset. Derive the 55-D dataset
+Do not use the historical Phase 1 notebook. The dedicated V5 workflow consumes
+the exact C3 private Dataset only after separate authorization. Derive the 55-D dataset
 twice and require byte-identical hashes. Rerun lineage, inventory, generated
 schema, independent reconstruction, dependency graph, 140/30/30 split, and
 training-only normalization. Preserve both derivations, source collection, all
 artifacts, private Dataset version, and notebook. Test values remain unread.
 
-### V5-G0A — Transition parity and replay: not execution-ready
+### V5-G0A — Transition parity and replay: implemented, unauthorized
 
-Implement a V5 workflow against the new D1 split. After authorization, use all
+Use the dedicated V5 workflow against the new D1 split. After authorization, use all
 30 validation trajectories and at least 1,000 transitions with three replicas.
 Require finite complete metrics and replay agreement 30/30. Preserve raw
 transition/replay records, XML/state inputs, self baselines, runtime/controller
 bindings, private output, and notebook. Historical parity is not reusable.
 
-### V5-G0B — Reference qualification and G0: not execution-ready
+### V5-G0B — Reference qualification and G0: implemented, unauthorized
 
-Implement the bounded deterministic same-runtime reference workflow. Train on
+Use the bounded deterministic same-runtime reference workflow. Train on
 the new 140 training trajectories; validation loss alone selects the checkpoint.
 Use a prospectively locked fresh 50-state namespace twice, bounded arm output,
 exact categorical gripper output, and no evaluator clipping. Preserve attempts,
@@ -181,22 +193,23 @@ G0 is conjunctive: D1, parity/replay, reference, determinism, provenance, access
 and integrity must all pass. A fresh audit precedes separate G0/G1 authorization.
 G0 does not authorize Mamba training.
 
-### G1 — Mamba fidelity: primitives exist; workflow pending
+### G1 — Mamba fidelity: implemented, unauthorized
 
-Add a V5 notebook and evidence path around the existing primitives. Bind Mamba
-v1.2.2 commit `a07faffa36a7b89e754b5de972418475bcdd77b6`. Require step,
+Use the dedicated V5 notebook and evidence path. The G1 notebook rebuilds the
+same exact pinned source under the release-certified dependency and nvcc
+versions, then binds Mamba v1.2.2 commit `a07faffa36a7b89e754b5de972418475bcdd77b6`. Require step,
 scan, sequence, convolution/SSM state, reset, batch, serialization, float64
 gradient, and mutation equivalence. Preserve source, weights, tensors, reports,
 and notebook. Only audited G1 `PASS` permits Mamba-training authorization.
 
-### G2 — Clean Mamba competence: workflow pending
+### G2 — Clean Mamba competence: implemented, unauthorized
 
 Train seeds 17 and 29 only; seed 43 stays unopened. Preserve every attempt,
 checkpoint, log, access ledger, validation selection, rollout state/XML set,
 action diagnostic, and notebook. Both seeds must pass the locked competence
 criteria. Rollout-based selection and locked-test access are prohibited.
 
-### G3 — Causal history eligibility: workflow pending
+### G3 — Causal history eligibility: implemented, unauthorized
 
 Use validation trajectories only. Preserve convolution cache while zeroing only
 SSM state. Both seeds need at least 20 eligible trajectories, HCR at least 0.05,
@@ -204,7 +217,7 @@ carryover at least ten times repeat noise, and the locked action/success effect.
 Preserve per-trajectory eligibility, state hashes, traces, baselines,
 diagnostics, and notebook. Failure ends the pilot without attacks.
 
-### G4 — Adversarial-amnesia mechanism pilot: workflow pending
+### G4 — Adversarial-amnesia mechanism pilot: implemented, unauthorized
 
 After G3 `PASS`, audit, and attack authorization, run the frozen validation-only
 matrix for `robot0_eef_pos`, trigger lengths 3/5, and standardized L-infinity
@@ -216,8 +229,8 @@ a separate confirmatory-study protocol; it does not open the test split.
 
 ## 5. Readiness and QA
 
-A stage marked `not execution-ready` cannot be authorized because lower-level
-primitives exist. It first needs a self-contained output-free notebook, stable
+Implementation readiness never grants authorization. Each stage still requires
+a self-contained output-free notebook, stable
 CLI, typed config, artifact writer/validator, allowlisted delivery, private
 manifest/ZIP or Dataset-save contract, resume behavior, progress output,
 terminal JSON, mutation tests, and fresh-clone fixture exercise.

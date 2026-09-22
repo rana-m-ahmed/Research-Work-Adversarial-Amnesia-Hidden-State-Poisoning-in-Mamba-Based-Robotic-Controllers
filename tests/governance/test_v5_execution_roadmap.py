@@ -80,7 +80,8 @@ def test_v5_roadmap_resolves_legacy_conflicts_and_covers_all_gates() -> None:
         assert stage in roadmap
     assert "seed 43 remains unopened" in roadmap_words
     assert "Locked-test access remains false" in roadmap_words
-    assert "not execution-ready" in roadmap
+    assert "release certification" in roadmap_words.lower()
+    assert "implemented, unauthorized" in roadmap
 
 
 def test_v5_roadmap_requires_durable_private_handoffs() -> None:
