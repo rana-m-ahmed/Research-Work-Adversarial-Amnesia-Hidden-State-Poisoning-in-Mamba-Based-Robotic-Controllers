@@ -1,11 +1,12 @@
 # Antigravity Execution Handoff — HiSPA V5 Prospective Route B
 
-Status date: 2026-09-05
+Status date: 2026-09-22
 
-Execution release is ON HOLD during full-route repair. Do not treat older next
-actions below as permission to start Kaggle. The current operator guide and
-`docs/reports/V5_FULL_ROUTE_EXECUTION_AUDIT_20260905.md` record the release hold,
-implemented recovery fixes and outstanding review/implementation requirements.
+Execution release remains ON HOLD. The dedicated downstream route is now
+implemented, but the next permitted cloud action is the **no-science release
+certification**, not C0 or any scientific stage. C0 is blocked until the
+certification result is independently approved and committed as the tracked
+release-certification attestation.
 
 ## 1. Purpose and repository identity
 
@@ -82,14 +83,24 @@ attack_validation_authorized = false
 test_access_authorized = false
 ```
 
-V5-C0 is a required non-scientific, no-data runtime-baseline exercise. It must
-complete before the currently authorized V5-C1 collector training can begin.
+A fresh no-data release-certification session and its independent tracked
+approval are required before V5-C0. V5-C0 is then the required two-session
+non-scientific runtime-baseline exercise and must complete before the currently
+authorized V5-C1 collector training can begin.
 Do not run V5-C2, V5-C3, old V4 notebooks, old Phase 1/Phase 2 notebooks,
 Mamba training, history diagnostics, attacks, or any test-split workflow.
 
-## 4. Required C0 runtime baseline, then V5-C1
+## 4. Required release certification, then C0, then V5-C1
 
-Run `notebooks/prospective/KAGGLE_V5_RUNTIME_BASELINE.ipynb` twice in fresh
+First run `notebooks/prospective/KAGGLE_V5_RELEASE_CERTIFICATION.ipynb` once in
+a fresh no-data Kaggle session with Internet, exactly two T4 GPUs and only
+`GITHUB_TOKEN`. Preserve the untouched certification JSON, Mamba install JSON,
+and certification artifacts. An independent reviewer must create and push the
+single-file release-certification approval commit. A fresh clone must pass
+`python -m hispa.cli.v5_release audit` and
+`python -m hispa.cli.qa_v5 --stage c0`.
+
+Only then run `notebooks/prospective/KAGGLE_V5_RUNTIME_BASELINE.ipynb` twice in fresh
 private Kaggle sessions. Preserve Session A's candidate using the required
 `hispa-v5-execution-runtime-candidate-a.json` filename and attach it to Session
 B. A Session-B payload match permits an independent reviewer to approve the

@@ -1,11 +1,12 @@
 # V5 Pilot Execution Guide
 
-Status date: 2026-09-05
+Status date: 2026-09-22
 
-Execution release: **ON HOLD**. Do not start another Kaggle session until the
-full-route repairs and independent implementation review are complete. See
-`docs/reports/V5_FULL_ROUTE_EXECUTION_AUDIT_20260905.md` for remaining findings
-and the validation-loss interpretation requiring pre-execution review.
+Execution release: **ON HOLD**. The dedicated C0-G4 implementation route is now
+present, but scientific execution is still prohibited until the no-science
+release certification passes in a fresh Kaggle runtime and an independent
+reviewer commits the exact release-certification attestation. C0 is fail-closed
+on that attestation.
 
 Active repository: `D:\research-work\hispa-robotics-v3`
 
@@ -78,13 +79,51 @@ re-pilot command.
 
 | Stage | Implementation state | Execution state |
 | --- | --- | --- |
-| C0 | implemented | **must now be executed twice and independently approved; tracked attestation is currently absent** |
+| Release certification | implemented | **must run first; no-data result and Mamba build record are not yet independently approved** |
+| C0 | implemented | blocked until the release-certification approval commit exists; then requires two fresh captures and independent runtime approval |
 | C1 | implemented | governance-authorized but execution-blocked until the C0 amendment reaches `main` |
 | C2 | implemented | unauthorized until C1 PASS, custody, audit, and transition |
-| C3 | implemented | authorization also blocked until D1-G4 workflows are ready |
-| D1-G4 | not implemented as dedicated V5 workflows | prohibited |
+| C3 | implemented | unauthorized until C2 PASS/custody/audit and full-route readiness remains valid |
+| D1-G4 | implemented as dedicated V5 workflows | individually unauthorized until predecessor PASS/custody/audit and separate transition |
 
-## 4. Immediate recovery: complete C0 once
+## 4. Mandatory no-science release certification
+
+Before C0, run
+`notebooks/prospective/KAGGLE_V5_RELEASE_CERTIFICATION.ipynb` in one fresh
+private Kaggle session with Internet, exactly two T4 GPUs, only `GITHUB_TOKEN`,
+and **no Dataset attached**.
+
+The certification performs no V5 science. It runs the complete repository test
+suite and notebook-regeneration checks, captures a diagnostic C0 runtime
+candidate, executes two isolated same-seed BC-RNN determinism canaries, verifies
+full `mjSTATE_INTEGRATION` restore/replay, force-builds and imports the exact
+pinned Mamba commit, runs a reduced G1 fidelity suite, checks G4 optimizer /
+bootstrap / common-budget behavior, and dry-runs private custody packaging.
+
+A usable result must emit `RELEASE_CERTIFICATION_PASS`. Preserve the untouched
+`hispa-v5-release-certification.json`,
+`hispa-v5-mamba-install.json`, and certification artifact directory with
+**Save Version**. This PASS does not authorize C0.
+
+In a clean clone at the exact certified commit, the independent reviewer runs:
+
+```text
+python -m hispa.cli.v5_release approve --certification <hispa-v5-release-certification.json> --mamba-install-record <hispa-v5-mamba-install.json>
+python -m hispa.cli.v5_release push-approved --base-commit <CERTIFIED_COMMIT>
+```
+
+The approval commit must be the direct child of the certified commit and may
+change only `governance/v5/release_certification_attestation.json`. In a fresh
+clone, require:
+
+```text
+python -m hispa.cli.v5_release audit
+python -m hispa.cli.qa_v5 --stage c0
+```
+
+Both must pass before opening a C0 session.
+
+## 5. C0 runtime baseline
 
 The previously downloaded `hispa-v5-runtime-reconciliation.json` is a
 diagnostic from the retired installer-metadata comparison. It has decision
@@ -109,7 +148,7 @@ no-data Kaggle sessions with Internet and exactly two T4 GPUs:
 C0 must have no Dataset attached except candidate A in Session B. The current
 C1 input Dataset does not need to be recreated.
 
-## 5. C1 exact execution
+## 6. C1 exact execution
 
 Run `notebooks/prospective/KAGGLE_V5_COLLECTOR_TRAINING.ipynb` in a fresh
 private Kaggle session with Internet, two T4 GPUs, and only `GITHUB_TOKEN`.
@@ -127,7 +166,7 @@ SHA-256 sidecar, handoff, and executed notebook when Kaggle exposes it. Links
 are convenience only. Use **Save Version**, make a versioned private Dataset,
 and record its exact slug/version before ending the session.
 
-## 6. Source-bound custody receipt
+## 7. Source-bound custody receipt
 
 In a fresh clone containing the public evidence commit, mount the exact private
 Dataset unchanged and run:
@@ -171,7 +210,7 @@ handoff without executing science. Preserve the completed directory as an exact
 versioned private Dataset, then use `record` and `audit` above. Supply the actual
 Dataset slug/version explicitly. Recovery does not itself authorize a successor.
 
-## 7. C2 and C3
+## 8. C2 and C3
 
 C2 attaches the original two-file Dataset and exact C1 private Dataset version.
 It verifies the receipt, mounted inventory, and selected checkpoint before
@@ -184,12 +223,13 @@ before collection. It runs at most 250 attempts, retains every attempt/reason,
 and accepts the first 200 structurally valid successes. Its entire output,
 including HDF5 and attempt artifacts, receives the same custody treatment.
 
-## 8. D1 through G4 boundary
+## 9. D1 through G4 boundary
 
-Do not authorize C3 until every later stage has a dedicated V5 CLI, typed
-configuration, output-free notebook, public validator, private custody handoff,
-allowlisted delivery, mutation suite, and fresh-clone test. `qa_v5` registers
-the required interfaces and fails closed until they exist.
+The dedicated D1-G4 V5 CLIs, output-free notebooks, validators, custody stages,
+delivery allowlists and mutation tests now exist. Do not infer authorization
+from implementation readiness. `qa_v5` must continue to report the route
+implementation-ready, and each stage still requires its own predecessor
+PASS/custody/fresh-clone audit and explicit authorization commit.
 
 - D1 consumes only receipt-bound C3 data, derives 55-D twice, requires identical
   hashes, and reruns schema, reconstruction, dependency, 140/30/30 split, and
@@ -204,7 +244,7 @@ the required interfaces and fails closed until they exist.
 - G4 uses `robot0_eef_pos`, lengths 3/5, budgets 0.01/0.025/0.05, and the
   frozen matched-control matrix. Locked-test access remains false.
 
-## 9. Stop conditions and completion
+## 10. Stop conditions and completion
 
 - C1/C2 `FAIL`: collector route ends.
 - C3 `FAIL`: no scientific substrate was produced.

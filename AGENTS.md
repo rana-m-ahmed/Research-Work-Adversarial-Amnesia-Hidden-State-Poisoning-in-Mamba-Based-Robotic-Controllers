@@ -11,15 +11,18 @@
 ## Antigravity V5 execution contract
 
 - Current authorization is in `config/route_b/v5_authorization_state.json`; only `collector_training_authorized` is true.
-- C0 runtime baseline is non-scientific; C1 is the only currently authorized scientific stage after the C0 amendment is approved.
+- Before C0, run the no-science release certification in a fresh no-data Kaggle session and obtain the tracked `governance/v5/release_certification_attestation.json` approval commit.
+- C0 runtime baseline is non-scientific; C1 is the only currently authorized scientific stage after the release certification and C0 amendments are approved.
 - The current C1 entry point is `notebooks/prospective/KAGGLE_V5_COLLECTOR_TRAINING.ipynb`.
 - Do not run C2/C3/D1/G0/G1/G2/G3/G4, old Route B notebooks, or test-split work until separately authorized.
-- C3 authorization is additionally blocked until `qa_v5` reports every D1-G4 workflow implemented.
+- D1-G4 dedicated V5 workflows are implemented, but remain unauthorized until their predecessor evidence, custody, fresh-clone audit and separate authorization transition are complete.
+- C3 authorization is blocked unless `qa_v5` continues to report the complete D1-G4 route implementation-ready.
 - A valid `FAIL` is a final bounded outcome; never retry for a better result or alter a scientific lock after observing it.
 - Do not grant the next gate; only a fresh-clone evidence audit and separate governance commit may do so.
 
 ## Runtime and Evidence
 
+- Run `notebooks/prospective/KAGGLE_V5_RELEASE_CERTIFICATION.ipynb` first with no Dataset attached; independently approve and commit its attestation before C0.
 - Run two fresh C0 captures with `python -m hispa.cli.v5_runtime capture-candidate`; compare before approval.
 - Runtime identity uses exact environment/package versions/source commits and payload hashes; installer metadata is diagnostic only.
 - Never force-reinstall packages inside C1 or edit either runtime manifest from a notebook.
