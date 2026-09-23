@@ -24,7 +24,7 @@ commit the generated C1 receipt as
 `governance/v5/c1_input_dataset_receipt.json`, run full fresh-clone QA, and
 freeze the source commit.
 
-Only then run the no-data release certification. C0 and all scientific stages
+Only then run the no-data release certification. Current pre-release implementation status is recorded in `docs/reports/V5_PRE_RELEASE_IMPLEMENTATION_AUDIT_20260923.md`. C0 and all scientific stages
 remain blocked by their exact authorization and predecessor-custody gates.
 
 Read-only route status:
