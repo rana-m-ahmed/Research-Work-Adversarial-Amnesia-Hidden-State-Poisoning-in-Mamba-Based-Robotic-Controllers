@@ -330,7 +330,7 @@ def create_once_and_verify(
         "verified_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
         "dataset_handle": handle,
         "dataset_version": 1,
-        "private_creation_contract": "kagglehub_create_dataset_is_private_true",
+        "creation_visibility_requested": "private",
         "adopted_existing_version_one": adopted_existing,
         "dataset_inventory": expected,
         "dataset_inventory_hash": canonical_json_hash(expected),
@@ -349,7 +349,7 @@ def validate_dataset_receipt(value: Any) -> dict[str, Any]:
         "verified_utc",
         "dataset_handle",
         "dataset_version",
-        "private_creation_contract",
+        "creation_visibility_requested",
         "adopted_existing_version_one",
         "dataset_inventory",
         "dataset_inventory_hash",
@@ -362,7 +362,7 @@ def validate_dataset_receipt(value: Any) -> dict[str, Any]:
         or value.get("decision") != "KAGGLE_DATASET_VERIFIED"
         or value.get("scientific_evidence") is not False
         or value.get("dataset_version") != 1
-        or value.get("private_creation_contract") != "kagglehub_create_dataset_is_private_true"
+        or value.get("creation_visibility_requested") != "private"
         or type(value.get("adopted_existing_version_one")) is not bool
         or _STAGE.fullmatch(str(value.get("stage"))) is None
         or _RUN_ID.fullmatch(str(value.get("run_id"))) is None
