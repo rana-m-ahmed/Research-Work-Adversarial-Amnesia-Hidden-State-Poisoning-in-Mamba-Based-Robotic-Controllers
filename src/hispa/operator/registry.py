@@ -10,6 +10,23 @@ from typing import Any
 REGISTRY_RELATIVE = Path("config/v5_stage_registry.json")
 EXPECTED_STAGES = ("c0", "c1", "c2", "c3", "d1", "g0a", "g0b", "g1", "g2", "g3", "g4")
 
+# Exact execution-time authorization boundary for each operator stage.  The
+# second field must remain false while the first field is true.  C0 is governed
+# by release certification rather than a stage authorization bit.
+AUTHORIZATION_REQUIREMENTS: dict[str, tuple[str | None, str | None]] = {
+    "c0": (None, None),
+    "c1": ("collector_training_authorized", "collector_qualification_authorized"),
+    "c2": ("collector_qualification_authorized", "collection_authorized"),
+    "c3": ("collection_authorized", "phase1_authorized"),
+    "d1": ("phase1_authorized", "parity_authorized"),
+    "g0a": ("parity_authorized", "reference_authorized"),
+    "g0b": ("reference_authorized", "g0_authorized"),
+    "g1": ("g1_authorized", "training_authorized"),
+    "g2": ("training_authorized", "history_authorized"),
+    "g3": ("history_authorized", "attack_validation_authorized"),
+    "g4": ("attack_validation_authorized", "test_access_authorized"),
+}
+
 
 class StageRegistryError(RuntimeError):
     """Raised when the operator-stage registry is missing or malformed."""
@@ -101,3 +118,23 @@ def load_stage_registry(root: Path) -> dict[str, StageSpec]:
                 f"V5 stage successor chain changed: {stage}"
             )
     return result
+
+
+def stage_authorization_problems(root: Path, stage: str) -> list[str]:
+    """Return execution-blocking authorization defects for one V5 stage."""
+    if stage not in AUTHORIZATION_REQUIREMENTS:
+        raise StageRegistryError(f"unknown V5 stage: {stage}")
+    from hispa.governance.v5_protocol import validate_v5_authorization
+
+    state = validate_v5_authorization(root.resolve())
+    problems: list[str] = []
+    required_true, required_false = AUTHORIZATION_REQUIREMENTS[stage]
+    if required_true is not None and state.get(required_true) is not True:
+        problems.append(f"authorization-false:{required_true}")
+    if required_false is not None and state.get(required_false) is not False:
+        problems.append(f"successor-already-authorized:{required_false}")
+    if state.get("test_access_authorized") is not False:
+        problems.append("locked-test-access-not-false")
+    if state.get("protocol_locked") is not True:
+        problems.append("protocol-not-locked")
+    return problems
