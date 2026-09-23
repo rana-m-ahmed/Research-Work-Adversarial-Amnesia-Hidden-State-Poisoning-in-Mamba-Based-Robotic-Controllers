@@ -52,6 +52,27 @@ def plan_next_stage(root: Path) -> dict[str, Any]:
     release_attestation = root / RELEASE_CERTIFICATION_ATTESTATION_RELATIVE
     attestation = root / "governance/v5/execution_runtime_attestation.json"
 
+    # The reviewed V5 execution guide requires the live no-science storage gate
+    # and exact two-file C1 input Dataset receipt before source freeze/release
+    # certification. Do not let the operator planner skip that pre-release gate.
+    try:
+        from hispa.governance.v5_inputs import validate_c1_input_dataset_receipt
+
+        validate_c1_input_dataset_receipt(root)
+    except Exception as error:
+        return {
+            "decision": "PRE_RELEASE_STORAGE_REQUIRED",
+            "scientific_evidence": False,
+            "stage": "pre-release-storage",
+            "reason": (
+                "the reviewed immutable C1 input Dataset receipt is absent or invalid; "
+                "run the no-science Kaggle storage canary/provisioning gate, confirm "
+                "Dataset privacy, commit the exact receipt, then rerun the final "
+                "portable audit before source freeze"
+            ),
+            "detail": f"{type(error).__name__}: {error}",
+        }
+
     if not release_attestation.is_file():
         return {
             "decision": "RELEASE_CERTIFICATION_REQUIRED",
