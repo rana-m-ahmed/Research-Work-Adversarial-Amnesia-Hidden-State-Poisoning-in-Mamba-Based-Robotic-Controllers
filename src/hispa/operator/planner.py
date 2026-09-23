@@ -120,6 +120,19 @@ def plan_next_stage(root: Path) -> dict[str, Any]:
             "reason": "authorized stage is missing required reviewed artifacts",
             "missing_required_files": missing_required,
         }
+    if stage == "c1":
+        try:
+            from hispa.governance.v5_inputs import validate_c1_input_dataset_receipt
+
+            validate_c1_input_dataset_receipt(root)
+        except Exception as error:
+            return {
+                "decision": "INVALID_PREREQUISITE",
+                "scientific_evidence": False,
+                "stage": stage,
+                "reason": "C1 input Dataset receipt is malformed or does not bind the locked two-file substrate",
+                "detail": f"{type(error).__name__}: {error}",
+            }
     if not spec.implemented or not (root / spec.notebook).is_file():
         return {
             "decision": "INVALID_NOT_IMPLEMENTED",
