@@ -135,8 +135,10 @@ write('KAGGLE_V5_COLLECTOR_TRAINING.ipynb', notebook([
 from hispa.cli.result import parse_cli_result
 from hispa.artifacts.records import sha256_file
 from hispa.governance.v5_protocol import attest_execution_runtime, validate_v5_authorization
+from hispa.governance.v5_inputs import validate_c1_input_dataset_receipt
 assert validate_repository()==0
 RUNTIME=attest_execution_runtime(ROOT)
+C1_INPUT_RECEIPT=validate_c1_input_dataset_receipt(ROOT)
 state=validate_v5_authorization(ROOT)
 if state['collector_training_authorized'] is not True or state['collector_qualification_authorized'] is not False or state['test_access_authorized'] is not False: raise RuntimeError('collector-training authorization state is not exact')
 EXPECTED={'collector_training_derived.hdf5':'6a45407960b6048a136b79433fa745266d74b0ea11e5b01dadb26f1b97194faa','bootstrap_training_manifest.json':'dea94497b2d05d28c25777e2fe2e29c6f367d550875c7e1afa2685b733a06493'}
