@@ -123,6 +123,9 @@ def test_v5_roadmap_requires_durable_private_handoffs() -> None:
     assert "Never substitute" in runbook
     assert "KAGGLE_V5_STORAGE_CANARY.ipynb" in runbook
     assert "KAGGLE_V5_CUSTODY_COMPLETION.ipynb" in runbook
+    assert "finalize-c0-a" in runbook
+    assert "finalize-c0-review" in runbook
+    assert "storage_run_id" in runbook
 
 
 def test_pre_v5_runbooks_are_marked_historical() -> None:
