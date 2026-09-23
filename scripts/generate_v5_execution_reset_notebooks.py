@@ -390,11 +390,10 @@ custody_notebook = {
         cell('''# Explicit reviewed operator metadata. Dataset slug/version are never typed manually.
 STAGE='collector_training'
 RUN_ID=''
-PUBLIC_EVIDENCE_COMMIT=''
 SAVED_CUSTODY_ROOT=''
 FINAL_EXECUTED_NOTEBOOK=''
 FINAL_EXECUTED_NOTEBOOK_SHA256=''
-CUSTODY_COMPLETION_READY=all((RUN_ID,PUBLIC_EVIDENCE_COMMIT,SAVED_CUSTODY_ROOT,FINAL_EXECUTED_NOTEBOOK,FINAL_EXECUTED_NOTEBOOK_SHA256))
+CUSTODY_COMPLETION_READY=all((RUN_ID,SAVED_CUSTODY_ROOT,FINAL_EXECUTED_NOTEBOOK,FINAL_EXECUTED_NOTEBOOK_SHA256))
 if not CUSTODY_COMPLETION_READY: print('CUSTODY_INCOMPLETE: fill the explicit metadata; no changes were made.')'''),
         cell('''from hispa.cli.result import parse_cli_result
 from hispa.artifacts.records import sha256_file
@@ -415,6 +414,9 @@ if CUSTODY_COMPLETION_READY:
     decision_name,ARCHIVE_FILENAME=contracts[STAGE]
     RECOVERY_ROOT=Path('/kaggle/working')/('hispa-v5-custody-recovery-'+RUN_ID)
     public_decision=ROOT/'evidence/v5'/STAGE/'runs'/RUN_ID/decision_name
+    if not public_decision.is_file(): raise RuntimeError('public decision file is absent from the fresh clone')
+    PUBLIC_EVIDENCE_COMMIT=subprocess.run(['git','log','-1','--format=%H','--',public_decision.relative_to(ROOT).as_posix()],cwd=ROOT,text=True,capture_output=True,check=True).stdout.strip()
+    if len(PUBLIC_EVIDENCE_COMMIT)!=40: raise RuntimeError('could not derive exact public evidence commit from decision path')
     command=[sys.executable,'-m','hispa.cli.v5_custody','complete','--root',str(ROOT),'--custody-root',str(RECOVERY_ROOT),'--stage',STAGE,'--run-id',RUN_ID,'--public-evidence-commit',PUBLIC_EVIDENCE_COMMIT,'--public-decision',str(public_decision),'--archive-filename',ARCHIVE_FILENAME,'--executed-notebook',FINAL_EXECUTED_NOTEBOOK,'--executed-notebook-sha256',FINAL_EXECUTED_NOTEBOOK_SHA256]
     if not RECOVERY_ROOT.exists(): command+=['--saved-custody-root',SAVED_CUSTODY_ROOT]
     completed=subprocess.run(command,cwd=ROOT,text=True,capture_output=True)
