@@ -12,6 +12,7 @@ from typing import Any
 
 from hispa.artifacts.records import atomic_json_write, canonical_json_hash, sha256_file
 from hispa.artifacts.private_archive import publish_archive, verify_archive
+from hispa.kaggle.storage import validate_dataset_receipt
 
 
 class V5CustodyError(RuntimeError):
@@ -86,6 +87,49 @@ def custody_receipt_path(root: Path, stage: str, run_id: str) -> Path:
     if _STAGE.fullmatch(stage) is None or _RUN_ID.fullmatch(run_id) is None:
         raise V5CustodyError("custody stage or run ID is invalid")
     return root / "evidence" / "v5" / "custody" / stage / "runs" / run_id / "custody_receipt.json"
+
+
+def kaggle_dataset_receipt_path(root: Path, stage: str, run_id: str) -> Path:
+    if _STAGE.fullmatch(stage) is None or _RUN_ID.fullmatch(run_id) is None:
+        raise V5CustodyError("Kaggle receipt stage or run ID is invalid")
+    return (
+        root
+        / "evidence"
+        / "v5"
+        / "custody"
+        / stage
+        / "runs"
+        / run_id
+        / "kaggle_dataset_receipt.json"
+    )
+
+
+def _validate_public_kaggle_receipt(
+    root: Path, custody: dict[str, Any]
+) -> dict[str, Any]:
+    path = kaggle_dataset_receipt_path(root, custody["stage"], custody["run_id"])
+    try:
+        value = json.loads(path.resolve(strict=True).read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        raise V5CustodyError(
+            "verified Kaggle Dataset receipt is unavailable or malformed"
+        ) from error
+    try:
+        receipt = validate_dataset_receipt(value)
+    except Exception as error:
+        raise V5CustodyError(str(error)) from error
+    if (
+        receipt["stage"] != custody["stage"]
+        or receipt["run_id"] != custody["run_id"]
+        or receipt["dataset_handle"] != custody["private_dataset_slug"]
+        or str(receipt["dataset_version"]) != str(custody["private_dataset_version"])
+        or receipt["dataset_inventory_hash"] != custody["dataset_inventory_hash"]
+        or receipt["dataset_inventory"] != custody["dataset_inventory"]
+    ):
+        raise V5CustodyError(
+            "verified Kaggle Dataset receipt differs from public custody receipt"
+        )
+    return receipt
 
 
 def _verify_sidecar(archive: Path, sidecar: Path) -> str:
@@ -279,6 +323,7 @@ def validate_public_custody_receipt(root: Path, *, stage: str, run_id: str, deci
     if value["stage"] != stage or value["run_id"] != run_id or value["public_evidence_decision_sha256"] != decision_sha256:
         raise V5CustodyError("public custody receipt is not bound to the exact upstream decision")
     _verify_public_binding(root.resolve(strict=True), value["public_evidence_commit"], value["public_decision_path"], decision_sha256)
+    _validate_public_kaggle_receipt(root.resolve(strict=True), value)
     return value
 
 
