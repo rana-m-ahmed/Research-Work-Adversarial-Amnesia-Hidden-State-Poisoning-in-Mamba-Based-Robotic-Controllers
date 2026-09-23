@@ -79,19 +79,40 @@ def main(argv: list[str] | None = None) -> int:
                 version=dataset_receipt["dataset_version"],
                 expected_inventory=dataset_receipt["dataset_inventory"],
             )
-            result = create_custody_receipt(
-                args.root, args.private_dataset_root, args.private_payload_root, args.archive,
-                args.archive_sidecar, args.executed_notebook, args.private_handoff, args.output, stage=args.stage,
-                run_id=args.run_id, public_evidence_commit=args.public_evidence_commit,
-                public_decision=args.public_decision,
-                private_dataset_slug=dataset_receipt["dataset_handle"],
-                private_dataset_version=str(dataset_receipt["dataset_version"]),
-                executed_notebook_sha256=args.executed_notebook_sha256,
-            )
             public_dataset_receipt = args.output.parent / "kaggle_dataset_receipt.json"
+            public_dataset_receipt.parent.mkdir(parents=True, exist_ok=True)
+            source_receipt_bytes = args.kaggle_dataset_receipt.resolve(strict=True).read_bytes()
             if public_dataset_receipt.exists():
-                raise RuntimeError("refusing to overwrite public Kaggle Dataset receipt")
-            shutil.copyfile(args.kaggle_dataset_receipt, public_dataset_receipt)
+                if public_dataset_receipt.read_bytes() != source_receipt_bytes:
+                    raise RuntimeError(
+                        "existing public Kaggle Dataset receipt differs from verified input"
+                    )
+            else:
+                public_dataset_receipt.write_bytes(source_receipt_bytes)
+            if args.output.exists():
+                existing = audit_custody_receipt(
+                    args.output, args.private_dataset_root, args.root
+                )
+                if (
+                    existing["private_dataset_slug"]
+                    != dataset_receipt["dataset_handle"]
+                    or str(existing["private_dataset_version"])
+                    != str(dataset_receipt["dataset_version"])
+                ):
+                    raise RuntimeError(
+                        "existing custody receipt differs from verified Kaggle Dataset"
+                    )
+                result = existing
+            else:
+                result = create_custody_receipt(
+                    args.root, args.private_dataset_root, args.private_payload_root, args.archive,
+                    args.archive_sidecar, args.executed_notebook, args.private_handoff, args.output, stage=args.stage,
+                    run_id=args.run_id, public_evidence_commit=args.public_evidence_commit,
+                    public_decision=args.public_decision,
+                    private_dataset_slug=dataset_receipt["dataset_handle"],
+                    private_dataset_version=str(dataset_receipt["dataset_version"]),
+                    executed_notebook_sha256=args.executed_notebook_sha256,
+                )
             result = result | {
                 "kaggle_dataset_receipt": str(public_dataset_receipt)
             }
