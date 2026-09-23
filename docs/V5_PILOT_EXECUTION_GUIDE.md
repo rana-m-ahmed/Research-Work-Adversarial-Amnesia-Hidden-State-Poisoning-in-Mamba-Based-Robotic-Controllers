@@ -198,7 +198,23 @@ candidate-A Dataset as version 1.
 
 If Dataset transport fails, candidate A remains the valid infrastructure
 capture. Retry storage only; do not recapture the runtime merely because
-transport failed.
+the Dataset API or network failed. The terminal `HISPA_C0_STORAGE_JSON`
+includes the exact `storage_stage`, `storage_run_id`, preserved artifact
+path, and receipt path.
+
+For Session-A storage recovery in a fresh no-science session, use the exact
+preserved candidate and the original `storage_run_id`:
+
+`python -m hispa.cli.v5_kaggle finalize-c0-a --root <repo> --candidate <candidate-a.json> --run-id <storage_run_id> --receipt <receipt.json>`
+
+For Session-B review-storage recovery, use the untouched review ZIP, its
+SHA-256 sidecar, and the original `storage_run_id`:
+
+`python -m hispa.cli.v5_kaggle finalize-c0-review --root <repo> --bundle <review-bundle.zip> --sidecar <review-bundle.zip.sha256> --run-id <storage_run_id> --receipt <receipt.json>`
+
+Both commands revalidate the preserved C0 artifact before creating or adopting
+the deterministic version-1 Dataset. Neither command captures a runtime
+candidate.
 
 Attach exactly the printed candidate-A Dataset/version to fresh Session B.
 
