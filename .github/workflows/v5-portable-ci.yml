@@ -32,24 +32,30 @@ jobs:
           python -m pip install -e ".[dev,kaggle]"
 
       - name: Compile source and tests
+        if: github.event_name == 'pull_request'
         run: python -m compileall -q src tests scripts
 
       - name: Undefined-name correctness checks
+        if: github.event_name == 'pull_request'
         run: ruff check src tests scripts --select F821,F822,F823
 
       - name: Validate repository
+        if: github.event_name == 'pull_request'
         run: python -m hispa.cli.validate_repository
 
       - name: Run full portable test suite
+        if: github.event_name == 'pull_request'
         run: python -m pytest -q
 
       - name: Regenerate prospective notebooks deterministically
+        if: github.event_name == 'pull_request'
         run: |
           python scripts/generate_v5_execution_reset_notebooks.py
           python scripts/generate_v5_release_certification_notebook.py
           git diff --exit-code
 
       - name: Git whitespace validation
+        if: github.event_name == 'pull_request'
         run: git diff --check
 
       - name: Full pre-release audit on main
