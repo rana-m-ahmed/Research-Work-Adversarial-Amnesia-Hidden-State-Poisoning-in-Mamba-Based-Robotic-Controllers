@@ -267,6 +267,26 @@ def verify_remote_version(
     }
 
 
+def _confirm_absent_before_create(
+    handle: str,
+    *,
+    status_loader: Callable[[str], dict[str, Any] | None],
+    probes: int,
+    interval_seconds: float,
+    sleeper: Callable[[float], None],
+) -> dict[str, Any] | None:
+    """Reduce false-not-found races before the one allowed create request."""
+    if probes < 1:
+        raise KaggleStorageError("Kaggle absence confirmation requires at least one probe")
+    for index in range(probes):
+        visible = status_loader(handle)
+        if visible is not None:
+            return visible
+        if index + 1 < probes:
+            sleeper(interval_seconds)
+    return None
+
+
 def create_once_and_verify(
     custody_root: Path,
     *,
@@ -276,6 +296,7 @@ def create_once_and_verify(
     uploader: Callable[[str, Path], None] = _upload_recursive_private,
     status_loader: Callable[[str], dict[str, Any] | None] = dataset_status,
     downloader: Callable[[str, Path], Path] = _download_exact_version,
+    absence_probes: int = 3,
     recovery_polls: int = 6,
     poll_seconds: float = 5.0,
     sleeper: Callable[[float], None] = time.sleep,
@@ -291,7 +312,13 @@ def create_once_and_verify(
     handle = private_dataset_handle(chosen_owner, stage, run_id)
     root = custody_root.resolve(strict=True)
     expected = inventory(root)
-    existing = status_loader(handle)
+    existing = _confirm_absent_before_create(
+        handle,
+        status_loader=status_loader,
+        probes=absence_probes,
+        interval_seconds=poll_seconds,
+        sleeper=sleeper,
+    )
     adopted_existing = existing is not None
     if existing is not None:
         version = existing.get("current_version_number")
