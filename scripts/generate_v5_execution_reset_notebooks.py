@@ -83,7 +83,7 @@ def write(name: str, content: dict[str, object]) -> None:
 
 
 write('KAGGLE_V5_RUNTIME_BASELINE.ipynb', notebook([
-    markdown('# V5 C0 runtime payload baseline\n\nRun this notebook twice in two fresh private Kaggle sessions before C1. It opens no dataset and performs no scientific work. After Session A, save the candidate JSON as a private Dataset with the filename `hispa-v5-execution-runtime-candidate-a.json`; attach it to Session B.'),
+    markdown('# V5 C0 runtime payload baseline\n\nRun this notebook twice in two fresh private Kaggle sessions before C1. It opens no scientific dataset and performs no science. Session A captures candidate A first, then API-creates a verified private version-1 handoff Dataset. Attach exactly that version to fresh Session B. Storage tooling is installed only after each runtime measurement is complete.'),
     cell("RELEASE_CERTIFICATION_REQUIRED=True\n" + BOOTSTRAP),
     cell(guarded("""from hispa.cli.validate_repository import main as validate_repository
 from hispa.cli.result import parse_cli_result
@@ -104,7 +104,20 @@ if not C0_CAPTURE_READY:
 if C0_CAPTURE_READY:
     display(FileLink(str(candidate)))
     if not first:
-        print('C0 SESSION A COMPLETE: use Save Version to preserve the exact displayed -a JSON as a private Kaggle Dataset; then run this notebook once more in a fresh session with that Dataset attached.')
+        import datetime as dt
+        handoff=Path('/kaggle/working/hispa-v5-c0-a-handoff'); handoff.mkdir()
+        shutil.copyfile(candidate,handoff/'hispa-v5-execution-runtime-candidate-a.json')
+        subprocess.run([sys.executable,'-m','pip','install','-q','kaggle==2.2.4','kagglehub==1.0.2'],check=True)
+        kaggle_token=UserSecretsClient().get_secret('KAGGLE_API_TOKEN'); kaggle_owner=UserSecretsClient().get_secret('HISPA_KAGGLE_OWNER')
+        if not kaggle_token or not kaggle_owner: raise RuntimeError('C0 candidate is captured; enable KAGGLE_API_TOKEN and HISPA_KAGGLE_OWNER only for post-capture handoff. Do not recapture.')
+        storage_env=os.environ.copy(); storage_env['KAGGLE_API_TOKEN']=kaggle_token; storage_env['HISPA_KAGGLE_OWNER']=kaggle_owner
+        handoff_receipt=Path('/kaggle/working/hispa-v5-c0-a-dataset-receipt.json'); handoff_run_id=dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%SZ')
+        handoff_cmd=subprocess.run([sys.executable,'-m','hispa.cli.v5_kaggle','create','--custody-root',str(handoff),'--stage','c0_a','--run-id',handoff_run_id,'--receipt',str(handoff_receipt)],cwd=ROOT,text=True,capture_output=True,env=storage_env)
+        print(handoff_cmd.stdout); HANDOFF=parse_cli_result(handoff_cmd.stdout)
+        kaggle_token=None; storage_env.pop('KAGGLE_API_TOKEN',None); storage_env.pop('HISPA_KAGGLE_OWNER',None)
+        if handoff_cmd.returncode!=0 or HANDOFF.get('decision')!='KAGGLE_DATASET_VERIFIED': raise RuntimeError('C0 candidate A is valid but API handoff failed. Preserve candidate A and retry handoff only; do not recapture.')
+        display(FileLink(str(handoff_receipt)))
+        print('C0 SESSION A COMPLETE: attach exactly',HANDOFF['dataset_handle'],'version',HANDOFF['dataset_version'],'to a fresh Session B. No runtime recapture is needed for storage retry.')
     else:
         comparison=subprocess.run([sys.executable,'-m','hispa.cli.v5_runtime','--root',str(ROOT),'compare','--first',str(first[0]),'--second',str(candidate)],cwd=ROOT,text=True,capture_output=True)
         print(comparison.stdout)
@@ -124,7 +137,21 @@ if C0_CAPTURE_READY:
                 if bundle.testzip() is not None or sorted(bundle.namelist())!=sorted(item.name for item in review.iterdir()): raise RuntimeError('C0 review bundle failed CRC or inventory validation')
             sidecar=archive.with_suffix('.zip.sha256'); sidecar.write_text(sha256_file(archive)+'  '+archive.name+'\\n',encoding='utf-8')
             display(FileLink(str(archive))); display(FileLink(str(sidecar)))
-            print('C0 SESSION B COMPLETE: use Save Version to preserve the review directory, ZIP, and sidecar. Provide the untouched bundle for independent review; approval and the governance-only amendment commit are mandatory before C1.')
+            import datetime as dt
+            review_custody=Path('/kaggle/working/hispa-v5-c0-review-custody'); review_custody.mkdir()
+            shutil.copytree(review,review_custody/'review')
+            shutil.copyfile(archive,review_custody/archive.name); shutil.copyfile(sidecar,review_custody/sidecar.name)
+            subprocess.run([sys.executable,'-m','pip','install','-q','kaggle==2.2.4','kagglehub==1.0.2'],check=True)
+            kaggle_token=UserSecretsClient().get_secret('KAGGLE_API_TOKEN'); kaggle_owner=UserSecretsClient().get_secret('HISPA_KAGGLE_OWNER')
+            if not kaggle_token or not kaggle_owner: raise RuntimeError('C0 A/B comparison already PASS; enable KAGGLE_API_TOKEN and HISPA_KAGGLE_OWNER to finalize review custody. Do not recapture.')
+            storage_env=os.environ.copy(); storage_env['KAGGLE_API_TOKEN']=kaggle_token; storage_env['HISPA_KAGGLE_OWNER']=kaggle_owner
+            review_receipt=Path('/kaggle/working/hispa-v5-c0-review-dataset-receipt.json'); review_run_id=dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%SZ')
+            review_cmd=subprocess.run([sys.executable,'-m','hispa.cli.v5_kaggle','create','--custody-root',str(review_custody),'--stage','c0_review','--run-id',review_run_id,'--receipt',str(review_receipt)],cwd=ROOT,text=True,capture_output=True,env=storage_env)
+            print(review_cmd.stdout); REVIEW_STORAGE=parse_cli_result(review_cmd.stdout)
+            kaggle_token=None; storage_env.pop('KAGGLE_API_TOKEN',None); storage_env.pop('HISPA_KAGGLE_OWNER',None)
+            if review_cmd.returncode!=0 or REVIEW_STORAGE.get('decision')!='KAGGLE_DATASET_VERIFIED': raise RuntimeError('C0 comparison PASS is preserved; review-Dataset finalization failed. Retry storage only; do not recapture.')
+            display(FileLink(str(review_receipt)))
+            print('C0 SESSION B COMPLETE: provide the untouched review bundle plus verified private Dataset handle/version for independent review; approval and the governance-only amendment commit are mandatory before C1.')
 print('HISPA_C0_RESULT_JSON='+json.dumps(RESULT,sort_keys=True,separators=(',',':')))""")),
 ]))
 
