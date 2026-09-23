@@ -731,6 +731,13 @@ def _load_execution_candidate(root: Path, path: Path) -> dict[str, Any]:
     return value
 
 
+def validate_execution_attestation_candidate(
+    root: Path, path: Path
+) -> dict[str, Any]:
+    """Validate one preserved C0 candidate without recapturing the runtime."""
+    return _load_execution_candidate(root.resolve(), path)
+
+
 def compare_execution_attestation_candidates(root: Path, first: Path, second: Path) -> dict[str, Any]:
     """Compare the two mandatory fresh-session C0 captures without writing Git."""
     if first.resolve(strict=True) == second.resolve(strict=True):
