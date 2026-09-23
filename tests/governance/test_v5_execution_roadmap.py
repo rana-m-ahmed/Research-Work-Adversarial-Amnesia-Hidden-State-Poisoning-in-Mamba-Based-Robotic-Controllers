@@ -32,6 +32,12 @@ def test_downstream_route_is_implemented_but_d1_remains_execution_blocked() -> N
 
 
 def test_c0_and_c1_through_c3_require_their_reviewed_attestations(tmp_path: Path) -> None:
+    registry = tmp_path / "config/v5_stage_registry.json"
+    registry.parent.mkdir(parents=True)
+    registry.write_text(
+        (ROOT / "config/v5_stage_registry.json").read_text(encoding="utf-8"),
+        encoding="utf-8",
+    )
     execution = EXECUTION_ATTESTATION_RELATIVE.as_posix()
     release = RELEASE_CERTIFICATION_ATTESTATION_RELATIVE.as_posix()
     assert missing_stage_prerequisites(tmp_path, "c0") == [release]
