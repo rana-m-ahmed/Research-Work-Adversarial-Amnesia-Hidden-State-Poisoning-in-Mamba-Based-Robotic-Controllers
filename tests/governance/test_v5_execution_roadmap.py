@@ -119,8 +119,10 @@ def test_v5_roadmap_requires_durable_private_handoffs() -> None:
         assert required in roadmap_plain
     assert "both retained attempts" in runbook
     assert "CRC-test" in runbook
-    assert "private Dataset slug/version" in runbook
+    assert "Dataset slug/version is never operator-typed" in runbook
     assert "Never substitute" in runbook
+    assert "KAGGLE_V5_STORAGE_CANARY.ipynb" in runbook
+    assert "KAGGLE_V5_CUSTODY_COMPLETION.ipynb" in runbook
 
 
 def test_pre_v5_runbooks_are_marked_historical() -> None:
