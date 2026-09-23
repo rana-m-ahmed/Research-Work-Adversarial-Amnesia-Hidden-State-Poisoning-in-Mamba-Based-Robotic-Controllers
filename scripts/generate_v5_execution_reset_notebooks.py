@@ -444,7 +444,11 @@ if CUSTODY_COMPLETION_READY:
     AUDIT=parse_cli_result(audit.stdout)
     if audit.returncode!=0 or AUDIT.get('decision')!='CUSTODY_AUDITED': raise RuntimeError('custody audit failed; science must not be rerun')
     base=subprocess.run(['git','rev-parse','HEAD'],cwd=ROOT,text=True,capture_output=True,check=True).stdout.strip()
-    push=subprocess.run([sys.executable,'-m','hispa.cli.v5_custody','push','--root',str(ROOT),'--stage',STAGE,'--run-id',RUN_ID,'--decision-sha256',sha256_file(public_decision),'--base-commit',base],cwd=ROOT,text=True,capture_output=True)
+    github_token=UserSecretsClient().get_secret('GITHUB_TOKEN')
+    if not github_token: raise RuntimeError('GITHUB_TOKEN is required only for custody Git delivery')
+    push_env=os.environ.copy(); push_env['GITHUB_TOKEN']=github_token
+    push=subprocess.run([sys.executable,'-m','hispa.cli.v5_custody','push','--root',str(ROOT),'--stage',STAGE,'--run-id',RUN_ID,'--decision-sha256',sha256_file(public_decision),'--base-commit',base],cwd=ROOT,text=True,capture_output=True,env=push_env)
+    github_token=None; push_env.pop('GITHUB_TOKEN',None)
     print(push.stdout)
     PUSH=parse_cli_result(push.stdout)
     if push.returncode!=0 or PUSH.get('decision')!='CUSTODY_PUSHED': raise RuntimeError('custody Git delivery failed; preserve completed custody and retry delivery only')
