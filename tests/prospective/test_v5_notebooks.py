@@ -91,7 +91,10 @@ def test_c0_runtime_baseline_notebook_is_output_free_and_cannot_open_data() -> N
     assert "hispa-v5-execution-runtime-candidate-a.json" in source
     assert "hispa-v5-execution-runtime-candidate-b.json" in source
     assert "hispa-v5-c0-review-bundle.zip" in source
-    assert "testzip" in source and "Save Version" in source
+    assert "testzip" in source
+    assert "hispa.cli.v5_kaggle" in source and "'c0_a'" in source and "'c0_review'" in source
+    assert "KAGGLE_API_TOKEN" in source and "HISPA_KAGGLE_OWNER" in source
+    assert source.index("'capture-candidate'") < source.index("'kaggle==2.2.4'")
     assert "C0_CAPTURE_READY" in source and "C0_COMPARISON_READY" in source
     assert "C0 candidate capture was INVALID" in source
     assert "RELEASE_CERTIFICATION_READY=False" in source
