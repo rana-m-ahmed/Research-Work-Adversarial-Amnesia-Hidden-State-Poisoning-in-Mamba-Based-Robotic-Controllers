@@ -19,7 +19,7 @@ from hispa.governance.v5_protocol import (
     validate_v5_authorization,
 )
 from hispa.artifacts.v5 import V5_EVIDENCE_RELATIVE, audit_v5_run
-from hispa.artifacts.v5_custody import custody_receipt_path, validate_public_custody_receipt
+from hispa.artifacts.v5_custody import custody_receipt_path, kaggle_dataset_receipt_path, validate_public_custody_receipt
 from hispa.governance.v5_release import (
     RELEASE_CERTIFICATION_ATTESTATION_RELATIVE,
     validate_release_certification_attestation,
@@ -199,18 +199,31 @@ def _validate_files(root: Path, relative_paths: Iterable[str]) -> None:
             raise V5ProtocolError(
                 f"v5 governance file is not a regular small artifact: {relative}"
             )
-        if path.suffix.lower() in {".h5", ".hdf5", ".pt", ".pth", ".ckpt", ".zip"}:
+        if path.suffix.lower() in {".h5", ".hdf5", ".pt", ".pth", ".ckpt", ".zip", ".npy", ".npz", ".pkl", ".pickle", ".safetensors", ".onnx", ".tar"} or path.name.lower().endswith(".tar.gz"):
             raise V5ProtocolError(
                 f"private data or checkpoints cannot enter v5 governance: {relative}"
             )
         contents = path.read_bytes()
-        if (
-            b"ghp_" in contents
-            or b"github_pat_" in contents
-            or b"GITHUB_TOKEN" in contents
+        secret_markers = (
+            b"ghp_",
+            b"github_pat_",
+            b"GITHUB_TOKEN",
+            b"KAGGLE_API_TOKEN",
+            b"KAGGLE_KEY",
+            b"Authorization:",
+            b"Bearer ",
+            b"X-Kaggle-Authorization",
+        )
+        live_secrets = tuple(
+            value.encode("utf-8")
+            for key in ("GITHUB_TOKEN", "KAGGLE_API_TOKEN", "KAGGLE_KEY")
+            if (value := os.environ.get(key))
+        )
+        if any(marker in contents for marker in secret_markers) or any(
+            secret in contents for secret in live_secrets
         ):
             raise V5ProtocolError(
-                f"possible GitHub credential in v5 governance artifact: {relative}"
+                f"possible credential in v5 governance artifact: {relative}"
             )
 
 
@@ -460,7 +473,11 @@ def push_v5_custody(
     validate_public_custody_receipt(
         root, stage=stage, run_id=run_id, decision_sha256=decision_sha256
     )
-    allowed = {receipt.relative_to(root).as_posix()}
+    kaggle_receipt = kaggle_dataset_receipt_path(root, stage, run_id)
+    allowed = {
+        receipt.relative_to(root).as_posix(),
+        kaggle_receipt.relative_to(root).as_posix(),
+    }
     _validate_files(root, allowed)
     token = os.environ.get(token_env)
     if not token:
