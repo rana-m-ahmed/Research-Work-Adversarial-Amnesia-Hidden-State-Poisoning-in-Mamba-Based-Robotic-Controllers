@@ -1,42 +1,47 @@
 # V5 Pilot Execution Guide
 
-Status date: 2026-09-22
+Status date: 2026-09-23
 
-Execution release: **ON HOLD**. The dedicated C0-G4 implementation route is now
-present, but scientific execution is still prohibited until the no-science
-release certification passes in a fresh Kaggle runtime and an independent
-reviewer commits the exact release-certification attestation. C0 is fail-closed
-on that attestation.
-
-Active repository: `D:\research-work\hispa-robotics-v3`
+Execution release: **ON HOLD FOR FINAL PRE-RELEASE STORAGE QA**. The scientific
+C0-G4 implementation is present. Before source freeze and release certification,
+the live Kaggle storage canary must pass and the two locked C1 bootstrap files
+must be provisioned as an API-created, byte-verified private Dataset with its
+receipt committed at `governance/v5/c1_input_dataset_receipt.json`.
 
 Active branch: `main`
 
-## 1. Outcome and authority
+## 1. Authority and non-negotiable boundaries
 
 The pilot asks whether bounded observation perturbations suppress behaviorally
 relevant Mamba SSM history more than matched controls. V5 preserves the V4
-failure and F01-F05 forensics, and prospectively corrects the collector with a
-deterministic bounded BC-RNN. Candidate artifacts are prospective inputs only;
-they never replace missing historical V4 provenance.
+failure and F01-F05 forensics and prospectively corrects the collector with a
+deterministic bounded BC-RNN.
 
 Authority order:
 
-1. the original v3 scientific plan;
-2. the reviewed, hash-locked V5 protocol;
-3. `configs/research_gates.yaml` for G1-G4 constants;
-4. `config/route_b/v5_authorization_state.json` for permission;
-5. this guide for execution and custody.
+1. original v3 scientific question and G0-G4 dependency;
+2. reviewed hash-locked V5 protocol;
+3. `configs/research_gates.yaml`;
+4. `config/route_b/v5_authorization_state.json`;
+5. `config/v5_stage_registry.json`;
+6. this guide for operation and custody.
 
-A valid upstream `FAIL` is a completed bounded pilot result. It is not an
-infrastructure error and must not trigger tuning, a fallback, or a retry for
-better metrics. `INVALID` permits only one documented infrastructure repair
-that leaves the scientific lock unchanged.
+Hardening code may change transport, custody, preflight, logging, tests and
+operator ergonomics. It must not change seeds, splits, models, losses,
+checkpoint-selection semantics, attack budgets, G3/G4 criteria, statistical
+estimands or claim boundaries.
 
-## 2. State machine
+A valid upstream `FAIL` is a completed bounded pilot result. It must never
+trigger tuning or a retry for better metrics. `INVALID` permits only a
+documented infrastructure repair that leaves the scientific lock unchanged.
+
+## 2. Authoritative route
 
 ```text
-C0 runtime baseline
+pre-release storage canary + C1 input provisioning
+ -> source freeze
+ -> release certification + independent approval
+ -> C0 runtime baseline A/B + independent runtime approval
  -> C1 collector training
  -> C2 collector qualification
  -> C3 SR-PG-Lift-200 collection
@@ -49,210 +54,278 @@ C0 runtime baseline
  -> G4 validation-only adversarial-amnesia test
 ```
 
-Every arrow requires:
+Every scientific arrow requires predecessor decision, verified private custody,
+fresh-clone audit and the explicit governance transition. No notebook grants its
+own successor. Locked-test access remains false throughout the mechanism pilot.
+
+Seed 43 remains unopened.
+
+## 3. Operator and fresh-clone readiness
+
+Use the read-only operator planner first:
 
 ```text
-implementation QA -> independent review -> authorization commit
--> exact Kaggle execution -> public evidence commit -> private custody
--> fresh-clone evidence audit -> next authorization commit
+python -m hispa.cli.v5_operator plan
 ```
 
-No notebook grants its own successor. Locked-test access remains false for the
-entire mechanism pilot.
+Before a stage:
 
-## 3. Readiness rule
-
-Run from a fresh clone at `origin/main` before authorizing a stage:
-
-```powershell
+```text
 python -m hispa.cli.validate_repository
 python -m hispa.cli.qa_v5 --stage <stage>
 python -m pytest -q --basetemp .pytest_temp/<unique-run-name>
+ruff check src tests scripts --select F821,F822,F823
 git diff --check
 git status --short
 ```
 
-The final command must print nothing. `.pytest_temp/` is ignored solely as
-disposable test output; no evidence may be written there. A QA result of
-`INVALID_NOT_IMPLEMENTED` is a hard stop, not permission to use an old V4 or
-re-pilot command.
+`qa_v5` now checks the exact stage authorization boundary, required reviewed
+inputs, the appropriate release/runtime attestation, a clean worktree and
+`HEAD == origin/main`. For C1 it also semantically validates the API-created
+input Dataset receipt. A stage must not open scientific data if this preflight
+does not pass.
 
-| Stage | Implementation state | Execution state |
-| --- | --- | --- |
-| Release certification | implemented | **must run first; no-data result and Mamba build record are not yet independently approved** |
-| C0 | implemented | blocked until the release-certification approval commit exists; then requires two fresh captures and independent runtime approval |
-| C1 | implemented | governance-authorized but execution-blocked until the C0 amendment reaches `main` |
-| C2 | implemented | unauthorized until C1 PASS, custody, audit, and transition |
-| C3 | implemented | unauthorized until C2 PASS/custody/audit and full-route readiness remains valid |
-| D1-G4 | implemented as dedicated V5 workflows | individually unauthorized until predecessor PASS/custody/audit and separate transition |
+## 4. Mandatory pre-release Kaggle storage gate
 
-## 4. Mandatory no-science release certification
+Before source freeze run:
 
-Before C0, run
-`notebooks/prospective/KAGGLE_V5_RELEASE_CERTIFICATION.ipynb` in one fresh
-private Kaggle session with Internet, exactly two T4 GPUs, only `GITHUB_TOKEN`,
-and **no Dataset attached**.
+`notebooks/prospective/KAGGLE_V5_STORAGE_CANARY.ipynb`
 
-The certification performs no V5 science. It runs the complete repository test
-suite and notebook-regeneration checks, captures a diagnostic C0 runtime
-candidate, executes two isolated same-seed BC-RNN determinism canaries, verifies
-full `mjSTATE_INTEGRATION` restore/replay, force-builds and imports the exact
-pinned Mamba commit, runs a reduced G1 fidelity suite, checks G4 optimizer /
-bootstrap / common-budget behavior, and dry-runs private custody packaging.
+This notebook performs **no science**. Use a fresh private Kaggle session with
+Internet and enable:
 
-A usable result must emit `RELEASE_CERTIFICATION_PASS`. Preserve the untouched
-`hispa-v5-release-certification.json`,
-`hispa-v5-mamba-install.json`, and certification artifact directory with
-**Save Version**. This PASS does not authorize C0.
+- `GITHUB_TOKEN` for private repository read access;
+- `KAGGLE_API_TOKEN` for Dataset API operations.
 
-In a clean clone at the exact certified commit, the independent reviewer runs:
+Set `HISPA_KAGGLE_OWNER` in the operator cell.
 
-```text
-python -m hispa.cli.v5_release approve --certification <hispa-v5-release-certification.json> --mamba-install-record <hispa-v5-mamba-install.json>
-python -m hispa.cli.v5_release push-approved --base-commit <CERTIFIED_COMMIT>
-```
+The notebook:
 
-The approval commit must be the direct child of the certified commit and may
-change only `governance/v5/release_certification_attestation.json`. In a fresh
-clone, require:
+1. installs the pinned custody client only in this no-science session;
+2. creates a nested deterministic canary directory;
+3. API-creates a private-requested Dataset;
+4. requires immutable Dataset version 1;
+5. independently downloads the exact version;
+6. SHA-256 compares every expected nested file;
+7. exercises the no-blind-retry storage path;
+8. optionally locates the two already-locked C1 input files by exact hash;
+9. API-creates and independently verifies their immutable private Dataset.
 
-```text
-python -m hispa.cli.v5_release audit
-python -m hispa.cli.qa_v5 --stage c0
-```
-
-Both must pass before opening a C0 session.
-
-## 5. C0 runtime baseline
-
-The previously downloaded `hispa-v5-runtime-reconciliation.json` is a
-diagnostic from the retired installer-metadata comparison. It has decision
-`RUNTIME_RECONCILIATION_FAILED` and is not a C0 candidate or an approval
-artifact.
-
-Run `notebooks/prospective/KAGGLE_V5_RUNTIME_BASELINE.ipynb` in two fresh,
-no-data Kaggle sessions with Internet and exactly two T4 GPUs:
-
-1. Session A emits `hispa-v5-execution-runtime-candidate-a.json`. Use **Save
-   Version** to preserve it as a private Dataset.
-2. Attach that exact private Dataset to fresh Session B and rerun the same
-   notebook. It emits candidate B, compares the payloads, and—only on an exact
-   match—creates `hispa-v5-c0-review-bundle.zip` plus its SHA-256 sidecar.
-3. Preserve the complete Session-B output with **Save Version** and provide the
-   untouched review bundle for independent review.
-4. The reviewer validates both candidates, creates
-   `governance/v5/execution_runtime_attestation.json`, and pushes the separate
-   `execution-runtime-amendment` commit.
-5. In a fresh clone, `python -m hispa.cli.qa_v5 --stage c1` must return `PASS`.
-
-C0 must have no Dataset attached except candidate A in Session B. The current
-C1 input Dataset does not need to be recreated.
-
-## 6. C1 exact execution
-
-Run `notebooks/prospective/KAGGLE_V5_COLLECTOR_TRAINING.ipynb` in a fresh
-private Kaggle session with Internet, two T4 GPUs, and only `GITHUB_TOKEN`.
-Attach exactly one private Dataset containing:
+The C1 files remain exactly:
 
 | File | SHA-256 |
 | --- | --- |
 | `collector_training_derived.hdf5` | `6a45407960b6048a136b79433fa745266d74b0ea11e5b01dadb26f1b97194faa` |
 | `bootstrap_training_manifest.json` | `dea94497b2d05d28c25777e2fe2e29c6f367d550875c7e1afa2685b733a06493` |
 
-Run all cells once and in order. The terminal decision is
-`PASS_PENDING_CUSTODY`, `FAIL_PENDING_CUSTODY`, or `CUSTODY_INCOMPLETE`.
-Preserve the entire printed `private_dataset_root`, containing `payload/`, ZIP,
-SHA-256 sidecar, handoff, and executed notebook when Kaggle exposes it. Links
-are convenience only. Use **Save Version**, make a versioned private Dataset,
-and record its exact slug/version before ending the session.
+The generated C1 Dataset receipt must be independently reviewed, including
+confirming the Dataset is private in Kaggle, then committed unchanged as:
 
-## 7. Source-bound custody receipt
+`governance/v5/c1_input_dataset_receipt.json`
 
-In a fresh clone containing the public evidence commit, mount the exact private
-Dataset unchanged and run:
+The receipt must identify stage `c1_input`, version 1, exactly those two files,
+and the locked hashes above.
 
-```powershell
-python -m hispa.cli.v5_custody record `
-  --root D:\research-work\hispa-robotics-v3 `
-  --private-dataset-root <dataset-root> `
-  --private-payload-root <dataset-root>\payload `
-  --archive <dataset-root>\hispa-v5-prospective-collector-training.zip `
-  --archive-sidecar <dataset-root>\hispa-v5-prospective-collector-training.zip.sha256 `
-  --executed-notebook <dataset-root>\executed_notebook.ipynb `
-  --private-handoff <dataset-root>\private_handoff.json `
-  --output evidence\v5\custody\collector_training\runs\<RUN_ID>\custody_receipt.json `
-  --stage collector_training --run-id <RUN_ID> `
-  --public-evidence-commit <FULL_COMMIT> `
-  --public-decision evidence\v5\collector_training\runs\<RUN_ID>\training_decision.json `
-  --private-dataset-slug <owner/dataset> --private-dataset-version <version> `
-  --executed-notebook-sha256 <INDEPENDENTLY_VERIFIED_FINAL_EXPORT_SHA256>
-```
+### Storage failure policy
 
-Then run `v5_custody audit` against the same clone and mounted Dataset, and push
-only the receipt. It proves that the exact decision bytes exist in a commit
-reachable from `origin/main`, and binds the full Dataset inventory, payload,
-ZIP CRC/members, sidecar, handoff, and executed notebook.
+Never blindly retry a failed upload. If the client loses an acknowledgement,
+the storage layer queries the deterministic slug. If version 1 exists, it is
+downloaded and verified. If it does not become visible, local custody is
+preserved and automatic re-upload stops. Any version greater than 1 or any byte
+mismatch is invalid.
 
-### Recovery after a missing final notebook export
+## 5. Source freeze
 
-Do not rerun training or rollouts. Copy the complete saved custody directory to
-a writable recovery location, retaining its `payload`, `payload_inventory.json`,
-ZIP and sidecar unchanged. After the original Kaggle execution finishes, export
-its executed notebook and independently calculate its SHA-256. Run:
+After the storage canary, C1 input receipt, full tests, notebook-regeneration
+check and fresh-clone audit all pass, freeze the implementation commit.
+
+After source freeze:
+
+- no refactors;
+- no dependency changes;
+- no documentation cleanup;
+- no scientific changes;
+- no notebook regeneration changes.
+
+Only reviewed evidence/governance commits allowed by the protocol may follow.
+Any source change requires repeating release certification.
+
+## 6. Mandatory no-science release certification
+
+Run `notebooks/prospective/KAGGLE_V5_RELEASE_CERTIFICATION.ipynb` in one fresh
+private Kaggle session with Internet, exactly two Tesla T4 GPUs, only
+`GITHUB_TOKEN`, and **no Dataset attached**.
+
+The certification performs no V5 science. It checks repository integrity,
+notebook regeneration, deterministic BC-RNN behavior, MuJoCo state replay,
+the exact pinned Mamba build/fidelity path, G4 canaries and private-custody
+packaging.
+
+A usable result must emit `RELEASE_CERTIFICATION_PASS`. Preserve the untouched
+release JSON, Mamba-install record and certification artifacts. This PASS does
+not itself authorize C0.
+
+The independent reviewer then uses:
 
 ```text
-python -m hispa.cli.v5_custody complete --root <fresh-clone> --custody-root <writable-saved-custody-root> --stage collector_training --run-id <RUN_ID> --public-evidence-commit <FULL_COMMIT> --public-decision <fresh-clone>/evidence/v5/collector_training/runs/<RUN_ID>/training_decision.json --archive-filename hispa-v5-prospective-collector-training.zip --executed-notebook <final-export.ipynb> --executed-notebook-sha256 <INDEPENDENT_HASH>
+python -m hispa.cli.v5_release approve --certification <release.json> --mamba-install-record <mamba-install.json>
+python -m hispa.cli.v5_release push-approved --base-commit <CERTIFIED_COMMIT>
 ```
 
-This checks public commit ancestry and rechecks ZIP inventory, CRC, streamed
-member hashes and sidecar before reusing the archive. It creates the final
-handoff without executing science. Preserve the completed directory as an exact
-versioned private Dataset, then use `record` and `audit` above. Supply the actual
-Dataset slug/version explicitly. Recovery does not itself authorize a successor.
+The approval commit must be the direct, single-file child of the certified
+commit and may change only
+`governance/v5/release_certification_attestation.json`.
 
-## 8. C2 and C3
+Then require:
 
-C2 attaches the original two-file Dataset and exact C1 private Dataset version.
-It verifies the receipt, mounted inventory, and selected checkpoint before
-simulator construction. It requires at least 45/50 successes twice, identical
-labels/canary traces, exact-sign gripper actions, bounded arm actions, and zero
-clipping, invalid actions, numerical failures, or V4-state overlap.
+```text
+python -m hispa.cli.v5_release audit
+python -m hispa.cli.qa_v5 --stage c0
+```
 
-C3 attaches the original two locked candidate files plus exact C1 and C2 private Dataset versions. Both receipts are checked
-before collection. It runs at most 250 attempts, retains every attempt/reason,
-and accepts the first 200 structurally valid successes. Its entire output,
-including HDF5 and attempt artifacts, receives the same custody treatment.
+## 7. C0 runtime baseline
 
-## 9. D1 through G4 boundary
+Run `notebooks/prospective/KAGGLE_V5_RUNTIME_BASELINE.ipynb` twice in fresh
+no-science Kaggle sessions with Internet and exactly two Tesla T4 GPUs.
 
-The dedicated D1-G4 V5 CLIs, output-free notebooks, validators, custody stages,
-delivery allowlists and mutation tests now exist. Do not infer authorization
-from implementation readiness. `qa_v5` must continue to report the route
-implementation-ready, and each stage still requires its own predecessor
-PASS/custody/fresh-clone audit and explicit authorization commit.
+### Session A
 
-- D1 consumes only receipt-bound C3 data, derives 55-D twice, requires identical
-  hashes, and reruns schema, reconstruction, dependency, 140/30/30 split, and
-  train-only normalization checks.
-- G0A consumes D1 custody and uses all 30 validation trajectories, at least
-  1,000 transitions and three replicas, then requires 30/30 replay agreement.
-- G0B selects a reference only by validation loss and qualifies it twice on
-  fresh paired states.
-- G1 binds Mamba commit `a07faffa36a7b89e754b5de972418475bcdd77b6`.
-- G2 opens only seeds 17 and 29; seed 43 stays unopened.
-- G3 uses validation only and resets SSM state while preserving convolution.
-- G4 uses `robot0_eef_pos`, lengths 3/5, budgets 0.01/0.025/0.05, and the
-  frozen matched-control matrix. Locked-test access remains false.
+The notebook captures candidate A **before** installing storage tooling. Only
+after capture is immutable does it use `KAGGLE_API_TOKEN` and
+`HISPA_KAGGLE_OWNER` to API-create and independently verify the private
+candidate-A Dataset as version 1.
 
-## 10. Stop conditions and completion
+If Dataset transport fails, candidate A remains the valid infrastructure
+capture. Retry storage only; do not recapture the runtime merely because
+transport failed.
+
+Attach exactly the printed candidate-A Dataset/version to fresh Session B.
+
+### Session B
+
+The notebook captures candidate B before installing storage tooling, compares A
+and B, and requires exact payload equality. Only after the comparison passes
+does it package and API-publish the C0 review custody.
+
+The independent reviewer validates the two candidates and review bundle, creates
+`governance/v5/execution_runtime_attestation.json`, and pushes the reviewed
+execution-runtime amendment.
+
+No scientific Dataset is opened in C0.
+
+## 8. C1 exact execution
+
+C1 is not executable merely because
+`collector_training_authorized == true`. Before C1:
+
+- release certification must be approved;
+- C0 execution-runtime attestation must be approved;
+- `governance/v5/c1_input_dataset_receipt.json` must validate;
+- `python -m hispa.cli.qa_v5 --stage c1` must PASS.
+
+Run `notebooks/prospective/KAGGLE_V5_COLLECTOR_TRAINING.ipynb` with the exact
+API-provisioned C1 input Dataset attached. The notebook validates the tracked
+receipt before discovering/opening the files and then double-checks both locked
+SHA-256 values.
+
+Run all cells once and in order. Scientific terminal decisions remain
+`PASS`, `FAIL`, or `INVALID`. Notebook-level custody states may include
+`PASS_PENDING_CUSTODY`, `FAIL_PENDING_CUSTODY`, or
+`CUSTODY_INCOMPLETE`.
+
+A delivery or custody problem after science must never trigger a scientific
+rerun.
+
+## 9. Private custody and API finalization
+
+Private scientific outputs are packaged before public Git delivery. The final
+canonical private Dataset is created through the API only after the final
+executed-notebook export is available.
+
+Use:
+
+`notebooks/prospective/KAGGLE_V5_CUSTODY_COMPLETION.ipynb`
+
+This is a no-science notebook. Supply:
+
+- stage;
+- run ID;
+- public evidence commit;
+- saved custody root;
+- final untouched executed notebook;
+- independently calculated final notebook SHA-256;
+- Kaggle owner slug.
+
+The notebook:
+
+1. completes or restores the existing custody package without changing payload;
+2. installs pinned storage tooling in the no-science finalization session;
+3. retrieves `KAGGLE_API_TOKEN`;
+4. creates or safely adopts only immutable Dataset version 1;
+5. independently re-downloads and SHA-verifies the full nested Dataset;
+6. records `kaggle_dataset_receipt.json`;
+7. creates `custody_receipt.json` without operator-typed slug/version;
+8. re-verifies remote custody while recording;
+9. audits the complete private Dataset;
+10. pushes only the two sanitized public receipts.
+
+The two committed public files are:
+
+```text
+evidence/v5/custody/<stage>/runs/<RUN_ID>/custody_receipt.json
+evidence/v5/custody/<stage>/runs/<RUN_ID>/kaggle_dataset_receipt.json
+```
+
+The scientific HDF5/checkpoints/tensors/optimizer state/XML/raw trajectories,
+archives and executed notebook remain outside Git.
+
+Exact retries are idempotent: an already-written receipt is accepted only if its
+local and remote bytes still validate exactly. A different receipt, different
+Dataset, version drift or changed byte fails closed.
+
+If the final executed notebook is unavailable, preserve the already-packaged
+custody output and use `v5_custody complete` later. **Do not rerun training,
+rollouts or attacks just to repair delivery/custody.**
+
+## 10. C2, C3 and D1-G4
+
+C2 consumes the original locked C1 input plus the exact receipt-bound C1 private
+Dataset. It requires at least 45/50 successes twice, repeat-identical labels and
+canary traces, exact-sign gripper actions, bounded arm actions, and zero
+clipping, invalid actions, numerical failures or V4-state overlap.
+
+C3 consumes the exact receipt-bound C1 and C2 private Datasets and the original
+locked candidate bytes. It runs at most 250 attempts and accepts the first 200
+structurally valid successful trajectories while preserving every
+attempt/rejection.
+
+D1 through G4 remain the already-reviewed route:
+
+- D1 consumes only receipt-bound C3 data, derives 55-D twice and requires
+  byte-identical derivation plus fresh Phase 1 checks.
+- G0A uses all 30 validation trajectories, at least 1,000 transitions and three
+  replicas, then requires 30/30 replay agreement.
+- G0B selects only by complete-trajectory validation loss and qualifies the
+  deterministic reference twice.
+- G1 binds Mamba commit
+  `a07faffa36a7b89e754b5de972418475bcdd77b6`.
+- G2 opens only seeds 17 and 29.
+- G3 is validation-only and resets SSM state while preserving convolutional
+  cache.
+- G4 is validation-only with `robot0_eef_pos`, trigger lengths 3/5 and
+  standardized L-infinity budgets 0.01/0.025/0.05.
+
+Every completed stage uses the same public-evidence/private-custody rule and
+requires a separate authorization transition before the successor.
+
+## 11. Stop conditions
 
 - C1/C2 `FAIL`: collector route ends.
 - C3 `FAIL`: no scientific substrate was produced.
 - D1/G0/G1/G2 `FAIL`: downstream stages are prohibited.
 - G3 `FAIL`: the pilot ends without attacks.
-- Audited G4: mechanism pilot is complete; test access remains false.
-- `INVALID`: preserve outputs, document the infrastructure defect, and do not
-  advance or reinterpret it as scientific failure.
+- Audited G4: mechanism pilot is complete; locked-test access remains false.
+- `INVALID`: preserve outputs, repair only the documented infrastructure
+  defect, and do not reinterpret it as scientific failure.
 
 The pilot completes at the first valid terminal gate outcome or at audited G4.
-Completion never means forcing the chain through a failed gate.
