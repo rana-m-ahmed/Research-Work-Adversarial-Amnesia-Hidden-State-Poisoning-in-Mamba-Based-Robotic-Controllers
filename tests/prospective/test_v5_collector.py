@@ -426,3 +426,65 @@ def test_pending_custody_preserves_scientific_result_when_export_is_absent(tmp_p
     )
     assert result["custody_complete"] is False
     assert "archive_sha256" in result and "executed" in result["custody_error"]
+
+
+def test_custody_commit_recovery_accepts_lost_push_acknowledgement(
+    tmp_path: Path,
+) -> None:
+    root = tmp_path / "repo"
+    root.mkdir()
+    for command in (
+        ("init",),
+        ("config", "user.email", "test@example.invalid"),
+        ("config", "user.name", "Test"),
+    ):
+        subprocess.run(["git", *command], cwd=root, check=True, capture_output=True)
+    (root / "baseline.txt").write_text("baseline\n", encoding="utf-8")
+    subprocess.run(["git", "add", "baseline.txt"], cwd=root, check=True)
+    subprocess.run(
+        ["git", "commit", "-m", "baseline"], cwd=root, check=True, capture_output=True
+    )
+    base = subprocess.run(
+        ["git", "rev-parse", "HEAD"],
+        cwd=root,
+        check=True,
+        text=True,
+        capture_output=True,
+    ).stdout.strip()
+
+    run_id = "20260923T010203Z"
+    relative_root = Path("evidence/v5/custody/g2/runs") / run_id
+    allowed = {
+        (relative_root / "custody_receipt.json").as_posix(),
+        (relative_root / "kaggle_dataset_receipt.json").as_posix(),
+    }
+    for relative in sorted(allowed):
+        path = root / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("{}\n", encoding="utf-8")
+    subprocess.run(["git", "add", *sorted(allowed)], cwd=root, check=True)
+    message = f"custody(v5): record clean Mamba competence {run_id}"
+    subprocess.run(
+        ["git", "commit", "-m", message], cwd=root, check=True, capture_output=True
+    )
+    head = subprocess.run(
+        ["git", "rev-parse", "HEAD"],
+        cwd=root,
+        check=True,
+        text=True,
+        capture_output=True,
+    ).stdout.strip()
+    subprocess.run(
+        ["git", "update-ref", "refs/remotes/origin/main", head],
+        cwd=root,
+        check=True,
+    )
+
+    recovered = v5_delivery._recover_custody_commit(
+        root,
+        base_commit=base,
+        allowed=allowed,
+        message=message,
+        header="AUTHORIZATION: basic fixture",
+    )
+    assert recovered == head
