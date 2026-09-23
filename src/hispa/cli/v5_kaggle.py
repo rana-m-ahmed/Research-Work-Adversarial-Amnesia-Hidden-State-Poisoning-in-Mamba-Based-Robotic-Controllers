@@ -6,6 +6,7 @@ import argparse
 import json
 import shutil
 import tempfile
+import zipfile
 from pathlib import Path
 
 from hispa.artifacts.records import atomic_json_write
@@ -39,6 +40,19 @@ def main(argv: list[str] | None = None) -> int:
     c1.add_argument("--bootstrap-manifest", type=Path, required=True)
     c1.add_argument("--run-id", required=True)
     c1.add_argument("--receipt", type=Path, required=True)
+
+    c0a = commands.add_parser("finalize-c0-a")
+    c0a.add_argument("--root", type=Path, required=True)
+    c0a.add_argument("--candidate", type=Path, required=True)
+    c0a.add_argument("--run-id", required=True)
+    c0a.add_argument("--receipt", type=Path, required=True)
+
+    c0r = commands.add_parser("finalize-c0-review")
+    c0r.add_argument("--root", type=Path, required=True)
+    c0r.add_argument("--bundle", type=Path, required=True)
+    c0r.add_argument("--sidecar", type=Path, required=True)
+    c0r.add_argument("--run-id", required=True)
+    c0r.add_argument("--receipt", type=Path, required=True)
 
     args = parser.parse_args(argv)
     try:
@@ -125,7 +139,7 @@ def main(argv: list[str] | None = None) -> int:
                 "privacy_requires_authenticated_metadata_or_UI_review": True,
                 "receipt": str(args.receipt),
             }
-        else:
+        elif args.command == "provision-c1-inputs":
             from hispa.artifacts.records import sha256_file
             from hispa.training.v5_data import (
                 BOOTSTRAP_MANIFEST_SHA256,
@@ -167,6 +181,105 @@ def main(argv: list[str] | None = None) -> int:
                     dataset.name: DERIVED_DATASET_SHA256,
                     manifest.name: BOOTSTRAP_MANIFEST_SHA256,
                 },
+                "receipt": str(args.receipt),
+            }
+        elif args.command == "finalize-c0-a":
+            from hispa.governance.v5_protocol import (
+                validate_execution_attestation_candidate,
+            )
+
+            if args.receipt.exists():
+                raise RuntimeError("refusing to overwrite C0-A Dataset receipt")
+            candidate = args.candidate.resolve(strict=True)
+            validate_execution_attestation_candidate(args.root.resolve(), candidate)
+            with tempfile.TemporaryDirectory(
+                prefix="hispa-v5-c0-a-recovery-"
+            ) as directory:
+                upload_root = Path(directory)
+                shutil.copyfile(
+                    candidate,
+                    upload_root / "hispa-v5-execution-runtime-candidate-a.json",
+                )
+                receipt_value = create_once_and_verify(
+                    upload_root,
+                    stage="c0_a",
+                    run_id=args.run_id,
+                )
+            atomic_json_write(args.receipt, receipt_value)
+            result = {
+                "decision": "C0_A_STORAGE_VERIFIED",
+                "scientific_evidence": False,
+                "runtime_recaptured": False,
+                "dataset_handle": receipt_value["dataset_handle"],
+                "dataset_version": receipt_value["dataset_version"],
+                "dataset_inventory_hash": receipt_value["dataset_inventory_hash"],
+                "receipt": str(args.receipt),
+            }
+        else:
+            from hispa.artifacts.records import sha256_file
+            from hispa.governance.v5_protocol import (
+                compare_execution_attestation_candidates,
+            )
+
+            if args.receipt.exists():
+                raise RuntimeError("refusing to overwrite C0 review Dataset receipt")
+            bundle = args.bundle.resolve(strict=True)
+            sidecar = args.sidecar.resolve(strict=True)
+            expected_sidecar = f"{sha256_file(bundle)}  {bundle.name}"
+            if sidecar.read_text(encoding="utf-8").strip() != expected_sidecar:
+                raise RuntimeError("C0 review bundle sidecar does not bind the bundle")
+            with tempfile.TemporaryDirectory(
+                prefix="hispa-v5-c0-review-recovery-"
+            ) as directory:
+                work = Path(directory)
+                extracted = work / "review"
+                extracted.mkdir()
+                with zipfile.ZipFile(bundle, "r") as archive:
+                    if archive.testzip() is not None:
+                        raise RuntimeError("C0 review ZIP failed CRC validation")
+                    names = sorted(archive.namelist())
+                    expected_names = sorted(
+                        [
+                            "hispa-v5-execution-runtime-candidate-a.json",
+                            "hispa-v5-execution-runtime-candidate-b.json",
+                            "comparison.json",
+                        ]
+                    )
+                    if names != expected_names:
+                        raise RuntimeError(
+                            "C0 review ZIP inventory differs from the exact three-file contract"
+                        )
+                    archive.extractall(extracted)
+                first = extracted / "hispa-v5-execution-runtime-candidate-a.json"
+                second = extracted / "hispa-v5-execution-runtime-candidate-b.json"
+                comparison = json.loads(
+                    (extracted / "comparison.json").read_text(encoding="utf-8")
+                )
+                recomputed = compare_execution_attestation_candidates(
+                    args.root.resolve(), first, second
+                )
+                if comparison != recomputed or recomputed.get("decision") != "RUNTIME_EXECUTION_BASELINE_MATCH":
+                    raise RuntimeError(
+                        "C0 review comparison does not reproduce the preserved PASS"
+                    )
+                upload_root = work / "custody"
+                shutil.copytree(extracted, upload_root / "review")
+                shutil.copyfile(bundle, upload_root / bundle.name)
+                shutil.copyfile(sidecar, upload_root / sidecar.name)
+                receipt_value = create_once_and_verify(
+                    upload_root,
+                    stage="c0_review",
+                    run_id=args.run_id,
+                )
+            atomic_json_write(args.receipt, receipt_value)
+            result = {
+                "decision": "C0_REVIEW_STORAGE_VERIFIED",
+                "scientific_evidence": False,
+                "runtime_recaptured": False,
+                "runtime_recompared": True,
+                "dataset_handle": receipt_value["dataset_handle"],
+                "dataset_version": receipt_value["dataset_version"],
+                "dataset_inventory_hash": receipt_value["dataset_inventory_hash"],
                 "receipt": str(args.receipt),
             }
     except Exception as error:
