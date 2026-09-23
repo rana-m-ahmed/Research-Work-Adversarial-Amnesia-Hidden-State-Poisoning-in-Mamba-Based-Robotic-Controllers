@@ -134,3 +134,24 @@ def test_operator_c1_ready_requires_semantically_valid_input_receipt(
     assert result["decision"] == "INVALID_PREREQUISITE"
     assert result["stage"] == "c1"
     assert "locked two-file substrate" in result["reason"]
+
+
+def test_operator_requires_pre_release_storage_before_release_certification(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = _root(tmp_path)
+    release = root / "governance/v5/release_certification_attestation.json"
+    release.unlink()
+    runtime = root / "governance/v5/execution_runtime_attestation.json"
+    runtime.unlink()
+
+    monkeypatch.setattr(
+        planner,
+        "validate_v5_authorization",
+        lambda _: {"test_access_authorized": False},
+    )
+
+    result = plan_next_stage(root)
+    assert result["decision"] == "PRE_RELEASE_STORAGE_REQUIRED"
+    assert result["stage"] == "pre-release-storage"
+    assert "storage canary" in result["reason"]
