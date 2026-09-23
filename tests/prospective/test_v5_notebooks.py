@@ -26,11 +26,13 @@ def test_custody_completion_notebook_requires_explicit_metadata_and_runs_no_scie
     source = '\n'.join(''.join(item['source']) for item in cells)
     assert "CUSTODY_COMPLETION_READY=False" in source
     assert "'complete'" in source and "--executed-notebook-sha256" in source
-    assert "HISPA_KAGGLE_OWNER=''" in source
+    assert "get_secret('HISPA_KAGGLE_OWNER')" in source
     assert "KAGGLE_API_TOKEN" in source
     assert "hispa.cli.v5_kaggle" in source and "'create'" in source
     assert "--kaggle-dataset-receipt" in source
     assert "CUSTODY_FINALIZATION_PASS" in source
+    for stage in ("collector_training", "collector_qualification", "collection", "phase1", "parity", "reference", "g1", "g2", "g3", "g4"):
+        assert repr(stage) in source
     assert 'hispa.cli.v5_collector' not in source and 'torch' not in source
     assert 'push_v5' not in source
 
