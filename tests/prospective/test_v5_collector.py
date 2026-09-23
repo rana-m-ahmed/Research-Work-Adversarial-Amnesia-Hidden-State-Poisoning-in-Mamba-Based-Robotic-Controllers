@@ -389,7 +389,7 @@ def test_public_custody_receipt_requires_the_exact_upstream_decision(
                 "verified_utc": "2026-08-31T01:02:04+00:00",
                 "dataset_handle": "owner/dataset",
                 "dataset_version": 1,
-                "private_creation_contract": "kagglehub_create_dataset_is_private_true",
+                "creation_visibility_requested": "private",
                 "adopted_existing_version_one": False,
                 "dataset_inventory": value["dataset_inventory"],
                 "dataset_inventory_hash": value["dataset_inventory_hash"],
