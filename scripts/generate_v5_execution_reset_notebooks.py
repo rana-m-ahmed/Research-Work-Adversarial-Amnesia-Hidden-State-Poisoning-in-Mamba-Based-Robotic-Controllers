@@ -114,6 +114,7 @@ if C0_CAPTURE_READY:
             if not kaggle_token or not kaggle_owner: raise RuntimeError('missing post-capture Kaggle storage secrets')
             storage_env=os.environ.copy(); storage_env['KAGGLE_API_TOKEN']=kaggle_token; storage_env['HISPA_KAGGLE_OWNER']=kaggle_owner
             handoff_receipt=Path('/kaggle/working/hispa-v5-c0-a-dataset-receipt.json'); handoff_run_id=dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%SZ')
+            HANDOFF_STATUS.update({'storage_stage':'c0_a','storage_run_id':handoff_run_id,'storage_root':str(handoff),'receipt_path':str(handoff_receipt)})
             handoff_cmd=subprocess.run([sys.executable,'-m','hispa.cli.v5_kaggle','create','--custody-root',str(handoff),'--stage','c0_a','--run-id',handoff_run_id,'--receipt',str(handoff_receipt)],cwd=ROOT,text=True,capture_output=True,env=storage_env)
             print(handoff_cmd.stdout); HANDOFF=parse_cli_result(handoff_cmd.stdout)
             if handoff_cmd.returncode!=0 or HANDOFF.get('decision')!='KAGGLE_DATASET_VERIFIED': raise RuntimeError('API handoff did not verify immutable version 1')
