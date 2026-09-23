@@ -283,7 +283,7 @@ def create_once_and_verify(
     adopted_existing = existing is not None
     if existing is not None:
         version = existing.get("current_version_number")
-        if version != 1:
+        if version is not None and version != 1:
             raise KaggleStorageError(
                 f"immutable Kaggle Dataset collision/version drift: current version={version}"
             )
