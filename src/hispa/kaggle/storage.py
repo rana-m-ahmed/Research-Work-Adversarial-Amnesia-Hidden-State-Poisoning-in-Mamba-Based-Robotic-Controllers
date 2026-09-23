@@ -197,11 +197,17 @@ def _upload_recursive_private(handle: str, root: Path) -> None:
         raise KaggleStorageError(
             "Kaggle custody tooling is unavailable; install the 'custody' extra"
         ) from error
-    kagglehub.dataset_upload(
-        handle,
-        str(root.resolve(strict=True)),
-        version_notes="HiSPA V5 immutable private custody",
-    )
+    try:
+        kagglehub.dataset_upload(
+            handle,
+            str(root.resolve(strict=True)),
+            version_notes="HiSPA V5 immutable private custody",
+        )
+    except Exception as error:
+        raise KaggleStorageError(
+            "KaggleHub upload failed: "
+            + _redact(type(error).__name__ + ": " + str(error))
+        ) from error
 
 
 def _download_exact_version(versioned_handle: str, output_dir: Path) -> Path:
@@ -212,11 +218,17 @@ def _download_exact_version(versioned_handle: str, output_dir: Path) -> Path:
         raise KaggleStorageError(
             "Kaggle custody tooling is unavailable; install the 'custody' extra"
         ) from error
-    resolved = kagglehub.dataset_download(
-        versioned_handle,
-        force_download=True,
-        output_dir=str(output_dir),
-    )
+    try:
+        resolved = kagglehub.dataset_download(
+            versioned_handle,
+            force_download=True,
+            output_dir=str(output_dir),
+        )
+    except Exception as error:
+        raise KaggleStorageError(
+            "KaggleHub download failed: "
+            + _redact(type(error).__name__ + ": " + str(error))
+        ) from error
     return Path(resolved).resolve(strict=True)
 
 
