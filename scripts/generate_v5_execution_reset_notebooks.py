@@ -374,17 +374,27 @@ PUBLIC_EVIDENCE_COMMIT=''
 SAVED_CUSTODY_ROOT=''
 FINAL_EXECUTED_NOTEBOOK=''
 FINAL_EXECUTED_NOTEBOOK_SHA256=''
-HISPA_KAGGLE_OWNER=''
-ARCHIVE_FILENAME='hispa-v5-prospective-collector-training.zip'
-CUSTODY_COMPLETION_READY=all((RUN_ID,PUBLIC_EVIDENCE_COMMIT,SAVED_CUSTODY_ROOT,FINAL_EXECUTED_NOTEBOOK,FINAL_EXECUTED_NOTEBOOK_SHA256,HISPA_KAGGLE_OWNER))
+CUSTODY_COMPLETION_READY=all((RUN_ID,PUBLIC_EVIDENCE_COMMIT,SAVED_CUSTODY_ROOT,FINAL_EXECUTED_NOTEBOOK,FINAL_EXECUTED_NOTEBOOK_SHA256))
 if not CUSTODY_COMPLETION_READY: print('CUSTODY_INCOMPLETE: fill the explicit metadata; no changes were made.')'''),
         cell('''from hispa.cli.result import parse_cli_result
 from hispa.artifacts.records import sha256_file
 if CUSTODY_COMPLETION_READY:
-    names={'collector_training':'training_decision.json','collector_qualification':'qualification_decision.json','collection':'collection_decision.json'}
-    if STAGE not in names: raise ValueError('unsupported custody stage')
+    contracts={
+        'collector_training':('training_decision.json','hispa-v5-prospective-collector-training.zip'),
+        'collector_qualification':('qualification_decision.json','hispa-v5-prospective-collector-qualification.zip'),
+        'collection':('collection_decision.json','hispa-v5-sr-pg-lift-200.zip'),
+        'phase1':('phase1_decision.json','hispa-v5-phase1.zip'),
+        'parity':('parity_decision.json','hispa-v5-parity.zip'),
+        'reference':('reference_decision.json','hispa-v5-reference.zip'),
+        'g1':('g1_decision.json','hispa-v5-g1.zip'),
+        'g2':('g2_decision.json','hispa-v5-g2.zip'),
+        'g3':('g3_decision.json','hispa-v5-g3.zip'),
+        'g4':('g4_decision.json','hispa-v5-g4.zip'),
+    }
+    if STAGE not in contracts: raise ValueError('unsupported custody stage')
+    decision_name,ARCHIVE_FILENAME=contracts[STAGE]
     RECOVERY_ROOT=Path('/kaggle/working')/('hispa-v5-custody-recovery-'+RUN_ID)
-    public_decision=ROOT/'evidence/v5'/STAGE/'runs'/RUN_ID/names[STAGE]
+    public_decision=ROOT/'evidence/v5'/STAGE/'runs'/RUN_ID/decision_name
     command=[sys.executable,'-m','hispa.cli.v5_custody','complete','--root',str(ROOT),'--custody-root',str(RECOVERY_ROOT),'--stage',STAGE,'--run-id',RUN_ID,'--public-evidence-commit',PUBLIC_EVIDENCE_COMMIT,'--public-decision',str(public_decision),'--archive-filename',ARCHIVE_FILENAME,'--executed-notebook',FINAL_EXECUTED_NOTEBOOK,'--executed-notebook-sha256',FINAL_EXECUTED_NOTEBOOK_SHA256]
     if not RECOVERY_ROOT.exists(): command+=['--saved-custody-root',SAVED_CUSTODY_ROOT]
     completed=subprocess.run(command,cwd=ROOT,text=True,capture_output=True)
@@ -393,8 +403,9 @@ if CUSTODY_COMPLETION_READY:
     if completed.returncode!=0 or COMPLETION.get('decision')!='CUSTODY_COMPLETED': raise RuntimeError('custody completion failed; science must not be rerun')
     subprocess.run([sys.executable,'-m','pip','install','-q','-e',str(ROOT)+'[custody]'],check=True)
     kaggle_token=UserSecretsClient().get_secret('KAGGLE_API_TOKEN')
-    if not kaggle_token: raise RuntimeError('KAGGLE_API_TOKEN is required only for no-science custody finalization')
-    custody_env=os.environ.copy(); custody_env['KAGGLE_API_TOKEN']=kaggle_token; custody_env['HISPA_KAGGLE_OWNER']=HISPA_KAGGLE_OWNER
+    kaggle_owner=UserSecretsClient().get_secret('HISPA_KAGGLE_OWNER')
+    if not kaggle_token or not kaggle_owner: raise RuntimeError('KAGGLE_API_TOKEN and HISPA_KAGGLE_OWNER are required only for no-science custody finalization')
+    custody_env=os.environ.copy(); custody_env['KAGGLE_API_TOKEN']=kaggle_token; custody_env['HISPA_KAGGLE_OWNER']=kaggle_owner
     dataset_receipt=Path('/kaggle/working')/('hispa-v5-kaggle-dataset-receipt-'+RUN_ID+'.json')
     created=subprocess.run([sys.executable,'-m','hispa.cli.v5_kaggle','create','--custody-root',str(RECOVERY_ROOT),'--stage',STAGE,'--run-id',RUN_ID,'--receipt',str(dataset_receipt)],cwd=ROOT,text=True,capture_output=True,env=custody_env)
     print(created.stdout)
@@ -404,7 +415,7 @@ if CUSTODY_COMPLETION_READY:
     record=subprocess.run([sys.executable,'-m','hispa.cli.v5_custody','record','--root',str(ROOT),'--private-dataset-root',str(RECOVERY_ROOT),'--private-payload-root',str(RECOVERY_ROOT/'payload'),'--archive',str(RECOVERY_ROOT/ARCHIVE_FILENAME),'--archive-sidecar',str(RECOVERY_ROOT/(ARCHIVE_FILENAME+'.sha256')),'--executed-notebook',str(RECOVERY_ROOT/'executed_notebook.ipynb'),'--private-handoff',str(RECOVERY_ROOT/'private_handoff.json'),'--output',str(custody_output),'--stage',STAGE,'--run-id',RUN_ID,'--public-evidence-commit',PUBLIC_EVIDENCE_COMMIT,'--public-decision',str(public_decision),'--kaggle-dataset-receipt',str(dataset_receipt),'--executed-notebook-sha256',FINAL_EXECUTED_NOTEBOOK_SHA256],cwd=ROOT,text=True,capture_output=True,env=custody_env)
     print(record.stdout)
     RECORD=parse_cli_result(record.stdout)
-    kaggle_token=None; custody_env.pop('KAGGLE_API_TOKEN',None); custody_env.pop('HISPA_KAGGLE_OWNER',None)
+    kaggle_token=None; kaggle_owner=None; custody_env.pop('KAGGLE_API_TOKEN',None); custody_env.pop('HISPA_KAGGLE_OWNER',None)
     if record.returncode!=0: raise RuntimeError('custody receipt recording failed; science must not be rerun')
     audit=subprocess.run([sys.executable,'-m','hispa.cli.v5_custody','audit','--root',str(ROOT),'--receipt',str(custody_output),'--private-dataset-root',str(RECOVERY_ROOT)],cwd=ROOT,text=True,capture_output=True)
     print(audit.stdout)
