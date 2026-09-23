@@ -3,7 +3,7 @@
 ## Executive status
 
 **Audit baseline:** `b01e13de0045d786fd021564f75ae3fb3a9bd996`  
-**Audited hardening head:** `389745ecd82a080433fc6fc58524ec028c7b1259`  
+**Audited implementation head:** `2ebf00e7d8345625c0d353073394af1c22884417`  
 **Route:** `BOUNDED_DETERMINISTIC_BC_RNN_ON_CANDIDATE_HYBRID`
 
 ### Current verdict
@@ -111,7 +111,9 @@ C1 is gated in three places:
 - the generated C1 notebook before `/kaggle/input` discovery.
 
 The read-only operator planner now uses the same semantic receipt validation
-before reporting C1 `READY`.
+before reporting C1 `READY`. It also enforces the pre-release storage/C1-receipt
+gate before it can recommend release certification, so the machine-readable
+operator path matches the authoritative execution guide.
 
 ## 5. C0 transport recovery
 
@@ -268,7 +270,9 @@ regeneration + zero-diff check.
 
 ### P0 implementation defects
 
-**None currently identified by the source-level audit.**
+**None currently identified by the source-level audit.** The final operator-ordering
+audit also closed the case where `v5_operator plan` could recommend release
+certification before the mandatory storage canary/C1 input receipt gate.
 
 ### Mandatory external validation still open
 
