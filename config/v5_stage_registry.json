@@ -32,7 +32,8 @@
       "custody_stage": "collector_training",
       "implemented": true,
       "required_files": [
-        "governance/v5/execution_runtime_attestation.json"
+        "governance/v5/execution_runtime_attestation.json",
+        "governance/v5/c1_input_dataset_receipt.json"
       ],
       "authorization_key": "collector_training_authorized",
       "successor": "c2"
