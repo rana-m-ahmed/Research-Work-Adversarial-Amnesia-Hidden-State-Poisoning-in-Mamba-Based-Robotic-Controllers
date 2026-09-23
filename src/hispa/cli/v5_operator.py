@@ -30,7 +30,7 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 1
     emit_cli_result(result)
-    return 0 if result.get("decision") in {"READY", "C0_REQUIRED", "RELEASE_CERTIFICATION_REQUIRED", "AWAITING_REVIEW"} else 1
+    return 0 if result.get("decision") in {"READY", "C0_REQUIRED", "RELEASE_CERTIFICATION_REQUIRED", "PRE_RELEASE_STORAGE_REQUIRED", "AWAITING_REVIEW"} else 1
 
 
 if __name__ == "__main__":
