@@ -454,6 +454,63 @@ def push_v5_evidence(
     return commit
 
 
+
+def _recover_custody_commit(
+    root: Path,
+    *,
+    base_commit: str,
+    allowed: set[str],
+    message: str,
+    header: str,
+) -> str | None:
+    """Recover an exact local custody commit, including a lost push acknowledgement."""
+    head = _git(root, ["rev-parse", "HEAD"])
+    remote = _git(root, ["rev-parse", "origin/main"])
+    if head == base_commit:
+        if remote != base_commit:
+            raise V5ProtocolError(
+                "DELIVERY_PENDING: remote main advanced before custody commit"
+            )
+        return None
+    parents = _git(root, ["rev-list", "--parents", "-n", "1", head]).split()
+    changed = set(
+        _git(
+            root,
+            ["diff-tree", "--no-commit-id", "--name-only", "-r", head],
+        ).splitlines()
+    )
+    if (
+        parents != [head, base_commit]
+        or changed != allowed
+        or _git(root, ["log", "-1", "--format=%B", head]) != message
+    ):
+        raise V5ProtocolError(
+            "DELIVERY_PENDING: HEAD is not the exact single custody commit on the recorded base"
+        )
+    if _git(root, ["status", "--porcelain=v1", "--untracked-files=all"]):
+        raise V5ProtocolError(
+            "DELIVERY_PENDING: saved custody commit has subsequent local changes"
+        )
+    accepted = subprocess.run(
+        ["git", "merge-base", "--is-ancestor", head, remote],
+        cwd=root,
+        capture_output=True,
+    )
+    if accepted.returncode == 0:
+        return head
+    if remote != base_commit:
+        raise V5ProtocolError(
+            "DELIVERY_PENDING: remote main advanced; saved custody commit cannot be pushed"
+        )
+    _git(root, ["push", "origin", "HEAD:main"], header=header)
+    _git(root, ["fetch", "origin", "main"], header=header)
+    if _git(root, ["rev-parse", "origin/main"]) != head:
+        raise V5ProtocolError(
+            "DELIVERY_PENDING: remote custody acknowledgement not verified"
+        )
+    return head
+
+
 def push_v5_custody(
     root: Path,
     *,
@@ -487,8 +544,16 @@ def push_v5_custody(
     if remote.rstrip("/").removesuffix(".git") != repository_url.rstrip("/").removesuffix(".git"):
         raise V5ProtocolError("origin does not match the fixed V5 repository")
     _git(root, ["fetch", "origin", branch], header=header)
-    if _git(root, ["rev-parse", "HEAD"]) != base_commit or _git(root, ["rev-parse", f"origin/{branch}"]) != base_commit:
-        raise V5ProtocolError("local or remote main moved; refusing non-fast-forward custody delivery")
+    message = f"{_CUSTODY_MESSAGES[stage]} {run_id}"
+    recovered = _recover_custody_commit(
+        root,
+        base_commit=base_commit,
+        allowed=allowed,
+        message=message,
+        header=header,
+    )
+    if recovered is not None:
+        return recovered
     if _git(root, ["diff", "--cached", "--name-only"]):
         raise V5ProtocolError("unrelated staged paths prevent V5 custody delivery")
     dirty = _dirty_paths(_git(root, ["status", "--porcelain=v1", "--untracked-files=all"]))
@@ -501,7 +566,7 @@ def push_v5_custody(
     _git(root, ["add", "--", *sorted(allowed)])
     if set(_git(root, ["diff", "--cached", "--name-only"]).splitlines()) != allowed:
         raise V5ProtocolError("staged paths differ from the exact V5 custody allowlist")
-    _git(root, ["commit", "-m", f"{_CUSTODY_MESSAGES[stage]} {run_id}"])
+    _git(root, ["commit", "-m", message])
     commit = _git(root, ["rev-parse", "HEAD"])
     _git(root, ["push", "origin", f"HEAD:{branch}"], header=header)
     _git(root, ["fetch", "origin", branch], header=header)
