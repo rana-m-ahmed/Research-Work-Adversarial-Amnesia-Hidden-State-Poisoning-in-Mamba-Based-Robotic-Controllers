@@ -42,12 +42,43 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--output", type=Path)
     args = parser.parse_args(argv)
     root = args.root.resolve()
+    if args.output is not None:
+        output = args.output.resolve()
+        try:
+            output.relative_to(root)
+        except ValueError:
+            pass
+        else:
+            raise SystemExit("--output must be outside the repository so the audit cannot dirty its own checkout")
 
-    checks: list[dict[str, Any]] = []
+    initial_status = _run(
+        root, "git", "status", "--porcelain=v1", "--untracked-files=all"
+    )
+    initial_head = _run(root, "git", "rev-parse", "HEAD")
+    initial_origin = _run(root, "git", "rev-parse", "origin/main")
+    initial_clean = (
+        initial_status["returncode"] == 0
+        and not str(initial_status["stdout"]).strip()
+    )
+    initially_aligned = (
+        initial_head["returncode"] == 0
+        and initial_origin["returncode"] == 0
+        and str(initial_head["stdout"]).strip()
+        == str(initial_origin["stdout"]).strip()
+    )
+
+    checks: list[dict[str, Any]] = [
+        {"command": ["preflight-clean-worktree"], "returncode": 0 if initial_clean else 1,
+         "stdout": str(initial_status["stdout"]), "stderr": str(initial_status["stderr"])},
+        {"command": ["preflight-head-equals-origin-main"], "returncode": 0 if initially_aligned else 1,
+         "stdout": str(initial_head["stdout"]), "stderr": str(initial_origin["stdout"])},
+    ]
     checks.append(_run(root, sys.executable, "-m", "compileall", "-q", "src", "tests", "scripts"))
     checks.append(
         _run(
             root,
+            sys.executable,
+            "-m",
             "ruff",
             "check",
             "src",
@@ -107,6 +138,8 @@ def main(argv: list[str] | None = None) -> int:
         "head": head or None,
         "origin_main": origin or None,
         "head_matches_origin_main": aligned,
+        "initial_clean_worktree": initial_clean,
+        "initial_head_matches_origin_main": initially_aligned,
         "clean_worktree": clean,
         "source_freeze_authorized": False,
         "release_certification_authorized": False,
