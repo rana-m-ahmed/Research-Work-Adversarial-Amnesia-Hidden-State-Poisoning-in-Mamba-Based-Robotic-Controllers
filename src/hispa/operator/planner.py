@@ -5,8 +5,14 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from hispa.governance.v5_protocol import validate_v5_authorization
-from hispa.governance.v5_release import RELEASE_CERTIFICATION_ATTESTATION_RELATIVE
+from hispa.governance.v5_protocol import (
+    validate_execution_attestation,
+    validate_v5_authorization,
+)
+from hispa.governance.v5_release import (
+    RELEASE_CERTIFICATION_ATTESTATION_RELATIVE,
+    validate_release_certification_attestation,
+)
 from hispa.operator.registry import (
     StageSpec,
     load_stage_registry,
@@ -53,6 +59,12 @@ def plan_next_stage(root: Path) -> dict[str, Any]:
             "stage": "release-certification",
             "reason": "approved no-science release certification is absent",
         }
+    try:
+        validate_release_certification_attestation(root, require_committed=True)
+    except Exception as error:
+        raise OperatorPlanError(
+            f"release-certification attestation is malformed or stale: {type(error).__name__}: {error}"
+        ) from error
     if not attestation.is_file():
         return {
             "decision": "C0_REQUIRED",
@@ -61,6 +73,12 @@ def plan_next_stage(root: Path) -> dict[str, Any]:
             "reason": "approved execution-runtime attestation is absent",
             "operator_substate": "C0_A_OR_B_REQUIRES_EXTERNAL_CANDIDATE_STATE",
         }
+    try:
+        validate_execution_attestation(root)
+    except Exception as error:
+        raise OperatorPlanError(
+            f"execution-runtime attestation is malformed or stale: {type(error).__name__}: {error}"
+        ) from error
 
     if state.get("test_access_authorized") is True:
         raise OperatorPlanError(
