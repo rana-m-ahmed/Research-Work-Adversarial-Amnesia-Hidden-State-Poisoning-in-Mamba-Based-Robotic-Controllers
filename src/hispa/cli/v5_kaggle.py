@@ -92,18 +92,23 @@ def main(argv: list[str] | None = None) -> int:
                     + "\n",
                     encoding="utf-8",
                 )
-                result = create_once_and_verify(
+                receipt_value = create_once_and_verify(
                     root,
                     stage="storage_canary",
                     run_id=args.run_id,
                 )
-            result = result | {
+            atomic_json_write(args.receipt, receipt_value)
+            result = {
                 "decision": "KAGGLE_STORAGE_CANARY_PASS",
+                "scientific_evidence": False,
+                "dataset_handle": receipt_value["dataset_handle"],
+                "dataset_version": receipt_value["dataset_version"],
+                "dataset_inventory_hash": receipt_value["dataset_inventory_hash"],
                 "nested_directory_verified": True,
                 "automatic_version_retry": False,
                 "privacy_requires_authenticated_metadata_or_UI_review": True,
+                "receipt": str(args.receipt),
             }
-            atomic_json_write(args.receipt, result)
         else:
             from hispa.artifacts.records import sha256_file
             from hispa.training.v5_data import (
@@ -130,19 +135,24 @@ def main(argv: list[str] | None = None) -> int:
                 root = Path(directory)
                 shutil.copyfile(dataset, root / dataset.name)
                 shutil.copyfile(manifest, root / manifest.name)
-                result = create_once_and_verify(
+                receipt_value = create_once_and_verify(
                     root,
                     stage="c1_input",
                     run_id=args.run_id,
                 )
-            result = result | {
+            atomic_json_write(args.receipt, receipt_value)
+            result = {
                 "decision": "C1_INPUT_DATASET_VERIFIED",
+                "scientific_evidence": False,
+                "dataset_handle": receipt_value["dataset_handle"],
+                "dataset_version": receipt_value["dataset_version"],
+                "dataset_inventory_hash": receipt_value["dataset_inventory_hash"],
                 "locked_input_hashes": {
                     dataset.name: DERIVED_DATASET_SHA256,
                     manifest.name: BOOTSTRAP_MANIFEST_SHA256,
                 },
+                "receipt": str(args.receipt),
             }
-            atomic_json_write(args.receipt, result)
     except Exception as error:
         emit_cli_result(
             {
