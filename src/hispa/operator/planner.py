@@ -6,7 +6,12 @@ from pathlib import Path
 from typing import Any
 
 from hispa.governance.v5_protocol import validate_v5_authorization
-from hispa.operator.registry import StageSpec, load_stage_registry
+from hispa.governance.v5_release import RELEASE_CERTIFICATION_ATTESTATION_RELATIVE
+from hispa.operator.registry import (
+    StageSpec,
+    load_stage_registry,
+    stage_authorization_problems,
+)
 
 
 class OperatorPlanError(RuntimeError):
@@ -38,8 +43,16 @@ def plan_next_stage(root: Path) -> dict[str, Any]:
     root = root.resolve()
     registry = load_stage_registry(root)
     state = validate_v5_authorization(root)
+    release_attestation = root / RELEASE_CERTIFICATION_ATTESTATION_RELATIVE
     attestation = root / "governance/v5/execution_runtime_attestation.json"
 
+    if not release_attestation.is_file():
+        return {
+            "decision": "RELEASE_CERTIFICATION_REQUIRED",
+            "scientific_evidence": False,
+            "stage": "release-certification",
+            "reason": "approved no-science release certification is absent",
+        }
     if not attestation.is_file():
         return {
             "decision": "C0_REQUIRED",
@@ -49,29 +62,19 @@ def plan_next_stage(root: Path) -> dict[str, Any]:
             "operator_substate": "C0_A_OR_B_REQUIRES_EXTERNAL_CANDIDATE_STATE",
         }
 
-    authorized = [
-        stage
-        for stage, spec in registry.items()
-        if spec.authorization_key is not None
-        and state.get(spec.authorization_key) is True
-    ]
     if state.get("test_access_authorized") is True:
         raise OperatorPlanError(
             "mechanism pilot cannot operate with locked-test access enabled"
         )
 
-    # Authorization flags are cumulative. The legally runnable stage is the
-    # latest authorized stage whose successor is not yet authorized.
+    # Runnability is defined by the exact governance boundary, not by simply
+    # looking at the registry successor. G0B -> G1 has an intermediate G0
+    # authorization state, so successor-key inference is not scientifically safe.
     runnable: list[str] = []
-    for stage in authorized:
-        spec = registry[stage]
-        successor = spec.successor
-        if successor is None:
-            runnable.append(stage)
+    for stage, spec in registry.items():
+        if stage == "c0" or spec.authorization_key is None:
             continue
-        successor_spec = registry[successor]
-        successor_key = successor_spec.authorization_key
-        if successor_key is None or state.get(successor_key) is not True:
+        if not stage_authorization_problems(root, stage):
             runnable.append(stage)
     if len(runnable) != 1:
         raise OperatorPlanError(
@@ -88,6 +91,17 @@ def plan_next_stage(root: Path) -> dict[str, Any]:
             "run_ids": list(existing),
             "reason": "authorized stage already has public run evidence; do not rerun before custody audit and governance review",
         }
+    missing_required = [
+        path for path in spec.required_files if not (root / path).is_file()
+    ]
+    if missing_required:
+        return {
+            "decision": "INVALID_PREREQUISITE",
+            "scientific_evidence": False,
+            "stage": stage,
+            "reason": "authorized stage is missing required reviewed artifacts",
+            "missing_required_files": missing_required,
+        }
     if not spec.implemented or not (root / spec.notebook).is_file():
         return {
             "decision": "INVALID_NOT_IMPLEMENTED",
@@ -103,4 +117,5 @@ def plan_next_stage(root: Path) -> dict[str, Any]:
         "cli": spec.cli,
         "notebook": spec.notebook,
         "authorization_key": spec.authorization_key,
+        "qa_command": f"python -m hispa.cli.qa_v5 --stage {stage}",
     }
