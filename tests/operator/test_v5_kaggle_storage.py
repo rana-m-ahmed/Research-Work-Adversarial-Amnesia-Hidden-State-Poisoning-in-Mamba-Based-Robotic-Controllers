@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from hispa.governance.v5_inputs import validate_c1_input_dataset_receipt
 from hispa.kaggle.storage import (
     KaggleStorageError,
     create_once_and_verify,
@@ -221,3 +222,66 @@ def test_receipt_rejects_inventory_tamper(
     receipt["dataset_inventory"]["archive.zip"]["sha256"] = "0" * 64
     with pytest.raises(KaggleStorageError, match="contract"):
         validate_dataset_receipt(receipt)
+
+
+def _write_c1_receipt(root: Path, *, extra: bool = False) -> None:
+    from hispa.artifacts.records import canonical_json_hash
+    from hispa.training.v5_data import (
+        BOOTSTRAP_MANIFEST_SHA256,
+        DERIVED_DATASET_SHA256,
+    )
+
+    inventory = {
+        "collector_training_derived.hdf5": {
+            "size_bytes": 100,
+            "sha256": DERIVED_DATASET_SHA256,
+        },
+        "bootstrap_training_manifest.json": {
+            "size_bytes": 10,
+            "sha256": BOOTSTRAP_MANIFEST_SHA256,
+        },
+    }
+    if extra:
+        inventory["unexpected.bin"] = {
+            "size_bytes": 1,
+            "sha256": "0" * 64,
+        }
+    digest = canonical_json_hash(inventory)
+    value = {
+        "schema_version": "hispa-v5-kaggle-dataset-receipt/v1",
+        "decision": "KAGGLE_DATASET_VERIFIED",
+        "scientific_evidence": False,
+        "stage": "c1_input",
+        "run_id": "20260923T010203Z",
+        "verified_utc": "2026-09-23T01:02:03+00:00",
+        "dataset_handle": "owner/hispa-v5-c1-input-20260923t010203z",
+        "dataset_version": 1,
+        "creation_visibility_requested": "private",
+        "adopted_existing_version_one": False,
+        "dataset_inventory": inventory,
+        "dataset_inventory_hash": digest,
+        "remote_verification": {
+            "decision": "KAGGLE_REMOTE_VERIFIED",
+            "dataset_handle": "owner/hispa-v5-c1-input-20260923t010203z",
+            "dataset_version": 1,
+            "dataset_inventory_hash": digest,
+        },
+    }
+    path = root / "governance/v5/c1_input_dataset_receipt.json"
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps(value), encoding="utf-8")
+
+
+def test_c1_input_receipt_requires_exact_locked_two_file_substrate(
+    tmp_path: Path,
+) -> None:
+    _write_c1_receipt(tmp_path)
+    receipt = validate_c1_input_dataset_receipt(tmp_path)
+    assert receipt["stage"] == "c1_input"
+    assert receipt["dataset_version"] == 1
+
+
+def test_c1_input_receipt_rejects_extra_file(tmp_path: Path) -> None:
+    _write_c1_receipt(tmp_path, extra=True)
+    with pytest.raises(RuntimeError, match="outside the two-file locked substrate"):
+        validate_c1_input_dataset_receipt(tmp_path)
