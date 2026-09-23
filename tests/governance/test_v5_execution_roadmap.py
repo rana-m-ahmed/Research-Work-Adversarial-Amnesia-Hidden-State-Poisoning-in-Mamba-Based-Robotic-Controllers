@@ -27,7 +27,7 @@ def test_downstream_route_is_implemented_but_d1_remains_execution_blocked() -> N
         cwd=ROOT, text=True, capture_output=True,
     )
     assert completed.returncode == 1
-    assert '"decision":"INVALID_PREREQUISITE"' in completed.stdout
+    assert '"decision":"INVALID_AUTHORIZATION"' in completed.stdout
     assert '"implemented":true' in completed.stdout
 
 
