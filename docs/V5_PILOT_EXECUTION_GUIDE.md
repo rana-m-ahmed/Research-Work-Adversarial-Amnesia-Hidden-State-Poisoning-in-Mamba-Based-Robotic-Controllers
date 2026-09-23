@@ -83,7 +83,8 @@ git status --short
 inputs, the appropriate release/runtime attestation, a clean worktree and
 `HEAD == origin/main`. For C1 it also semantically validates the API-created
 input Dataset receipt. A stage must not open scientific data if this preflight
-does not pass.
+does not pass. `INVALID_NOT_IMPLEMENTED` remains a hard stop and never
+authorizes a fallback route.
 
 ## 4. Mandatory pre-release Kaggle storage gate
 
@@ -277,7 +278,11 @@ evidence/v5/custody/<stage>/runs/<RUN_ID>/kaggle_dataset_receipt.json
 ```
 
 The scientific HDF5/checkpoints/tensors/optimizer state/XML/raw trajectories,
-archives and executed notebook remain outside Git.
+archives and executed notebook remain outside Git. The underlying exact commands
+remain available for recovery/review, including
+`python -m hispa.cli.v5_custody audit ...` and the
+`--executed-notebook-sha256 <INDEPENDENT_HASH>` binding used by
+`v5_custody complete` / `record`.
 
 Exact retries are idempotent: an already-written receipt is accepted only if its
 local and remote bytes still validate exactly. A different receipt, different
