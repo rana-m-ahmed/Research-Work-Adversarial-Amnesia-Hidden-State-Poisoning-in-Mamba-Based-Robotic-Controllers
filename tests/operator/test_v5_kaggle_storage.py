@@ -370,3 +370,168 @@ def test_confirmed_absence_issues_exactly_one_upload(
         poll_seconds=0,
     )
     assert uploads == 1
+
+
+def test_c0_a_storage_recovery_does_not_recapture_runtime(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    from hispa.cli import v5_kaggle
+    import hispa.governance.v5_protocol as protocol
+    from hispa.artifacts.records import canonical_json_hash
+
+    candidate = tmp_path / "candidate.json"
+    candidate.write_text('{"preserved":true}\n', encoding="utf-8")
+    receipt_path = tmp_path / "receipt.json"
+    calls: dict[str, object] = {}
+
+    def validate(root: Path, path: Path):
+        calls["validated"] = (root, path)
+        return {"decision": "RUNTIME_EXECUTION_CANDIDATE"}
+
+    def create(root: Path, *, stage: str, run_id: str):
+        values = inventory(root)
+        calls["created"] = (stage, run_id, values)
+        digest = canonical_json_hash(values)
+        return {
+            "schema_version": "hispa-v5-kaggle-dataset-receipt/v1",
+            "decision": "KAGGLE_DATASET_VERIFIED",
+            "scientific_evidence": False,
+            "stage": stage,
+            "run_id": run_id,
+            "verified_utc": "2026-09-23T00:00:00+00:00",
+            "dataset_handle": "owner/hispa-v5-c0-a-fixture",
+            "dataset_version": 1,
+            "creation_visibility_requested": "private",
+            "adopted_existing_version_one": False,
+            "dataset_inventory": values,
+            "dataset_inventory_hash": digest,
+            "remote_verification": {
+                "decision": "KAGGLE_REMOTE_VERIFIED",
+                "dataset_handle": "owner/hispa-v5-c0-a-fixture",
+                "dataset_version": 1,
+                "dataset_inventory_hash": digest,
+            },
+        }
+
+    monkeypatch.setattr(protocol, "validate_execution_attestation_candidate", validate)
+    monkeypatch.setattr(v5_kaggle, "create_once_and_verify", create)
+
+    rc = v5_kaggle.main(
+        [
+            "finalize-c0-a",
+            "--root",
+            str(tmp_path),
+            "--candidate",
+            str(candidate),
+            "--run-id",
+            "20260923T010203Z",
+            "--receipt",
+            str(receipt_path),
+        ]
+    )
+    assert rc == 0
+    assert calls["validated"] == (tmp_path.resolve(), candidate.resolve())
+    stage, run_id, values = calls["created"]
+    assert stage == "c0_a"
+    assert run_id == "20260923T010203Z"
+    assert set(values) == {"hispa-v5-execution-runtime-candidate-a.json"}
+    assert "C0_A_STORAGE_VERIFIED" in capsys.readouterr().out
+    assert receipt_path.is_file()
+
+
+def test_c0_review_storage_recovery_recomputes_preserved_pass(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    from hispa.cli import v5_kaggle
+    import hispa.governance.v5_protocol as protocol
+    from hispa.artifacts.records import canonical_json_hash, sha256_file
+    import zipfile
+
+    review = tmp_path / "review"
+    review.mkdir()
+    first = review / "hispa-v5-execution-runtime-candidate-a.json"
+    second = review / "hispa-v5-execution-runtime-candidate-b.json"
+    comparison = review / "comparison.json"
+    first.write_text('{"a":1}\n', encoding="utf-8")
+    second.write_text('{"b":2}\n', encoding="utf-8")
+    expected_comparison = {
+        "decision": "RUNTIME_EXECUTION_BASELINE_MATCH",
+        "scientific_evidence": False,
+    }
+    comparison.write_text(json.dumps(expected_comparison), encoding="utf-8")
+    bundle = tmp_path / "hispa-v5-c0-review-bundle.zip"
+    with zipfile.ZipFile(bundle, "w") as archive:
+        for item in (first, second, comparison):
+            archive.write(item, item.name)
+    sidecar = tmp_path / "hispa-v5-c0-review-bundle.zip.sha256"
+    sidecar.write_text(
+        f"{sha256_file(bundle)}  {bundle.name}\n", encoding="utf-8"
+    )
+    receipt_path = tmp_path / "review-receipt.json"
+    calls: dict[str, object] = {}
+
+    def compare(root: Path, a: Path, b: Path):
+        calls["compared"] = (root, a.name, b.name)
+        return expected_comparison
+
+    def create(root: Path, *, stage: str, run_id: str):
+        values = inventory(root)
+        calls["created"] = (stage, run_id, values)
+        digest = canonical_json_hash(values)
+        return {
+            "schema_version": "hispa-v5-kaggle-dataset-receipt/v1",
+            "decision": "KAGGLE_DATASET_VERIFIED",
+            "scientific_evidence": False,
+            "stage": stage,
+            "run_id": run_id,
+            "verified_utc": "2026-09-23T00:00:00+00:00",
+            "dataset_handle": "owner/hispa-v5-c0-review-fixture",
+            "dataset_version": 1,
+            "creation_visibility_requested": "private",
+            "adopted_existing_version_one": False,
+            "dataset_inventory": values,
+            "dataset_inventory_hash": digest,
+            "remote_verification": {
+                "decision": "KAGGLE_REMOTE_VERIFIED",
+                "dataset_handle": "owner/hispa-v5-c0-review-fixture",
+                "dataset_version": 1,
+                "dataset_inventory_hash": digest,
+            },
+        }
+
+    monkeypatch.setattr(protocol, "compare_execution_attestation_candidates", compare)
+    monkeypatch.setattr(v5_kaggle, "create_once_and_verify", create)
+
+    rc = v5_kaggle.main(
+        [
+            "finalize-c0-review",
+            "--root",
+            str(tmp_path),
+            "--bundle",
+            str(bundle),
+            "--sidecar",
+            str(sidecar),
+            "--run-id",
+            "20260923T010203Z",
+            "--receipt",
+            str(receipt_path),
+        ]
+    )
+    assert rc == 0
+    assert calls["compared"][0] == tmp_path.resolve()
+    stage, run_id, values = calls["created"]
+    assert stage == "c0_review"
+    assert run_id == "20260923T010203Z"
+    assert set(values) == {
+        "review/hispa-v5-execution-runtime-candidate-a.json",
+        "review/hispa-v5-execution-runtime-candidate-b.json",
+        "review/comparison.json",
+        bundle.name,
+        sidecar.name,
+    }
+    assert "C0_REVIEW_STORAGE_VERIFIED" in capsys.readouterr().out
+    assert receipt_path.is_file()
