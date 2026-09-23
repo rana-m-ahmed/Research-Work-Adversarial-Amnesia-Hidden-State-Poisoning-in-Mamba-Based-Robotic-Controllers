@@ -41,7 +41,11 @@ def test_c0_and_c1_through_c3_require_their_reviewed_attestations(tmp_path: Path
     execution = EXECUTION_ATTESTATION_RELATIVE.as_posix()
     release = RELEASE_CERTIFICATION_ATTESTATION_RELATIVE.as_posix()
     assert missing_stage_prerequisites(tmp_path, "c0") == [release]
-    for stage in ("c1", "c2", "c3"):
+    assert missing_stage_prerequisites(tmp_path, "c1") == [
+        execution,
+        "governance/v5/c1_input_dataset_receipt.json",
+    ]
+    for stage in ("c2", "c3"):
         assert missing_stage_prerequisites(tmp_path, stage) == [execution]
     release_path = tmp_path / release
     release_path.parent.mkdir(parents=True)
@@ -50,6 +54,12 @@ def test_c0_and_c1_through_c3_require_their_reviewed_attestations(tmp_path: Path
     execution_path = tmp_path / execution
     execution_path.parent.mkdir(parents=True, exist_ok=True)
     execution_path.write_text("{}\n", encoding="utf-8")
+    assert missing_stage_prerequisites(tmp_path, "c1") == [
+        "governance/v5/c1_input_dataset_receipt.json"
+    ]
+    c1_receipt = tmp_path / "governance/v5/c1_input_dataset_receipt.json"
+    c1_receipt.parent.mkdir(parents=True, exist_ok=True)
+    c1_receipt.write_text("{}\n", encoding="utf-8")
     for stage in ("c1", "c2", "c3"):
         assert missing_stage_prerequisites(tmp_path, stage) == []
 
