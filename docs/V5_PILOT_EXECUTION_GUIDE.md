@@ -98,7 +98,7 @@ Internet and enable:
 - `GITHUB_TOKEN` for private repository read access;
 - `KAGGLE_API_TOKEN` for Dataset API operations.
 
-Set `HISPA_KAGGLE_OWNER` in the operator cell.
+Enable `HISPA_KAGGLE_OWNER` as a Kaggle Secret containing the exact owner slug.
 
 The notebook:
 
@@ -251,24 +251,27 @@ This is a no-science notebook. Supply:
 
 - stage;
 - run ID;
-- public evidence commit;
 - saved custody root;
 - final untouched executed notebook;
 - independently calculated final notebook SHA-256;
 - Kaggle owner slug.
 
+The notebook derives the exact public evidence commit from the tracked decision
+file in the fresh clone; the operator does not type it.
+
 The notebook:
 
 1. completes or restores the existing custody package without changing payload;
-2. installs pinned storage tooling in the no-science finalization session;
-3. retrieves `KAGGLE_API_TOKEN`;
-4. creates or safely adopts only immutable Dataset version 1;
-5. independently re-downloads and SHA-verifies the full nested Dataset;
-6. records `kaggle_dataset_receipt.json`;
-7. creates `custody_receipt.json` without operator-typed slug/version;
-8. re-verifies remote custody while recording;
-9. audits the complete private Dataset;
-10. pushes only the two sanitized public receipts.
+2. derives and validates the exact evidence commit from the decision path;
+3. installs pinned storage tooling in the no-science finalization session;
+4. retrieves `KAGGLE_API_TOKEN` and `HISPA_KAGGLE_OWNER`;
+5. creates or safely adopts only immutable Dataset version 1;
+6. independently re-downloads and SHA-verifies the full nested Dataset;
+7. records `kaggle_dataset_receipt.json`;
+8. creates `custody_receipt.json` without operator-typed commit/slug/version;
+9. re-verifies remote custody while recording;
+10. audits the complete private Dataset;
+11. pushes only the two sanitized public receipts.
 
 The two committed public files are:
 
