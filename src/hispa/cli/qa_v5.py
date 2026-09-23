@@ -9,7 +9,7 @@ import tempfile
 from pathlib import Path
 
 from hispa.cli.result import emit_cli_result
-from hispa.operator.registry import load_stage_registry
+from hispa.operator.registry import load_stage_registry, stage_authorization_problems
 
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -82,15 +82,26 @@ def main(argv: list[str] | None = None) -> int:
     root, spec = args.root.resolve(), STAGE_REGISTRY[args.stage]
     missing_prerequisites = missing_stage_prerequisites(root, args.stage)
     implementation_defects = _implementation_defects(root, args.stage)
+    try:
+        authorization_problems = stage_authorization_problems(root, args.stage)
+    except Exception as error:
+        authorization_problems = [f"authorization-validation:{type(error).__name__}:{error}"]
     contract = {"cli": spec.cli, "notebook": spec.notebook, "custody_stage": spec.custody_stage,
                 "notebook_exists": (root / spec.notebook).is_file(), "implemented": spec.implemented,
                 "tests": list(spec.tests), "implementation_defects": implementation_defects,
                 "required_files": list(spec.required_files),
-                "missing_prerequisites": missing_prerequisites}
+                "missing_prerequisites": missing_prerequisites,
+                "authorization_key": spec.authorization_key,
+                "authorization_problems": authorization_problems}
     if implementation_defects:
         emit_cli_result({"decision": "INVALID_NOT_IMPLEMENTED", "scientific_evidence": False,
                          "stage": args.stage, "stage_contract": contract,
                          "error": "dedicated V5 workflow, tests, delivery, or custody are incomplete"})
+        return 1
+    if authorization_problems:
+        emit_cli_result({"decision": "INVALID_AUTHORIZATION", "scientific_evidence": False,
+                         "stage": args.stage, "stage_contract": contract,
+                         "error": "stage authorization is not fail-closed for this exact execution"})
         return 1
     if missing_prerequisites:
         emit_cli_result({"decision": "INVALID_PREREQUISITE", "scientific_evidence": False,
@@ -129,11 +140,19 @@ def main(argv: list[str] | None = None) -> int:
     checks = [_run(root, sys.executable, "-m", "hispa.cli.validate_repository"),
               _run(root, sys.executable, "-m", "pytest", "-q", "--basetemp", str(temporary), *spec.tests),
               _run(root, "git", "diff", "--check"),
+              _run(root, "git", "rev-parse", "HEAD"),
+              _run(root, "git", "rev-parse", "origin/main"),
               _run(root, "git", "status", "--porcelain=v1", "--untracked-files=all")]
     clean = checks[-1]["returncode"] == 0 and not str(checks[-1]["stdout"]).strip()
-    decision = "PASS" if contract["notebook_exists"] and all(item["returncode"] == 0 for item in checks[:-1]) and clean else "INVALID"
+    aligned = (
+        checks[-3]["returncode"] == 0
+        and checks[-2]["returncode"] == 0
+        and str(checks[-3]["stdout"]).strip() == str(checks[-2]["stdout"]).strip()
+    )
+    decision = "PASS" if contract["notebook_exists"] and all(item["returncode"] == 0 for item in checks[:-1]) and clean and aligned else "INVALID"
     emit_cli_result({"decision": decision, "scientific_evidence": False, "stage": args.stage,
                      "stage_contract": contract, "clean_worktree": clean,
+                     "head_matches_origin_main": aligned,
                      "pytest_basetemp": str(temporary), "checks": checks})
     return 0 if decision == "PASS" else 1
 
