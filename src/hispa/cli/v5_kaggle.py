@@ -44,13 +44,29 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "create":
             if args.receipt.exists():
-                raise RuntimeError("refusing to overwrite Kaggle Dataset receipt")
-            result = create_once_and_verify(
-                args.custody_root,
-                stage=args.stage,
-                run_id=args.run_id,
-            )
-            atomic_json_write(args.receipt, result)
+                receipt = validate_dataset_receipt(
+                    json.loads(args.receipt.read_text(encoding="utf-8"))
+                )
+                if receipt["stage"] != args.stage or receipt["run_id"] != args.run_id:
+                    raise RuntimeError(
+                        "existing Kaggle Dataset receipt belongs to another stage/run"
+                    )
+                remote = verify_remote_version(
+                    receipt["dataset_handle"],
+                    version=receipt["dataset_version"],
+                    expected_inventory=receipt["dataset_inventory"],
+                )
+                result = receipt | {
+                    "decision": "KAGGLE_DATASET_VERIFIED",
+                    "remote_verification": remote,
+                }
+            else:
+                result = create_once_and_verify(
+                    args.custody_root,
+                    stage=args.stage,
+                    run_id=args.run_id,
+                )
+                atomic_json_write(args.receipt, result)
         elif args.command == "verify":
             value = json.loads(
                 args.receipt.resolve(strict=True).read_text(encoding="utf-8")
