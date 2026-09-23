@@ -112,7 +112,7 @@ def main(argv: list[str] | None = None) -> int:
                          "error": (
                              "approved no-science release certification is absent; certify and approve before C0"
                              if args.stage == "c0"
-                             else "required reviewed predecessor artifact is absent; complete predecessor custody/audit before this stage"
+                             else "required reviewed predecessor/input artifact is absent; complete provisioning or predecessor custody/audit before this stage"
                          )})
         return 1
     prerequisite_error = None
@@ -127,6 +127,12 @@ def main(argv: list[str] | None = None) -> int:
             from hispa.governance.v5_protocol import validate_execution_attestation
 
             validate_execution_attestation(root)
+            if args.stage == "c1":
+                from hispa.governance.v5_inputs import (
+                    validate_c1_input_dataset_receipt,
+                )
+
+                validate_c1_input_dataset_receipt(root)
     except Exception as error:
         prerequisite_error = f"{type(error).__name__}: {error}"
     if prerequisite_error:
