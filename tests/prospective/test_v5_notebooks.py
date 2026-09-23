@@ -68,6 +68,8 @@ def test_v5_notebook_is_output_free_self_contained_and_pushes_only_its_stage(
     if name == "KAGGLE_V5_COLLECTOR_TRAINING.ipynb":
         assert "scientific_child_environment" in source
         assert "env=scientific_child_environment()" in source
+        assert "validate_c1_input_dataset_receipt" in source
+        assert source.index("validate_c1_input_dataset_receipt") < source.index("Path('/kaggle/input')")
 
 
 def test_c0_runtime_baseline_notebook_is_output_free_and_cannot_open_data() -> None:
