@@ -365,17 +365,17 @@ if CUSTODY_COMPLETION_READY:
     subprocess.run([sys.executable,'-m','pip','install','-q','-e',str(ROOT)+'[custody]'],check=True)
     kaggle_token=UserSecretsClient().get_secret('KAGGLE_API_TOKEN')
     if not kaggle_token: raise RuntimeError('KAGGLE_API_TOKEN is required only for no-science custody finalization')
-    os.environ['KAGGLE_API_TOKEN']=kaggle_token; os.environ['HISPA_KAGGLE_OWNER']=HISPA_KAGGLE_OWNER
+    custody_env=os.environ.copy(); custody_env['KAGGLE_API_TOKEN']=kaggle_token; custody_env['HISPA_KAGGLE_OWNER']=HISPA_KAGGLE_OWNER
     dataset_receipt=Path('/kaggle/working')/('hispa-v5-kaggle-dataset-receipt-'+RUN_ID+'.json')
-    created=subprocess.run([sys.executable,'-m','hispa.cli.v5_kaggle','create','--custody-root',str(RECOVERY_ROOT),'--stage',STAGE,'--run-id',RUN_ID,'--receipt',str(dataset_receipt)],cwd=ROOT,text=True,capture_output=True)
+    created=subprocess.run([sys.executable,'-m','hispa.cli.v5_kaggle','create','--custody-root',str(RECOVERY_ROOT),'--stage',STAGE,'--run-id',RUN_ID,'--receipt',str(dataset_receipt)],cwd=ROOT,text=True,capture_output=True,env=custody_env)
     print(created.stdout)
     DATASET_RESULT=parse_cli_result(created.stdout)
     if created.returncode!=0 or DATASET_RESULT.get('decision')!='KAGGLE_DATASET_VERIFIED': raise RuntimeError('private Dataset creation/verification failed; preserve local custody and do not rerun science')
     custody_output=ROOT/'evidence/v5/custody'/STAGE/'runs'/RUN_ID/'custody_receipt.json'
-    record=subprocess.run([sys.executable,'-m','hispa.cli.v5_custody','record','--root',str(ROOT),'--private-dataset-root',str(RECOVERY_ROOT),'--private-payload-root',str(RECOVERY_ROOT/'payload'),'--archive',str(RECOVERY_ROOT/ARCHIVE_FILENAME),'--archive-sidecar',str(RECOVERY_ROOT/(ARCHIVE_FILENAME+'.sha256')),'--executed-notebook',str(RECOVERY_ROOT/'executed_notebook.ipynb'),'--private-handoff',str(RECOVERY_ROOT/'private_handoff.json'),'--output',str(custody_output),'--stage',STAGE,'--run-id',RUN_ID,'--public-evidence-commit',PUBLIC_EVIDENCE_COMMIT,'--public-decision',str(public_decision),'--kaggle-dataset-receipt',str(dataset_receipt),'--executed-notebook-sha256',FINAL_EXECUTED_NOTEBOOK_SHA256],cwd=ROOT,text=True,capture_output=True)
+    record=subprocess.run([sys.executable,'-m','hispa.cli.v5_custody','record','--root',str(ROOT),'--private-dataset-root',str(RECOVERY_ROOT),'--private-payload-root',str(RECOVERY_ROOT/'payload'),'--archive',str(RECOVERY_ROOT/ARCHIVE_FILENAME),'--archive-sidecar',str(RECOVERY_ROOT/(ARCHIVE_FILENAME+'.sha256')),'--executed-notebook',str(RECOVERY_ROOT/'executed_notebook.ipynb'),'--private-handoff',str(RECOVERY_ROOT/'private_handoff.json'),'--output',str(custody_output),'--stage',STAGE,'--run-id',RUN_ID,'--public-evidence-commit',PUBLIC_EVIDENCE_COMMIT,'--public-decision',str(public_decision),'--kaggle-dataset-receipt',str(dataset_receipt),'--executed-notebook-sha256',FINAL_EXECUTED_NOTEBOOK_SHA256],cwd=ROOT,text=True,capture_output=True,env=custody_env)
     print(record.stdout)
     RECORD=parse_cli_result(record.stdout)
-    os.environ.pop('KAGGLE_API_TOKEN',None); os.environ.pop('HISPA_KAGGLE_OWNER',None); kaggle_token=None
+    kaggle_token=None; custody_env.pop('KAGGLE_API_TOKEN',None); custody_env.pop('HISPA_KAGGLE_OWNER',None)
     if record.returncode!=0: raise RuntimeError('custody receipt recording failed; science must not be rerun')
     audit=subprocess.run([sys.executable,'-m','hispa.cli.v5_custody','audit','--root',str(ROOT),'--receipt',str(custody_output),'--private-dataset-root',str(RECOVERY_ROOT)],cwd=ROOT,text=True,capture_output=True)
     print(audit.stdout)
