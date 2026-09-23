@@ -51,6 +51,7 @@ def main(argv: list[str] | None = None) -> int:
         else:
             raise SystemExit("--output must be outside the repository so the audit cannot dirty its own checkout")
 
+    fetch = _run(root, "git", "fetch", "--quiet", "origin", "main")
     initial_status = _run(
         root, "git", "status", "--porcelain=v1", "--untracked-files=all"
     )
@@ -68,6 +69,7 @@ def main(argv: list[str] | None = None) -> int:
     )
 
     checks: list[dict[str, Any]] = [
+        fetch,
         {"command": ["preflight-clean-worktree"], "returncode": 0 if initial_clean else 1,
          "stdout": str(initial_status["stdout"]), "stderr": str(initial_status["stderr"])},
         {"command": ["preflight-head-equals-origin-main"], "returncode": 0 if initially_aligned else 1,
@@ -138,6 +140,7 @@ def main(argv: list[str] | None = None) -> int:
         "head": head or None,
         "origin_main": origin or None,
         "head_matches_origin_main": aligned,
+        "origin_main_fetch_passed": fetch["returncode"] == 0,
         "initial_clean_worktree": initial_clean,
         "initial_head_matches_origin_main": initially_aligned,
         "clean_worktree": clean,
