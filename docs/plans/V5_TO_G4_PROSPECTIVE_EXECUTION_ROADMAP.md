@@ -2,8 +2,9 @@
 
 Status date: 2026-09-22
 
-Current gate: no-science release certification and independent approval are
-required before C0. Collector training remains the only governance-authorized
+Current gate: final no-science Kaggle storage QA and C1 input provisioning are
+required before source freeze. Release certification and independent approval
+then precede C0. Collector training remains the only governance-authorized
 scientific stage, but it cannot execute until the release and C0 runtime
 attestations are committed.
 
@@ -260,10 +261,18 @@ never requires opening the locked test. Confirmation is a future protocol.
 
 ## 7. Immediate next action
 
-Do not start another Kaggle session during the full-route repair. Close the
-remaining findings in `docs/reports/V5_FULL_ROUTE_EXECUTION_AUDIT_20260905.md`,
-including the pre-execution validation-loss interpretation review. Dedicated
-D1–G4 workflows, recovery tests and independent release review remain required.
-Only after release: freeze the execution commit, run C0 in two fresh no-data
-sessions, independently approve the runtime amendment, then advance C1 onward
-through separate authorization, execution, durable preservation and custody audit.
+Run `notebooks/prospective/KAGGLE_V5_STORAGE_CANARY.ipynb` as the final
+pre-release infrastructure gate. It must demonstrate recursive immutable
+version-1 Dataset custody and provision the exact locked C1 two-file input
+Dataset. Independently review its C1 receipt and commit it at
+`governance/v5/c1_input_dataset_receipt.json`.
+
+Then run the complete fresh-clone QA suite and notebook-regeneration check. If
+and only if the current pre-release audit has no P0 implementation finding,
+freeze the source commit and run the no-data release certification.
+
+After independent release approval, run C0 in two fresh no-science sessions.
+Candidate A and the Session-B review package are API-provisioned only after the
+runtime measurement they preserve. Independently approve the runtime amendment,
+then advance C1 onward through separate authorization, execution, durable
+preservation and API-verified custody.
