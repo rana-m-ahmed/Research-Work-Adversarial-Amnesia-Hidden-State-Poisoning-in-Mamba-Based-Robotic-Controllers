@@ -65,7 +65,8 @@ def full_route_readiness(root: Path) -> tuple[bool, list[str]]:
 
 def missing_stage_prerequisites(root: Path, stage: str) -> list[str]:
     """Return immutable/reviewed inputs that must exist before stage QA."""
-    return [item for item in STAGE_REGISTRY[stage].required_files if not (root / item).is_file()]
+    spec = load_stage_registry(root.resolve())[stage]
+    return [item for item in spec.required_files if not (root / item).is_file()]
 
 
 def _run(root: Path, *command: str) -> dict[str, object]:
@@ -79,7 +80,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--root", type=Path, default=ROOT)
     parser.add_argument("--stage", choices=tuple(STAGE_REGISTRY), required=True)
     args = parser.parse_args(argv)
-    root, spec = args.root.resolve(), STAGE_REGISTRY[args.stage]
+    root = args.root.resolve()
+    registry = load_stage_registry(root)
+    spec = registry[args.stage]
     missing_prerequisites = missing_stage_prerequisites(root, args.stage)
     implementation_defects = _implementation_defects(root, args.stage)
     try:
