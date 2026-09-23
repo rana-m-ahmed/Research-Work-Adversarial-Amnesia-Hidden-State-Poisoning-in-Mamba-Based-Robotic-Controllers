@@ -67,3 +67,70 @@ def test_operator_rejects_stale_execution_attestation(
     )
     with pytest.raises(OperatorPlanError, match="execution-runtime attestation"):
         plan_next_stage(root)
+
+
+def test_operator_c1_ready_requires_semantically_valid_input_receipt(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from hispa.operator.registry import StageSpec
+    import hispa.governance.v5_inputs as inputs
+
+    root = tmp_path / "repo"
+    (root / "governance/v5").mkdir(parents=True)
+    (root / "governance/v5/release_certification_attestation.json").write_text(
+        "{}\n", encoding="utf-8"
+    )
+    (root / "governance/v5/execution_runtime_attestation.json").write_text(
+        "{}\n", encoding="utf-8"
+    )
+    (root / "governance/v5/c1_input_dataset_receipt.json").write_text(
+        "{}\n", encoding="utf-8"
+    )
+    notebook = root / "notebooks/c1.ipynb"
+    notebook.parent.mkdir(parents=True)
+    notebook.write_text("{}\n", encoding="utf-8")
+
+    spec = StageSpec(
+        display_name="Collector training",
+        cli="hispa.cli.v5_collector train",
+        notebook="notebooks/c1.ipynb",
+        tests=("tests/x.py",),
+        custody_stage="collector_training",
+        implemented=True,
+        required_files=(
+            "governance/v5/execution_runtime_attestation.json",
+            "governance/v5/c1_input_dataset_receipt.json",
+        ),
+        authorization_key="collector_training_authorized",
+        successor="c2",
+    )
+    monkeypatch.setattr(planner, "load_stage_registry", lambda _: {"c1": spec})
+    monkeypatch.setattr(
+        planner,
+        "validate_v5_authorization",
+        lambda _: {
+            "collector_training_authorized": True,
+            "collector_qualification_authorized": False,
+            "test_access_authorized": False,
+            "protocol_locked": True,
+        },
+    )
+    monkeypatch.setattr(
+        planner, "stage_authorization_problems", lambda *_args: []
+    )
+    monkeypatch.setattr(
+        planner,
+        "validate_release_certification_attestation",
+        lambda *_args, **_kwargs: {},
+    )
+    monkeypatch.setattr(planner, "validate_execution_attestation", lambda *_args: {})
+    monkeypatch.setattr(
+        inputs,
+        "validate_c1_input_dataset_receipt",
+        lambda *_args: (_ for _ in ()).throw(RuntimeError("bad C1 receipt")),
+    )
+
+    result = plan_next_stage(root)
+    assert result["decision"] == "INVALID_PREREQUISITE"
+    assert result["stage"] == "c1"
+    assert "locked two-file substrate" in result["reason"]
