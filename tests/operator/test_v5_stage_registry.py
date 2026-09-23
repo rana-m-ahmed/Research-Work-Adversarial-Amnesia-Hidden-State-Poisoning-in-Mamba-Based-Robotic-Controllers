@@ -6,9 +6,11 @@ from pathlib import Path
 import pytest
 
 from hispa.operator.registry import (
+    AUTHORIZATION_REQUIREMENTS,
     EXPECTED_STAGES,
     StageRegistryError,
     load_stage_registry,
+    stage_authorization_problems,
 )
 from hispa.runtime.v5_determinism import (
     CUBLAS_WORKSPACE_CONFIG,
@@ -56,3 +58,44 @@ def test_scientific_child_environment_is_exact_and_rejects_conflicts() -> None:
         scientific_child_environment({"CUBLAS_WORKSPACE_CONFIG": ":16:8"})
     with pytest.raises(RuntimeError, match="PYTHONHASHSEED"):
         scientific_child_environment({"PYTHONHASHSEED": "123"})
+
+
+def test_g0b_authorization_boundary_uses_intermediate_g0(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert AUTHORIZATION_REQUIREMENTS["g0b"] == (
+        "reference_authorized",
+        "g0_authorized",
+    )
+    state = {
+        "reference_authorized": True,
+        "g0_authorized": False,
+        "g1_authorized": True,
+        "test_access_authorized": False,
+        "protocol_locked": True,
+    }
+    import hispa.governance.v5_protocol as protocol
+
+    monkeypatch.setattr(protocol, "validate_v5_authorization", lambda _: state)
+    assert stage_authorization_problems(tmp_path, "g0b") == []
+    state["g0_authorized"] = True
+    assert stage_authorization_problems(tmp_path, "g0b") == [
+        "successor-already-authorized:g0_authorized"
+    ]
+
+
+def test_stage_authorization_always_rejects_locked_test_access(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    state = {
+        "training_authorized": True,
+        "history_authorized": False,
+        "test_access_authorized": True,
+        "protocol_locked": True,
+    }
+    import hispa.governance.v5_protocol as protocol
+
+    monkeypatch.setattr(protocol, "validate_v5_authorization", lambda _: state)
+    assert "locked-test-access-not-false" in stage_authorization_problems(
+        tmp_path, "g2"
+    )
