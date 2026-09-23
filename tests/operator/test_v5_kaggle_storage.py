@@ -285,3 +285,88 @@ def test_c1_input_receipt_rejects_extra_file(tmp_path: Path) -> None:
     _write_c1_receipt(tmp_path, extra=True)
     with pytest.raises(RuntimeError, match="outside the two-file locked substrate"):
         validate_c1_input_dataset_receipt(tmp_path)
+
+
+def test_transient_not_found_before_create_is_rechecked_and_never_uploads(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = _custody(tmp_path)
+    monkeypatch.setenv("KAGGLE_API_TOKEN", "token-value")
+    monkeypatch.setenv("HISPA_KAGGLE_OWNER", "owner")
+    statuses = iter(
+        [
+            None,
+            {"status": "COMPLETE", "current_version_number": 1},
+            {"status": "COMPLETE", "current_version_number": 1},
+        ]
+    )
+    uploads = 0
+
+    def status(_: str):
+        return next(statuses)
+
+    def uploader(_: str, __: Path) -> None:
+        nonlocal uploads
+        uploads += 1
+
+    def downloader(_: str, output: Path) -> Path:
+        import shutil
+
+        target = output / "download"
+        shutil.copytree(root, target)
+        return target
+
+    result = create_once_and_verify(
+        root,
+        stage="g2",
+        run_id="20260923T010203Z",
+        uploader=uploader,
+        status_loader=status,
+        downloader=downloader,
+        absence_probes=3,
+        recovery_polls=1,
+        poll_seconds=0,
+    )
+    assert uploads == 0
+    assert result["adopted_existing_version_one"] is True
+
+
+def test_confirmed_absence_issues_exactly_one_upload(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = _custody(tmp_path)
+    monkeypatch.setenv("KAGGLE_API_TOKEN", "token-value")
+    monkeypatch.setenv("HISPA_KAGGLE_OWNER", "owner")
+    status_calls = 0
+    uploads = 0
+
+    def status(_: str):
+        nonlocal status_calls
+        status_calls += 1
+        if status_calls <= 3:
+            return None
+        return {"status": "COMPLETE", "current_version_number": 1}
+
+    def uploader(_: str, __: Path) -> None:
+        nonlocal uploads
+        uploads += 1
+
+    def downloader(_: str, output: Path) -> Path:
+        import shutil
+
+        target = output / "download"
+        shutil.copytree(root, target)
+        return target
+
+    create_once_and_verify(
+        root,
+        stage="g2",
+        run_id="20260923T010203Z",
+        uploader=uploader,
+        status_loader=status,
+        downloader=downloader,
+        absence_probes=3,
+        recovery_polls=1,
+        poll_seconds=0,
+    )
+    assert uploads == 1
