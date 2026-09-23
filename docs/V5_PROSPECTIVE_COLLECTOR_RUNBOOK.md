@@ -65,6 +65,19 @@ The review custody is then API-created and independently byte-verified. A
 storage failure after a valid A/B comparison does not invalidate that
 comparison; retry storage only.
 
+The notebook emits `storage_stage` and `storage_run_id` in
+`HISPA_C0_STORAGE_JSON`. Reuse that exact run ID during recovery. For
+Session A:
+
+`python -m hispa.cli.v5_kaggle finalize-c0-a --root <repo> --candidate <candidate-a.json> --run-id <storage_run_id> --receipt <receipt.json>`
+
+For Session B review storage:
+
+`python -m hispa.cli.v5_kaggle finalize-c0-review --root <repo> --bundle <review-bundle.zip> --sidecar <review-bundle.zip.sha256> --run-id <storage_run_id> --receipt <receipt.json>`
+
+These are no-science transport recovery commands. They revalidate preserved
+bytes and must not recapture either runtime candidate.
+
 Only an exact payload-baseline match permits an independent reviewer to run
 `python -m hispa.cli.v5_runtime approve --first <A> --second <B>` from a clean
 repository and deliver the separate execution-runtime amendment.
