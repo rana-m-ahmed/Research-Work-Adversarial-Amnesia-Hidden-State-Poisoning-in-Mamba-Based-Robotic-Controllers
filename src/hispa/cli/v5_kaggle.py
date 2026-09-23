@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import shutil
+import tempfile
 from pathlib import Path
 
 from hispa.artifacts.records import atomic_json_write
@@ -28,6 +30,16 @@ def main(argv: list[str] | None = None) -> int:
     verify = commands.add_parser("verify")
     verify.add_argument("--receipt", type=Path, required=True)
 
+    canary = commands.add_parser("canary")
+    canary.add_argument("--run-id", required=True)
+    canary.add_argument("--receipt", type=Path, required=True)
+
+    c1 = commands.add_parser("provision-c1-inputs")
+    c1.add_argument("--dataset", type=Path, required=True)
+    c1.add_argument("--bootstrap-manifest", type=Path, required=True)
+    c1.add_argument("--run-id", required=True)
+    c1.add_argument("--receipt", type=Path, required=True)
+
     args = parser.parse_args(argv)
     try:
         if args.command == "create":
@@ -39,7 +51,7 @@ def main(argv: list[str] | None = None) -> int:
                 run_id=args.run_id,
             )
             atomic_json_write(args.receipt, result)
-        else:
+        elif args.command == "verify":
             value = json.loads(
                 args.receipt.resolve(strict=True).read_text(encoding="utf-8")
             )
@@ -58,6 +70,79 @@ def main(argv: list[str] | None = None) -> int:
                 "dataset_version": receipt["dataset_version"],
                 "dataset_inventory_hash": remote["dataset_inventory_hash"],
             }
+        elif args.command == "canary":
+            if args.receipt.exists():
+                raise RuntimeError("refusing to overwrite Kaggle canary receipt")
+            with tempfile.TemporaryDirectory(
+                prefix="hispa-v5-storage-canary-"
+            ) as directory:
+                root = Path(directory)
+                (root / "nested" / "deeper").mkdir(parents=True)
+                (root / "root.txt").write_text(
+                    "hispa-v5-storage-canary\n", encoding="utf-8"
+                )
+                (root / "nested" / "payload.bin").write_bytes(
+                    bytes(range(64))
+                )
+                (root / "nested" / "deeper" / "sentinel.json").write_text(
+                    json.dumps(
+                        {"schema": "hispa-v5-storage-canary/v1"},
+                        sort_keys=True,
+                    )
+                    + "\n",
+                    encoding="utf-8",
+                )
+                result = create_once_and_verify(
+                    root,
+                    stage="storage_canary",
+                    run_id=args.run_id,
+                )
+            result = result | {
+                "decision": "KAGGLE_STORAGE_CANARY_PASS",
+                "nested_directory_verified": True,
+                "automatic_version_retry": False,
+                "privacy_requires_authenticated_metadata_or_UI_review": True,
+            }
+            atomic_json_write(args.receipt, result)
+        else:
+            from hispa.artifacts.records import sha256_file
+            from hispa.training.v5_data import (
+                BOOTSTRAP_MANIFEST_SHA256,
+                DERIVED_DATASET_SHA256,
+            )
+
+            if args.receipt.exists():
+                raise RuntimeError("refusing to overwrite C1 input Dataset receipt")
+            dataset = args.dataset.resolve(strict=True)
+            manifest = args.bootstrap_manifest.resolve(strict=True)
+            if (
+                dataset.name != "collector_training_derived.hdf5"
+                or sha256_file(dataset) != DERIVED_DATASET_SHA256
+                or manifest.name != "bootstrap_training_manifest.json"
+                or sha256_file(manifest) != BOOTSTRAP_MANIFEST_SHA256
+            ):
+                raise RuntimeError(
+                    "C1 bootstrap inputs do not match the locked filename/hash contract"
+                )
+            with tempfile.TemporaryDirectory(
+                prefix="hispa-v5-c1-inputs-"
+            ) as directory:
+                root = Path(directory)
+                shutil.copyfile(dataset, root / dataset.name)
+                shutil.copyfile(manifest, root / manifest.name)
+                result = create_once_and_verify(
+                    root,
+                    stage="c1_input",
+                    run_id=args.run_id,
+                )
+            result = result | {
+                "decision": "C1_INPUT_DATASET_VERIFIED",
+                "locked_input_hashes": {
+                    dataset.name: DERIVED_DATASET_SHA256,
+                    manifest.name: BOOTSTRAP_MANIFEST_SHA256,
+                },
+            }
+            atomic_json_write(args.receipt, result)
     except Exception as error:
         emit_cli_result(
             {
