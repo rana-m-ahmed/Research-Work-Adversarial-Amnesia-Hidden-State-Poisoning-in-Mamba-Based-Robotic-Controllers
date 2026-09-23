@@ -244,10 +244,18 @@ def test_delivery_rejects_private_data_token_and_oversized_blob(tmp_path: Path) 
     private.write_bytes(b"fixture")
     with pytest.raises(RuntimeError, match="private data"):
         v5_delivery._validate_files(tmp_path, (private.name,))
+    numpy_private = tmp_path / "trajectory.npz"
+    numpy_private.write_bytes(b"fixture")
+    with pytest.raises(RuntimeError, match="private data"):
+        v5_delivery._validate_files(tmp_path, (numpy_private.name,))
     token = tmp_path / "manifest.json"
     token.write_text("github_pat_fixture", encoding="utf-8")
     with pytest.raises(RuntimeError, match="credential"):
         v5_delivery._validate_files(tmp_path, (token.name,))
+    kaggle_token = tmp_path / "kaggle.json"
+    kaggle_token.write_text("KAGGLE_API_TOKEN=fixture", encoding="utf-8")
+    with pytest.raises(RuntimeError, match="credential"):
+        v5_delivery._validate_files(tmp_path, (kaggle_token.name,))
     large = tmp_path / "large.json"
     with large.open("wb") as handle:
         handle.truncate(50 * 1024 * 1024 + 1)
@@ -355,7 +363,7 @@ def test_public_custody_receipt_requires_the_exact_upstream_decision(
         "decision": "CUSTODY_RECORDED", "scientific_evidence": False,
         "stage": "collector_training", "run_id": "20260831T010203Z",
         "recorded_utc": "2026-08-31T01:02:03+00:00",
-        "private_dataset_slug": "owner/dataset", "private_dataset_version": "3",
+        "private_dataset_slug": "owner/dataset", "private_dataset_version": "1",
         "public_evidence_commit": commit,
         "public_decision_path": decision.relative_to(root).as_posix(),
         "public_evidence_decision_sha256": committed_decision_hash,
@@ -369,6 +377,32 @@ def test_public_custody_receipt_requires_the_exact_upstream_decision(
     value["payload_inventory_hash"] = canonical_json_hash(value["payload_inventory"])
     value["dataset_inventory_hash"] = canonical_json_hash(value["dataset_inventory"])
     receipt.write_text(json.dumps(value), encoding="utf-8")
+    kaggle_receipt = receipt.parent / "kaggle_dataset_receipt.json"
+    kaggle_receipt.write_text(
+        json.dumps(
+            {
+                "schema_version": "hispa-v5-kaggle-dataset-receipt/v1",
+                "decision": "KAGGLE_DATASET_VERIFIED",
+                "scientific_evidence": False,
+                "stage": "collector_training",
+                "run_id": "20260831T010203Z",
+                "verified_utc": "2026-08-31T01:02:04+00:00",
+                "dataset_handle": "owner/dataset",
+                "dataset_version": 1,
+                "private_creation_contract": "kagglehub_create_dataset_is_private_true",
+                "adopted_existing_version_one": False,
+                "dataset_inventory": value["dataset_inventory"],
+                "dataset_inventory_hash": value["dataset_inventory_hash"],
+                "remote_verification": {
+                    "decision": "KAGGLE_REMOTE_VERIFIED",
+                    "dataset_handle": "owner/dataset",
+                    "dataset_version": 1,
+                    "dataset_inventory_hash": value["dataset_inventory_hash"],
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
     assert validate_public_custody_receipt(
         root, stage="collector_training", run_id="20260831T010203Z", decision_sha256=committed_decision_hash
     )["run_id"] == "20260831T010203Z"
