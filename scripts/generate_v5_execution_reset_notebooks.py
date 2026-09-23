@@ -338,19 +338,19 @@ custody_notebook = {
     'cells': [
         markdown('# V5 custody completion — no scientific execution\nAttach the complete saved output Dataset and the final untouched executed notebook export. Supply the exact operator metadata below. This notebook never trains, rolls out, authorizes or pushes science.'),
         cell(custody_bootstrap),
-        cell('''# Explicit reviewed operator metadata: do not guess Dataset version or export identity.
+        cell('''# Explicit reviewed operator metadata. Dataset slug/version are never typed manually.
 STAGE='collector_training'
 RUN_ID=''
 PUBLIC_EVIDENCE_COMMIT=''
 SAVED_CUSTODY_ROOT=''
 FINAL_EXECUTED_NOTEBOOK=''
 FINAL_EXECUTED_NOTEBOOK_SHA256=''
-PRIVATE_DATASET_SLUG=''
-PRIVATE_DATASET_VERSION=''
+HISPA_KAGGLE_OWNER=''
 ARCHIVE_FILENAME='hispa-v5-prospective-collector-training.zip'
-CUSTODY_COMPLETION_READY=all((RUN_ID,PUBLIC_EVIDENCE_COMMIT,SAVED_CUSTODY_ROOT,FINAL_EXECUTED_NOTEBOOK,FINAL_EXECUTED_NOTEBOOK_SHA256,PRIVATE_DATASET_SLUG,PRIVATE_DATASET_VERSION))
+CUSTODY_COMPLETION_READY=all((RUN_ID,PUBLIC_EVIDENCE_COMMIT,SAVED_CUSTODY_ROOT,FINAL_EXECUTED_NOTEBOOK,FINAL_EXECUTED_NOTEBOOK_SHA256,HISPA_KAGGLE_OWNER))
 if not CUSTODY_COMPLETION_READY: print('CUSTODY_INCOMPLETE: fill the explicit metadata; no changes were made.')'''),
         cell('''from hispa.cli.result import parse_cli_result
+from hispa.artifacts.records import sha256_file
 if CUSTODY_COMPLETION_READY:
     names={'collector_training':'training_decision.json','collector_qualification':'qualification_decision.json','collection':'collection_decision.json'}
     if STAGE not in names: raise ValueError('unsupported custody stage')
@@ -361,9 +361,34 @@ if CUSTODY_COMPLETION_READY:
     completed=subprocess.run(command,cwd=ROOT,text=True,capture_output=True)
     print(completed.stdout)
     COMPLETION=parse_cli_result(completed.stdout)
-    print('REVIEWED_SOURCE_DATASET',PRIVATE_DATASET_SLUG,'VERSION',PRIVATE_DATASET_VERSION)
-    print('RECOVERY_OUTPUT',RECOVERY_ROOT)
-    print('SAVE VERSION: preserve the complete recovery directory as a new private Dataset version. Record its actual slug/version in the receipt after publishing it. Do not use the source version for modified recovery outputs. Run v5_custody record and audit on a fresh clone; no successor is authorized here.')'''),
+    if completed.returncode!=0 or COMPLETION.get('decision')!='CUSTODY_COMPLETED': raise RuntimeError('custody completion failed; science must not be rerun')
+    subprocess.run([sys.executable,'-m','pip','install','-q','-e',str(ROOT)+'[custody]'],check=True)
+    kaggle_token=UserSecretsClient().get_secret('KAGGLE_API_TOKEN')
+    if not kaggle_token: raise RuntimeError('KAGGLE_API_TOKEN is required only for no-science custody finalization')
+    os.environ['KAGGLE_API_TOKEN']=kaggle_token; os.environ['HISPA_KAGGLE_OWNER']=HISPA_KAGGLE_OWNER
+    dataset_receipt=Path('/kaggle/working')/('hispa-v5-kaggle-dataset-receipt-'+RUN_ID+'.json')
+    try:
+        created=subprocess.run([sys.executable,'-m','hispa.cli.v5_kaggle','create','--custody-root',str(RECOVERY_ROOT),'--stage',STAGE,'--run-id',RUN_ID,'--receipt',str(dataset_receipt)],cwd=ROOT,text=True,capture_output=True)
+        print(created.stdout)
+        DATASET_RESULT=parse_cli_result(created.stdout)
+        if created.returncode!=0 or DATASET_RESULT.get('decision')!='KAGGLE_DATASET_VERIFIED': raise RuntimeError('private Dataset creation/verification failed; preserve local custody and do not rerun science')
+    finally:
+        os.environ.pop('KAGGLE_API_TOKEN',None); os.environ.pop('HISPA_KAGGLE_OWNER',None); kaggle_token=None
+    custody_output=ROOT/'evidence/v5/custody'/STAGE/'runs'/RUN_ID/'custody_receipt.json'
+    record=subprocess.run([sys.executable,'-m','hispa.cli.v5_custody','record','--root',str(ROOT),'--private-dataset-root',str(RECOVERY_ROOT),'--private-payload-root',str(RECOVERY_ROOT/'payload'),'--archive',str(RECOVERY_ROOT/ARCHIVE_FILENAME),'--archive-sidecar',str(RECOVERY_ROOT/(ARCHIVE_FILENAME+'.sha256')),'--executed-notebook',str(RECOVERY_ROOT/'executed_notebook.ipynb'),'--private-handoff',str(RECOVERY_ROOT/'private_handoff.json'),'--output',str(custody_output),'--stage',STAGE,'--run-id',RUN_ID,'--public-evidence-commit',PUBLIC_EVIDENCE_COMMIT,'--public-decision',str(public_decision),'--kaggle-dataset-receipt',str(dataset_receipt),'--executed-notebook-sha256',FINAL_EXECUTED_NOTEBOOK_SHA256],cwd=ROOT,text=True,capture_output=True)
+    print(record.stdout)
+    RECORD=parse_cli_result(record.stdout)
+    if record.returncode!=0: raise RuntimeError('custody receipt recording failed; science must not be rerun')
+    audit=subprocess.run([sys.executable,'-m','hispa.cli.v5_custody','audit','--root',str(ROOT),'--receipt',str(custody_output),'--private-dataset-root',str(RECOVERY_ROOT)],cwd=ROOT,text=True,capture_output=True)
+    print(audit.stdout)
+    AUDIT=parse_cli_result(audit.stdout)
+    if audit.returncode!=0 or AUDIT.get('decision')!='CUSTODY_AUDITED': raise RuntimeError('custody audit failed; science must not be rerun')
+    base=subprocess.run(['git','rev-parse','HEAD'],cwd=ROOT,text=True,capture_output=True,check=True).stdout.strip()
+    push=subprocess.run([sys.executable,'-m','hispa.cli.v5_custody','push','--root',str(ROOT),'--stage',STAGE,'--run-id',RUN_ID,'--decision-sha256',sha256_file(public_decision),'--base-commit',base],cwd=ROOT,text=True,capture_output=True)
+    print(push.stdout)
+    PUSH=parse_cli_result(push.stdout)
+    if push.returncode!=0 or PUSH.get('decision')!='CUSTODY_PUSHED': raise RuntimeError('custody Git delivery failed; preserve completed custody and retry delivery only')
+    print('CUSTODY_FINALIZATION_PASS: exact private Dataset version 1 was independently downloaded and byte-verified; public custody receipts were audited and pushed. No successor is authorized here.')'''),
     ],
     'metadata': {'kernelspec': {'display_name': 'Python 3', 'language': 'python', 'name': 'python3'}},
     'nbformat': 4, 'nbformat_minor': 5,
