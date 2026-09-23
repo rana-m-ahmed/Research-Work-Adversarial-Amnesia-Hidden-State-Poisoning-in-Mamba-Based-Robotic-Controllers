@@ -261,6 +261,8 @@ never requires opening the locked test. Confirmation is a future protocol.
 
 ## 7. Immediate next action
 
+Current implementation-audit status: `docs/reports/V5_PRE_RELEASE_IMPLEMENTATION_AUDIT_20260923.md`.
+
 Run `notebooks/prospective/KAGGLE_V5_STORAGE_CANARY.ipynb` as the final
 pre-release infrastructure gate. It must demonstrate recursive immutable
 version-1 Dataset custody and provision the exact locked C1 two-file input
