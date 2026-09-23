@@ -33,6 +33,9 @@ jobs:
       - name: Compile source and tests
         run: python -m compileall -q src tests scripts
 
+      - name: Undefined-name correctness checks
+        run: ruff check src tests scripts --select F821,F822,F823
+
       - name: Validate repository
         run: python -m hispa.cli.validate_repository
 
