@@ -31,7 +31,10 @@ def _root(tmp_path: Path) -> Path:
 def test_operator_rejects_stale_release_attestation(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    import hispa.governance.v5_inputs as inputs
+
     root = _root(tmp_path)
+    monkeypatch.setattr(inputs, "validate_c1_input_dataset_receipt", lambda *_args: {})
     monkeypatch.setattr(
         planner,
         "validate_v5_authorization",
@@ -49,7 +52,10 @@ def test_operator_rejects_stale_release_attestation(
 def test_operator_rejects_stale_execution_attestation(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    import hispa.governance.v5_inputs as inputs
+
     root = _root(tmp_path)
+    monkeypatch.setattr(inputs, "validate_c1_input_dataset_receipt", lambda *_args: {})
     monkeypatch.setattr(
         planner,
         "validate_v5_authorization",
@@ -124,11 +130,16 @@ def test_operator_c1_ready_requires_semantically_valid_input_receipt(
         lambda *_args, **_kwargs: {},
     )
     monkeypatch.setattr(planner, "validate_execution_attestation", lambda *_args: {})
-    monkeypatch.setattr(
-        inputs,
-        "validate_c1_input_dataset_receipt",
-        lambda *_args: (_ for _ in ()).throw(RuntimeError("bad C1 receipt")),
-    )
+    validation_calls = 0
+
+    def validate_receipt(*_args):
+        nonlocal validation_calls
+        validation_calls += 1
+        if validation_calls == 1:
+            return {}
+        raise RuntimeError("bad C1 receipt")
+
+    monkeypatch.setattr(inputs, "validate_c1_input_dataset_receipt", validate_receipt)
 
     result = plan_next_stage(root)
     assert result["decision"] == "INVALID_PREREQUISITE"
