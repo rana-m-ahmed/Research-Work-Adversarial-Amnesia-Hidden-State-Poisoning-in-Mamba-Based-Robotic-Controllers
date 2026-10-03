@@ -75,6 +75,8 @@ jobs:
           python-version: "3.13"
       - name: Provision verified Python 3.12 and install and import exact CUDA/robotics dependencies from a Python 3.13 host
         run: python scripts/v5_managed_runtime.py --root . --home "$RUNNER_TEMP/hispa-managed-resolution" --mode install-only
+      - name: Verify complete CUDA payloads and reuse without reinstalling them
+        run: python scripts/v5_managed_cuda_reuse_audit.py "$RUNNER_TEMP/hispa-managed-resolution"
       - name: Preserve dependency plan and complete setup logs
         if: always()
         uses: actions/upload-artifact@v4

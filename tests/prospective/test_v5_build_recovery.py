@@ -102,7 +102,7 @@ def test_setup_recovery_reuses_cuda_and_cannot_prepare_stage(tmp_path,monkeypatc
         'hardware':lambda:None,'require_space':lambda *a:None,
         'verify_cuda_installation':lambda *a:{'torch':'verified'},
         'native_preflight':lambda *a,**kw:calls.append('native'),
-        'install_dependencies':lambda *a:calls.append('dependencies'),
+        'install_dependencies':lambda *a,**kw:calls.append('dependencies') if kw['reuse_cuda'] else pytest.fail('Recovery must plan CUDA reuse'),
         'command':lambda home,name,args:calls.append(name),
     }.items():monkeypatch.setitem(globals_,name,replacement)
     monkeypatch.setattr(runtime['subprocess'],'check_output',lambda *a,**kw:'a'*40)
@@ -123,3 +123,21 @@ def test_recovery_notebook_is_output_free_and_setup_only():
     assert not cells[0]['outputs'] and cells[0]['execution_count'] is None
     assert "'recover-setup'" in source and '--ff-only' in source
     assert 'v5_managed_worker.py' not in source
+
+
+@pytest.mark.parametrize('candidate',['torch','torchvision','triton','nvidia_cublas_cu12','h5py'])
+def test_recovery_plan_rejects_cuda_reinstallation_before_mutation(tmp_path,monkeypatch,candidate):
+    runtime=runpy.run_path(str(ROOT/'scripts/v5_managed_runtime.py'))
+    calls=[]
+    def command(home,name,args):
+        calls.append(name)
+        if name=='recovery-dependency-plan':
+            Path(args[args.index('--report')+1]).write_text(json.dumps({'install':[{'metadata':{'name':candidate}}]}))
+    monkeypatch.setitem(runtime['install_dependencies'].__globals__,'command',command)
+    if candidate!='h5py':
+        with pytest.raises(RuntimeError,match='reinstall a verified CUDA'):
+            runtime['install_dependencies'](tmp_path,tmp_path,Path(sys.executable),reuse_cuda=True)
+        assert calls==['recovery-dependency-plan']
+    else:
+        runtime['install_dependencies'](tmp_path,tmp_path,Path(sys.executable),reuse_cuda=True)
+        assert calls==['recovery-dependency-plan','dependencies','project','dependency-check','robotics-imports']

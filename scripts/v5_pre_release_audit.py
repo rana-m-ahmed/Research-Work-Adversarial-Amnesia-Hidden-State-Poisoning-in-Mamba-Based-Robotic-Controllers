@@ -91,6 +91,7 @@ def main(argv: list[str] | None = None) -> int:
         )
     )
     notebooks = sorted((root / "notebooks/prospective").glob("KAGGLE_V5_*.ipynb"))
+    notebooks += sorted((root / "notebooks/recovery").glob("HISPA_V5_*.ipynb"))
     checks.append(_run(root, sys.executable, "-m", "ruff", "check",
                        "--select", "F821,F822,F823", *(str(path) for path in notebooks)))
     checks.append(_run(root, sys.executable, "-m", "hispa.cli.validate_repository"))

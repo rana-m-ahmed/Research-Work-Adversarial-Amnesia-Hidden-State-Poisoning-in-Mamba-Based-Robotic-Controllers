@@ -32,7 +32,10 @@ Linux headers and CMake, without Clang. It preserves the original Clang failure,
 negative stale-header compile, successful native builds, full compiler logs and
 payload comparison. `managed-runtime-resolution` additionally installs the full
 pinned CUDA/robotics stack from a Python 3.13 host; it has no GPU and does not
-claim Mamba/CUDA execution. Portable CI runs the full suite, repository audit,
+claim Mamba/CUDA execution. It verifies each CUDA package's pinned version and
+RECORD payload hashes, repeats native/dependency setup using a dry-run plan
+that rejects any CUDA reinstallation, then compares the retained CUDA payloads.
+Portable CI runs the full suite, repository audit,
 deterministic notebook regeneration and clean-checkout checks. CI artifacts
 are diagnostics, not scientific evidence or release approval.
 

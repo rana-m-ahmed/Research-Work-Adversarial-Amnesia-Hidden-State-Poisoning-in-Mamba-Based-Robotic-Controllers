@@ -122,12 +122,23 @@ print(json.dumps(result,sort_keys=True))
     return json.loads(result.stdout)
 
 
-def install_dependencies(root: Path, home: Path, python: Path) -> None:
+def install_dependencies(root: Path, home: Path, python: Path, *, reuse_cuda: bool=False) -> None:
     number=1
     while (home/f'dependency-plan-{number:03d}.json').exists():number+=1
-    command(home, 'dependencies', [str(python),'-m','pip','install','--verbose','--no-build-isolation',
+    args = [str(python),'-m','pip','install','--verbose','--no-build-isolation',
         '--extra-index-url','https://download.pytorch.org/whl/cu128','--constraint',str(root/'requirements/v5-managed.constraints.txt'),
-        '--requirement',str(root/'requirements/v5-managed.install.txt'), '--report',str(home/f'dependency-plan-{number:03d}.json')])
+        '--requirement',str(root/'requirements/v5-managed.install.txt')]
+    if reuse_cuda:
+        plan=home/f'dependency-plan-{number:03d}.json'
+        command(home,'recovery-dependency-plan',args+['--dry-run','--report',str(plan)])
+        for item in json.loads(plan.read_text(encoding='utf-8'))['install']:
+            name=item['metadata']['name'].lower().replace('_','-')
+            if name.startswith(('nvidia-','torch','triton')):
+                raise RuntimeError('Recovery plan would reinstall a verified CUDA package: '+name)
+        report=home/f'dependency-install-{number:03d}.json'
+    else:
+        report=home/f'dependency-plan-{number:03d}.json'
+    command(home, 'dependencies', args+['--report',str(report)])
     command(home, 'project', [str(python), '-m', 'pip', 'install', '--no-deps', '--no-build-isolation', '-e', str(root)])
     command(home, 'dependency-check', [str(python), '-m', 'pip', 'check'])
     command(home, 'robotics-imports', [str(python), '-c', 'import h5py,mujoco,numba,robosuite,robomimic,torch,evdev,egl_probe;from transformers.generation import GreedySearchDecoderOnlyOutput,SampleDecoderOnlyOutput,TextStreamer;assert torch.__version__=="2.10.0+cu128";assert torch.version.cuda=="12.8";print("MANAGED_IMPORTS_PASS")'])
@@ -146,7 +157,7 @@ def recover_setup(root: Path, home: Path) -> Path:
     before=verify_cuda_installation(python,root)
     require_space(home, 2)
     native_preflight(home,python,cuda=True)
-    install_dependencies(root,home,python)
+    install_dependencies(root,home,python,reuse_cuda=True)
     if verify_cuda_installation(python,root)!=before:
         raise RuntimeError('Recovery changed the verified CUDA payload')
     command(home,'recovery-gpu',[str(python),'-c','import torch;assert torch.cuda.device_count()==2;assert all(torch.cuda.get_device_name(i)=="Tesla T4" for i in range(2));[(torch.ones(8,device=f"cuda:{i}")+1).sum().item()==16 or (_ for _ in ()).throw(RuntimeError("GPU arithmetic failed")) for i in range(2)];print("T4_X2_CUDA_OPERATION_PASS")'])
