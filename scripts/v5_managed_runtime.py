@@ -99,9 +99,12 @@ def prepare(root: Path, home: Path, mode: str = 'full') -> Path:
     if mode == 'resolve-only':
         command(home, 'dependency-plan', args + ['--dry-run', '--report', str(home / 'dependency-plan.json')])
         return python
-    command(home, 'dependencies', args)
+    command(home, 'dependencies', args + ['--report', str(home / 'dependency-plan.json')])
     command(home, 'project', [str(python), '-m', 'pip', 'install', '--no-deps', '--no-build-isolation', '-e', str(root)])
     command(home, 'dependency-check', [str(python), '-m', 'pip', 'check'])
+    command(home, 'robotics-imports', [str(python), '-c', 'import h5py, mujoco, numba, robosuite, robomimic, torch; from transformers.generation import GreedySearchDecoderOnlyOutput, SampleDecoderOnlyOutput, TextStreamer; assert torch.__version__=="2.10.0+cu128"; assert torch.version.cuda=="12.8"; print("MANAGED_IMPORTS_PASS")'])
+    if mode == 'install-only':
+        return python
     command(home, 'mamba-import-prerequisites', [str(python), '-c',
         'from transformers.generation import GreedySearchDecoderOnlyOutput, SampleDecoderOnlyOutput, TextStreamer; import ninja, einops, torch; assert torch.__version__=="2.10.0+cu128"; assert torch.version.cuda=="12.8"; assert torch.cuda.device_count()==2; assert all(torch.cuda.get_device_name(i)=="Tesla T4" for i in range(2)); print("MANAGED_PREREQUISITES_PASS")'])
     record = {'schema_version': 'hispa-v5-managed-runtime/v1', 'decision': 'MANAGED_RUNTIME_PREPARED',
@@ -116,7 +119,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--root', type=Path, required=True)
     parser.add_argument('--home', type=Path, default=DEFAULT_HOME)
-    parser.add_argument('--mode', choices=('full', 'interpreter-only', 'resolve-only'), default='full')
+    parser.add_argument('--mode', choices=('full', 'interpreter-only', 'resolve-only', 'install-only'), default='full')
     args = parser.parse_args()
     try:
         python = prepare(args.root, args.home, args.mode)

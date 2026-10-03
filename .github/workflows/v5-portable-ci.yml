@@ -72,8 +72,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-      - name: Provision verified Python 3.12 and resolve exact CUDA dependencies from a Python 3.13 host
-        run: python scripts/v5_managed_runtime.py --root . --home "$RUNNER_TEMP/hispa-managed-resolution" --mode resolve-only
+      - name: Provision verified Python 3.12 and install and import exact CUDA/robotics dependencies from a Python 3.13 host
+        run: python scripts/v5_managed_runtime.py --root . --home "$RUNNER_TEMP/hispa-managed-resolution" --mode install-only
       - name: Preserve dependency plan and complete setup logs
         if: always()
         uses: actions/upload-artifact@v4
