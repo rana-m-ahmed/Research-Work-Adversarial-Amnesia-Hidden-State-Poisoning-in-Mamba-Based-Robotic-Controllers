@@ -9,6 +9,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 GITHUB_GIT_HELPER = (ROOT / "src/hispa/governance/github_auth.py").read_text(encoding="utf-8")
 GITHUB_GIT_HELPER = GITHUB_GIT_HELPER[GITHUB_GIT_HELPER.index("def git("):].rstrip()
+PYTHON_PREFLIGHT = (ROOT / "src/hispa/runtime/v5_image.py").read_text(encoding="utf-8")
+PYTHON_PREFLIGHT = PYTHON_PREFLIGHT[PYTHON_PREFLIGHT.index("def require_v5_python("):].rstrip()
 REPOSITORY_URL = "https://github.com/rana-m-ahmed/Research-Work-Adversarial-Amnesia-Hidden-State-Poisoning-in-Mamba-Based-Robotic-Controllers.git"
 
 
@@ -22,6 +24,8 @@ def markdown(source: str) -> dict[str, object]:
 
 BOOTSTRAP = f'''import base64, json, os, subprocess, sys
 from pathlib import Path
+{PYTHON_PREFLIGHT}
+require_v5_python()
 from kaggle_secrets import UserSecretsClient
 
 REPOSITORY_URL={REPOSITORY_URL!r}; BRANCH='main'
@@ -379,6 +383,7 @@ print('SAVE VERSION: preserve the whole private_dataset_root as a versioned priv
 
 # Custody recovery deliberately does not install or execute the scientific runtime.
 custody_bootstrap = 'CUSTODY_COMPLETION_READY=False\n' + BOOTSTRAP.split('EXECUTION_ATTESTATION_REQUIRED=globals()')[0]
+custody_bootstrap = custody_bootstrap.replace(PYTHON_PREFLIGHT + '\nrequire_v5_python()\n', '')
 custody_bootstrap += "\nos.chdir(ROOT); sys.path.insert(0,str(ROOT/'src'))\n"
 custody_notebook = {
     'cells': [
@@ -513,4 +518,24 @@ print('SAVE VERSION: preserve the entire custody root even if public delivery fa
     if name == 'KAGGLE_V5_COLLECTOR_TRAINING.ipynb':
         final_source = guarded(final_source)
     existing['cells'][-1]['source'] = [line + '\n' for line in final_source.splitlines()]
+    path.write_text(json.dumps(existing, indent=1) + '\n', encoding='utf-8', newline="\n")
+
+# All prospective scientific entry points share the same pre-clone image gate.
+# Storage/custody-only notebooks do not require the scientific interpreter.
+for name in (
+    'KAGGLE_V5_COLLECTOR_QUALIFICATION.ipynb', 'KAGGLE_V5_DATASET_COLLECTION.ipynb',
+    'KAGGLE_V5_D1_PHASE1.ipynb', 'KAGGLE_V5_G0A_PARITY.ipynb',
+    'KAGGLE_V5_G0B_REFERENCE.ipynb', 'KAGGLE_V5_G1_MAMBA_FIDELITY.ipynb',
+    'KAGGLE_V5_G2_MAMBA_COMPETENCE.ipynb', 'KAGGLE_V5_G3_HISTORY.ipynb',
+    'KAGGLE_V5_G4_ATTACK.ipynb',
+):
+    path = ROOT / 'notebooks/prospective' / name
+    existing = json.loads(path.read_text(encoding='utf-8'))
+    bootstrap_cell = next(item for item in existing['cells'] if item['cell_type'] == 'code')
+    source = ''.join(bootstrap_cell['source'])
+    block = PYTHON_PREFLIGHT + '\nrequire_v5_python()\n'
+    if not source.startswith('import sys\n' + block):
+        source = source.replace(block, '')
+        source = 'import sys\n' + block + source
+        bootstrap_cell['source'] = [line + '\n' for line in source.splitlines()]
     path.write_text(json.dumps(existing, indent=1) + '\n', encoding='utf-8', newline="\n")

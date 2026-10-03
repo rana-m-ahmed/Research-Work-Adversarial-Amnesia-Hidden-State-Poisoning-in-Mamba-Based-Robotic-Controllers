@@ -153,6 +153,33 @@ Any source change requires repeating release certification.
 
 ## 6. Mandatory no-science release certification
 
+### Kaggle image selection and installation diagnostics
+
+The reviewed scientific environment requires Python 3.12, PyTorch
+`2.10.0+cu128`, CUDA runtime `12.8`, and exactly two Tesla T4 GPUs. A notebook's
+`language_info.version` metadata does not select its interpreter. The locked
+`numba==0.60.0` and `llvmlite==0.43.0` stack is incompatible with Python 3.13.
+Release certification, C0 and prospective scientific notebook bootstraps check
+Python before reading secrets or cloning. The shared runtime installer checks
+the PyTorch/CUDA base and GPU configuration before calling pip.
+
+Kaggle documents the image control at Settings -> Session options -> Environment.
+Select the compatible original environment of a previously saved notebook when
+available, then start a fresh session. The original environment of a newly
+created Python 3.13 notebook does not restore Python 3.12. Verify the actual
+interpreter and PyTorch/CUDA versions before setup. If Kaggle does not offer a
+compatible image, report image-unavailable and stop; do not substitute newer
+locked dependencies or change the system interpreter inside a scientific run.
+
+Reference: https://www.kaggle.com/docs/notebooks and
+https://numba.readthedocs.io/en/0.60.0/user/installing.html.
+
+Every shared bootstrap subprocess preserves its complete output in a unique
+log under `/kaggle/working/hispa-v5-bootstrap-logs/`, outside Git. Pip is no
+longer quiet. `INVALID_BOOTSTRAP` records the detected interpreter and the
+package-specific error/log path. Preserve these logs if setup fails. Image
+compatibility checks do not replace the subsequent live release canaries.
+
 The certification bootstrap validates the reviewed C1 Dataset receipt and exactly
 two Tesla T4 GPUs before runtime installation or the Mamba build. It installs
 `pytest==8.4.2` and `kagglesdk==0.1.37` with `--no-deps` for the complete

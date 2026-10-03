@@ -7,6 +7,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 GITHUB_GIT_HELPER = (ROOT / "src/hispa/governance/github_auth.py").read_text(encoding="utf-8")
 GITHUB_GIT_HELPER = GITHUB_GIT_HELPER[GITHUB_GIT_HELPER.index("def git("):].rstrip()
+PYTHON_PREFLIGHT = (ROOT / "src/hispa/runtime/v5_image.py").read_text(encoding="utf-8")
+PYTHON_PREFLIGHT = PYTHON_PREFLIGHT[PYTHON_PREFLIGHT.index("def require_v5_python("):].rstrip()
 REPOSITORY_URL = "https://github.com/rana-m-ahmed/Research-Work-Adversarial-Amnesia-Hidden-State-Poisoning-in-Mamba-Based-Robotic-Controllers.git"
 MAMBA_COMMIT = "a07faffa36a7b89e754b5de972418475bcdd77b6"
 
@@ -33,6 +35,8 @@ notebook = {
         ),
         code(f"""import base64,json,os,subprocess,sys
 from pathlib import Path
+{PYTHON_PREFLIGHT}
+require_v5_python()
 from kaggle_secrets import UserSecretsClient
 REPOSITORY_URL={REPOSITORY_URL!r}
 MAMBA_COMMIT={MAMBA_COMMIT!r}

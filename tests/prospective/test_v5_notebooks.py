@@ -316,6 +316,9 @@ def test_notebook_regeneration_preserves_exact_lf_bytes(tmp_path):
     helper = tmp_path / "src/hispa/governance/github_auth.py"
     helper.parent.mkdir(parents=True)
     shutil.copyfile(ROOT / "src/hispa/governance/github_auth.py", helper)
+    image_helper = tmp_path / "src/hispa/runtime/v5_image.py"
+    image_helper.parent.mkdir(parents=True)
+    shutil.copyfile(ROOT / "src/hispa/runtime/v5_image.py", image_helper)
     scripts = tmp_path / "scripts"
     scripts.mkdir()
     target = tmp_path / "notebooks/prospective"
