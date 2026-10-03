@@ -14,7 +14,7 @@
 - Before source freeze, pass the no-science storage canary, independently review/commit the exact C1 input Dataset receipt, and pass the portable pre-release audit.
 - Before C0, run the no-science release certification in a fresh no-data Kaggle session and obtain the tracked `governance/v5/release_certification_attestation.json` approval commit.
 - C0 runtime baseline is non-scientific; C1 is the only currently authorized scientific stage after the release certification and C0 amendments are approved.
-- The current C1 entry point is `notebooks/prospective/KAGGLE_V5_MANAGED_COLLECTOR_TRAINING.ipynb`.
+- The current C1 entry point is `notebooks/prospective/KAGGLE_V5_MANAGED_COLLECTOR_TRAINING.ipynb`, which executes the canonical `KAGGLE_V5_COLLECTOR_TRAINING.ipynb` in the managed interpreter.
 - Do not run C2/C3/D1/G0/G1/G2/G3/G4, old Route B notebooks, or test-split work until separately authorized.
 - D1-G4 dedicated V5 workflows are implemented, but remain unauthorized until their predecessor evidence, custody, fresh-clone audit and separate authorization transition are complete.
 - C3 authorization is blocked unless `qa_v5` continues to report the complete D1-G4 route implementation-ready.
