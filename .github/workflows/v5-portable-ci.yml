@@ -81,4 +81,4 @@ jobs:
           name: managed-runtime-resolution
           path: |
             ${{ runner.temp }}/hispa-managed-resolution/logs
-            ${{ runner.temp }}/hispa-managed-resolution/dependency-plan.json
+            ${{ runner.temp }}/hispa-managed-resolution/*.json

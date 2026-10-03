@@ -99,6 +99,15 @@ def prepare(root: Path, home: Path, mode: str = 'full') -> Path:
     if mode == 'resolve-only':
         command(home, 'dependency-plan', args + ['--dry-run', '--report', str(home / 'dependency-plan.json')])
         return python
+    # Install heavy wheels separately so pip does not retain the entire CUDA
+    # download set while simultaneously unpacking it (Kaggle working-space cap).
+    for pin in requirements.read_text(encoding='utf-8').splitlines():
+        if '==' in pin and pin.split('==')[0].startswith(('nvidia-', 'torch', 'triton')):
+            name = pin.split('==')[0]
+            command(home, 'wheel-' + name, [str(python), '-m', 'pip', 'install', '--no-deps',
+                '--extra-index-url', 'https://download.pytorch.org/whl/cu128',
+                '--constraint', str(constraints), pin,
+                '--report', str(home / ('wheel-' + name + '.json'))])
     command(home, 'dependencies', args + ['--report', str(home / 'dependency-plan.json')])
     command(home, 'project', [str(python), '-m', 'pip', 'install', '--no-deps', '--no-build-isolation', '-e', str(root)])
     command(home, 'dependency-check', [str(python), '-m', 'pip', 'check'])
