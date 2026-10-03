@@ -313,12 +313,16 @@ def test_notebook_regeneration_preserves_exact_lf_bytes(tmp_path):
     import shutil
     import subprocess
     import sys
+    helper = tmp_path / "src/hispa/governance/github_auth.py"
+    helper.parent.mkdir(parents=True)
+    shutil.copyfile(ROOT / "src/hispa/governance/github_auth.py", helper)
     scripts = tmp_path / "scripts"
     scripts.mkdir()
     target = tmp_path / "notebooks/prospective"
     shutil.copytree(ROOT / "notebooks/prospective", target)
     before = {path.name: path.read_bytes() for path in target.glob("KAGGLE_V5_*.ipynb")}
-    for name in ("generate_v5_execution_reset_notebooks.py", "generate_v5_release_certification_notebook.py"):
+    for name in ("generate_v5_execution_reset_notebooks.py", "generate_v5_release_certification_notebook.py",
+                 "generate_v5_protocol_lock_notebook.py", "generate_prospective_cohort_notebook.py"):
         shutil.copyfile(ROOT / "scripts" / name, scripts / name)
         subprocess.run([sys.executable, str(scripts / name)], cwd=tmp_path, check=True)
     after = {path.name: path.read_bytes() for path in target.glob("KAGGLE_V5_*.ipynb")}

@@ -7,6 +7,8 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
+GITHUB_GIT_HELPER = (ROOT / "src/hispa/governance/github_auth.py").read_text(encoding="utf-8")
+GITHUB_GIT_HELPER = GITHUB_GIT_HELPER[GITHUB_GIT_HELPER.index("def git("):].rstrip()
 REPOSITORY_URL = "https://github.com/rana-m-ahmed/Research-Work-Adversarial-Amnesia-Hidden-State-Poisoning-in-Mamba-Based-Robotic-Controllers.git"
 
 
@@ -24,13 +26,7 @@ from kaggle_secrets import UserSecretsClient
 
 REPOSITORY_URL={REPOSITORY_URL!r}; BRANCH='main'
 ROOT=Path('/kaggle/working/Research-Work-Adversarial-Amnesia-Hidden-State-Poisoning-in-Mamba-Based-Robotic-Controllers')
-def git(secret,args):
-    header='AUTHORIZATION: basic '+base64.b64encode(f'x-access-token:{{secret}}'.encode()).decode()
-    try:
-        result=subprocess.run(['git','-c',f'http.extraHeader={{header}}',*args],text=True,capture_output=True)
-        if result.returncode: raise RuntimeError((result.stderr or result.stdout).replace(header,'[REDACTED]')[-2000:])
-        return result.stdout.strip()
-    finally: header=None
+{GITHUB_GIT_HELPER}
 secret=UserSecretsClient().get_secret('GITHUB_TOKEN')
 if not secret: raise RuntimeError('Enable only the GITHUB_TOKEN Kaggle Secret with repository read/write access.')
 try:
@@ -386,7 +382,7 @@ custody_bootstrap = 'CUSTODY_COMPLETION_READY=False\n' + BOOTSTRAP.split('EXECUT
 custody_bootstrap += "\nos.chdir(ROOT); sys.path.insert(0,str(ROOT/'src'))\n"
 custody_notebook = {
     'cells': [
-        markdown('# V5 custody completion — no scientific execution\nAttach the complete saved output Dataset and the final untouched executed notebook export. Supply the exact operator metadata below. This notebook never trains, rolls out, authorizes or pushes science.'),
+        markdown('# V5 custody completion â€” no scientific execution\nAttach the complete saved output Dataset and the final untouched executed notebook export. Supply the exact operator metadata below. This notebook never trains, rolls out, authorizes or pushes science.'),
         cell(custody_bootstrap),
         cell('''# Explicit reviewed operator metadata. Dataset slug/version are never typed manually.
 STAGE='collector_training'

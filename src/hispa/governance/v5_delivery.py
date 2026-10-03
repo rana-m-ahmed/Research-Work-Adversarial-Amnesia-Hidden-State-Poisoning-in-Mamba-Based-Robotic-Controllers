@@ -144,14 +144,29 @@ def supported_custody_stages() -> frozenset[str]:
 def _git(root: Path, arguments: list[str], *, header: str | None = None) -> str:
     command = ["git"]
     if header is not None:
-        command += ["-c", f"http.extraHeader={header}"]
-    result = subprocess.run(
-        command + arguments, cwd=root, text=True, capture_output=True
-    )
+        command += ["-c", "credential.helper=", "-c", "http.extraHeader=",
+                    "-c", f"http.https://github.com/.extraHeader={header}"]
+    env = os.environ.copy()
+    env.update(GIT_TERMINAL_PROMPT="0", GCM_INTERACTIVE="Never")
+    for name in tuple(env):
+        if name.startswith("GIT_TRACE") or name == "GIT_CURL_VERBOSE":
+            env.pop(name, None)
+    try:
+        result = subprocess.run(
+            command + arguments, cwd=root, text=True, capture_output=True,
+            env=env, timeout=300,
+        )
+    except subprocess.TimeoutExpired:
+        raise V5ProtocolError("Git delivery timed out; preserve evidence and use delivery recovery.") from None
     if result.returncode:
         message = result.stderr or result.stdout
         if header:
             message = message.replace(header, "[REDACTED]")
+            encoded = header.rsplit(" ", 1)[-1]
+            message = message.replace(encoded, "[REDACTED]")
+            raw_token = base64.b64decode(encoded).decode().partition(":")[2]
+            if raw_token:
+                message = message.replace(raw_token, "[REDACTED]")
         token = os.environ.get("GITHUB_TOKEN")
         if token:
             message = message.replace(token, "[REDACTED]")
@@ -161,6 +176,9 @@ def _git(root: Path, arguments: list[str], *, header: str | None = None) -> str:
 
 
 def _authorization_header(token: str) -> str:
+    token = token.strip()
+    if not token or any(character.isspace() for character in token):
+        raise V5ProtocolError("GITHUB_TOKEN must contain only a nonempty token value.")
     encoded = base64.b64encode(f"x-access-token:{token}".encode()).decode()
     return f"AUTHORIZATION: basic {encoded}"
 

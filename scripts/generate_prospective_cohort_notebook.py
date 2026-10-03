@@ -6,6 +6,8 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
+GITHUB_GIT_HELPER = (ROOT / "src/hispa/governance/github_auth.py").read_text(encoding="utf-8")
+GITHUB_GIT_HELPER = GITHUB_GIT_HELPER[GITHUB_GIT_HELPER.index("def git("):].rstrip()
 DESTINATION = ROOT / "notebooks" / "prospective" / "KAGGLE_V5_DRAFT_COHORT_INTAKE.ipynb"
 REPOSITORY_URL = "https://github.com/rana-m-ahmed/Research-Work-Adversarial-Amnesia-Hidden-State-Poisoning-in-Mamba-Based-Robotic-Controllers.git"
 
@@ -28,15 +30,7 @@ REPOSITORY_URL = {REPOSITORY_URL!r}
 BRANCH = 'main'
 ROOT = Path('/kaggle/working/Research-Work-Adversarial-Amnesia-Hidden-State-Poisoning-in-Mamba-Based-Robotic-Controllers')
 
-def git(token, arguments):
-    header = 'AUTHORIZATION: basic ' + base64.b64encode(f'x-access-token:{{token}}'.encode()).decode()
-    try:
-        result = subprocess.run(['git', '-c', f'http.extraHeader={{header}}', *arguments], text=True, capture_output=True)
-        if result.returncode: raise RuntimeError((result.stderr or result.stdout).replace(header, '[REDACTED]')[-1500:])
-        return result.stdout
-    finally:
-        del header
-
+{GITHUB_GIT_HELPER}
 token = UserSecretsClient().get_secret('GITHUB_TOKEN')
 if not token: raise RuntimeError('Enable the GITHUB_TOKEN Kaggle Secret with repository read access.')
 try:

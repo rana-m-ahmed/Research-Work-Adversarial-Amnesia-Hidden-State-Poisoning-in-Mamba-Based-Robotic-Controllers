@@ -480,3 +480,45 @@ exact hash-valid match per required file, copies only that pair into the new
 private version-1 C1 Dataset, downloads independently, and verifies the bytes.
 Record the printed source commit and new Dataset handle/version. Independently
 confirm privacy and review the receipts before committing the C1 receipt.
+
+## 16. Kaggle GitHub bootstrap troubleshooting
+
+If the bootstrap reports `could not read Username for https://github.com`,
+the clone has failed before installation or data access. The authentication
+method was verified against this private repository with a valid local
+credential. The Kaggle secret itself was not inspected; the message alone
+does not distinguish an invalid/expired token from insufficient repository
+access or an authentication proxy problem.
+
+Reimport the latest notebook from `main`: an already loaded Kaggle notebook
+keeps its old bootstrap cell even after this repository is updated. In
+Kaggle Secrets, enable `GITHUB_TOKEN` for that notebook and save only the token
+value. A fine-grained GitHub personal access token must name resource owner
+`rana-m-ahmed`, select this exact repository, and allow **Contents: Read**
+for storage/release cloning or **Contents: Read and write** for later public
+evidence delivery. A classic PAT needs `repo` scope for this private repository.
+The GitHub account issuing the token must itself have repository access;
+organization approval/SSO requirements must be satisfied where applicable.
+If using a different GitHub account as a repository collaborator and
+`rana-m-ahmed` is unavailable as a fine-grained resource owner, use a classic
+PAT with `repo` scope from that authorized collaborator account. GitHub
+currently lists repository collaborator support as a fine-grained PAT limitation.
+Do not paste tokens in code, outputs, or chat. Keep Kaggle Internet enabled.
+
+All 16 V5 notebooks embed the same reviewed stdlib helper from
+`src/hispa/governance/github_auth.py`, including historical protocol/cohort
+entry points; updating their helper does not authorize those entry points.
+The helper trims surrounding whitespace, rejects embedded whitespace,
+checks authenticated access to the fixed repository's main ref before clone,
+clears inherited credential helpers/headers, scopes credentials to GitHub,
+disables interactive prompts and Git tracing, bounds Git calls, and redacts
+raw and encoded credentials from reported Git errors. The V5 automatic
+delivery backend uses the same noninteractive settings and redaction rules.
+
+For this bootstrap failure, start a fresh session with the corrected secret
+and updated notebook. No scientific cycle needs to be repeated. If a later
+evidence push fails, preserve private outputs and use delivery recovery;
+never rerun science merely to fix a GitHub credential.
+
+GitHub token permissions reference:
+https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens

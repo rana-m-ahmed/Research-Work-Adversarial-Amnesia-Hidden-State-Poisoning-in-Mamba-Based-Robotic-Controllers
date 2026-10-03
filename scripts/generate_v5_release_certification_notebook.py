@@ -5,6 +5,8 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+GITHUB_GIT_HELPER = (ROOT / "src/hispa/governance/github_auth.py").read_text(encoding="utf-8")
+GITHUB_GIT_HELPER = GITHUB_GIT_HELPER[GITHUB_GIT_HELPER.index("def git("):].rstrip()
 REPOSITORY_URL = "https://github.com/rana-m-ahmed/Research-Work-Adversarial-Amnesia-Hidden-State-Poisoning-in-Mamba-Based-Robotic-Controllers.git"
 MAMBA_COMMIT = "a07faffa36a7b89e754b5de972418475bcdd77b6"
 
@@ -41,15 +43,7 @@ if any(path.is_file() or path.is_symlink() for path in Path('/kaggle/input').rgl
     raise RuntimeError('Release certification requires no attached Kaggle Dataset.')
 if ROOT.exists() or MAMBA.exists() or RESULT_PATH.exists():
     raise RuntimeError('Release certification requires a fresh Kaggle session.')
-def git(secret,args):
-    header='AUTHORIZATION: basic '+base64.b64encode(f'x-access-token:{{secret}}'.encode()).decode()
-    try:
-        result=subprocess.run(['git','-c',f'http.extraHeader={{header}}',*args],text=True,capture_output=True)
-        if result.returncode:
-            raise RuntimeError((result.stderr or result.stdout).replace(header,'[REDACTED]')[-2000:])
-        return result.stdout.strip()
-    finally:
-        header=None
+{GITHUB_GIT_HELPER}
 secret=UserSecretsClient().get_secret('GITHUB_TOKEN')
 if not secret:
     raise RuntimeError('Enable only GITHUB_TOKEN for the private repository clone.')
