@@ -48,7 +48,7 @@ def test_missing_native_prerequisites_fail(tmp_path,monkeypatch,missing):
         v5_build.build_environment(Path(sys.executable),tmp_path,**options)
 
 
-@pytest.mark.parametrize('version',['5.5.0','15.1.0','unrecognized'])
+@pytest.mark.parametrize('version',['5.5.0','8.5.0','15.1.0','unrecognized'])
 def test_unsupported_compiler_version(tmp_path,monkeypatch,version):
     options=fixture_toolchain(tmp_path,monkeypatch)
     monkeypatch.setattr(v5_build.subprocess,'check_output',lambda *a,**kw:version)

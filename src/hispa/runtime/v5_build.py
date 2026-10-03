@@ -64,8 +64,8 @@ def build_environment(python: Path, work: Path, *, cuda: bool = False,
         if not Path(executable).is_file():
             raise RuntimeError('Required GCC compiler is absent: '+executable)
         version = subprocess.check_output([executable, '-dumpfullversion', '-dumpversion'], text=True).strip()
-        if not re.fullmatch(r'\d+(?:\.\d+)*', version) or not 6 <= int(version.split('.')[0]) <= 14:
-            raise RuntimeError('Unsupported GCC version for CUDA 12.8: '+version)
+        if not re.fullmatch(r'\d+(?:\.\d+)*', version) or not 9 <= int(version.split('.')[0]) <= 14:
+            raise RuntimeError('Unsupported GCC version for Torch 2.10/CUDA 12.8 (requires 9–14): '+version)
         versions[executable] = version
     if versions[gcc].split('.')[0] != versions[gxx].split('.')[0]:
         raise RuntimeError('GCC and G++ versions disagree')
@@ -107,7 +107,7 @@ def compile_probe(python: Path, work: Path, env: dict[str,str], record: dict) ->
     commands = [[env['CC'], '-shared','-fPIC','-I'+record['actual_include'],str(source),'-o',str(extension)]]
     cpp = work/'probe.cpp'
     cpp.write_text('#include <vector>\nint main(){std::vector<int> v{42};return v[0]!=42;}\n',encoding='utf-8')
-    commands.extend([[env['CXX'],str(cpp),'-o',str(work/'cpp-probe')], [str(work/'cpp-probe')],
+    commands.extend([[env['CXX'],'-std=c++17',str(cpp),'-o',str(work/'cpp-probe')], [str(work/'cpp-probe')],
                      [str(python),'-c',f'import sys;sys.path.insert(0,{str(work)!r});import _hispa_probe;print("NATIVE_COMPILE_IMPORT_PASS")']])
     for index,args in enumerate(commands):
         result = run_logged(work/'logs', 'probe-'+str(index), args, env)

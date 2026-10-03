@@ -19,6 +19,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
 from hispa.runtime.v5_build import build_environment, compile_probe, require_space, run_logged
+from hispa.runtime.v5_native_wheel import normalize_egl_wheel
 
 BUILD_ENVS: dict[str, dict[str,str]] = {}
 NATIVE_SOURCES = {
@@ -76,7 +77,12 @@ def native_preflight(home: Path, python: Path, *, cuda: bool) -> Path:
         if len(directories)!=1 or not directories[0].is_dir():
             raise RuntimeError('Unexpected source archive layout: '+name)
         command(home, 'native-wheel-'+name, [str(python),'-m','pip','wheel','--verbose','--no-deps','--no-build-isolation','--wheel-dir',str(wheelhouse),str(directories[0])])
-    command(home, 'native-install', [str(python),'-m','pip','install','--no-deps','--force-reinstall',*[str(p) for p in sorted(wheelhouse.glob('*.whl'))]])
+    original=list(wheelhouse.glob('egl_probe-*.whl'))
+    if len(original)!=1:raise RuntimeError('Missing/ambiguous EGL-probe wheel')
+    normalized=attempt/'normalized'/original[0].name
+    receipt=normalize_egl_wheel(original[0],normalized,attempt)
+    (attempt/'wheel-normalization.json').write_text(json.dumps(receipt,indent=2)+'\n',encoding='utf-8')
+    command(home, 'native-install', [str(python),'-m','pip','install','--no-deps','--force-reinstall',str(normalized),*[str(p) for p in sorted(wheelhouse.glob('evdev-*.whl'))]])
     command(home, 'native-imports', [str(python),'-c','import evdev,evdev._input,evdev._uinput,evdev._ecodes,egl_probe;import importlib.metadata as m;assert m.version("evdev")=="2.0.0";assert m.version("egl-probe")=="1.0.2";print("NATIVE_IMPORTS_PASS")'])
     return attempt
 
@@ -117,9 +123,11 @@ print(json.dumps(result,sort_keys=True))
 
 
 def install_dependencies(root: Path, home: Path, python: Path) -> None:
+    number=1
+    while (home/f'dependency-plan-{number:03d}.json').exists():number+=1
     command(home, 'dependencies', [str(python),'-m','pip','install','--verbose','--no-build-isolation',
         '--extra-index-url','https://download.pytorch.org/whl/cu128','--constraint',str(root/'requirements/v5-managed.constraints.txt'),
-        '--requirement',str(root/'requirements/v5-managed.install.txt')])
+        '--requirement',str(root/'requirements/v5-managed.install.txt'), '--report',str(home/f'dependency-plan-{number:03d}.json')])
     command(home, 'project', [str(python), '-m', 'pip', 'install', '--no-deps', '--no-build-isolation', '-e', str(root)])
     command(home, 'dependency-check', [str(python), '-m', 'pip', 'check'])
     command(home, 'robotics-imports', [str(python), '-c', 'import h5py,mujoco,numba,robosuite,robomimic,torch,evdev,egl_probe;from transformers.generation import GreedySearchDecoderOnlyOutput,SampleDecoderOnlyOutput,TextStreamer;assert torch.__version__=="2.10.0+cu128";assert torch.version.cuda=="12.8";print("MANAGED_IMPORTS_PASS")'])

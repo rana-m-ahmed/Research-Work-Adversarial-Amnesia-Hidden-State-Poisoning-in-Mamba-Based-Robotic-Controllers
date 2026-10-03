@@ -2,14 +2,15 @@
 
 The pinned standalone Python records Clang and `/install` build paths, while
 the failed Kaggle session has GCC/G++ and all three Linux input headers.
-`hispa.runtime.v5_build` selects explicit GCC/G++, validates GCC 6–14 against
-CUDA 12.8, resolves headers from the target interpreter's actual base prefix,
+`hispa.runtime.v5_build` selects explicit GCC/G++, validates GCC 9–14 against
+Torch 2.10 and CUDA 12.8, resolves headers from the target interpreter's actual base prefix,
 preserves CUDA library paths, and supplies C/C++/linker flags to every build.
 No dependency pin, scientific configuration, authorization or custody receipt
 changes. No Linux header installation or package substitution is required.
 
 Sources: [standalone Python build-path/compiler quirks](https://gregoryszorc.com/docs/python-build-standalone/main/quirks.html),
 [CUDA 12.8 host compiler policy](https://docs.nvidia.com/cuda/archive/12.8.0/cuda-installation-guide-linux/index.html#host-compiler-support-policy),
+[Torch 2.10 GCC/C++17 minimum](https://github.com/pytorch/pytorch/blob/v2.10.0/c10/util/C%2B%2B17.h),
 [evdev 2.0.0 source identity](https://pypi.org/pypi/evdev/2.0.0/json),
 [EGL-probe 1.0.2 source identity](https://pypi.org/pypi/egl-probe/1.0.2/json).
 
@@ -19,6 +20,12 @@ builds and imports. Native builds use fixed source date and path-remapping flags
 pip/runtime bytecode writes are disabled. The existing scientific payload hash
 algorithm is unchanged and includes native binaries. CI independently builds
 both native packages twice and compares that exact installed-payload algorithm.
+EGL-probe's upstream wheel also ships its full CMake build directory. Its
+diagnostic text contains absolute attempt paths, random CMake target names and
+random GCC temporary names. Wheel packaging normalizes only those diagnostic
+strings and regenerates RECORD; every file is retained and all ELF/executable
+bytes remain unchanged. Original wheels, source trees, verbose logs and the
+per-file before/after hash receipt are preserved outside Git for inspection.
 
 The `no-clang-native-regression` CI job uses a Debian container with GCC/G++,
 Linux headers and CMake, without Clang. It preserves the original Clang failure,
