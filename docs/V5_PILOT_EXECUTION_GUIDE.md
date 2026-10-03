@@ -153,6 +153,12 @@ Any source change requires repeating release certification.
 
 ## 6. Mandatory no-science release certification
 
+The certification bootstrap validates the reviewed C1 Dataset receipt and exactly
+two Tesla T4 GPUs before runtime installation or the Mamba build. It installs
+`pytest==8.4.2` and `kagglesdk==0.1.37` with `--no-deps` for the complete
+portable test suite. These test tools do not use Kaggle credentials or upload
+Datasets. The certification CLI also rejects a missing or invalid C1 receipt.
+
 Run `notebooks/prospective/KAGGLE_V5_RELEASE_CERTIFICATION.ipynb` in one fresh
 private Kaggle session with Internet, exactly two Tesla T4 GPUs, only
 `GITHUB_TOKEN`, and **no Dataset attached**.

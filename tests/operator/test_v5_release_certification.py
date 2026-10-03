@@ -3,7 +3,42 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[2]
+
+
+def test_release_cli_rejects_missing_input_receipt_before_mamba_or_runtime(monkeypatch, tmp_path):
+    from hispa.cli import v5_release_certification as release
+    from hispa.governance.v5_inputs import V5InputCustodyError
+
+    root = tmp_path / "repo"
+    root.mkdir()
+    monkeypatch.setattr(release, "_no_attached_data", lambda: {"data_accessed": False})
+    with pytest.raises(V5InputCustodyError, match="receipt is absent"):
+        release.run_certification(root, tmp_path / "mamba", tmp_path / "missing-install.json", tmp_path / "result.json")
+
+
+@pytest.mark.parametrize("names", [["Tesla T4"], ["Tesla T4", "Tesla T4", "Tesla T4"], ["Tesla T4", "NVIDIA P100"], ["Tesla T4", "Tesla T4"]])
+def test_release_bootstrap_checks_gpu_before_expensive_install(monkeypatch, tmp_path, names):
+    import sys
+    from types import SimpleNamespace
+    from hispa.governance import v5_inputs
+
+    calls = []
+    monkeypatch.setattr(v5_inputs, "validate_c1_input_dataset_receipt", lambda root: calls.append(root))
+    monkeypatch.setitem(sys.modules, "torch", SimpleNamespace(cuda=SimpleNamespace(
+        device_count=lambda: len(names), get_device_name=lambda index: names[index])))
+    monkeypatch.setattr(sys, "path", list(sys.path))
+    notebook = json.loads((ROOT / "notebooks/prospective/KAGGLE_V5_RELEASE_CERTIFICATION.ipynb").read_text())
+    source = "".join(notebook["cells"][1]["source"])
+    block = source[source.index("sys.path.insert(0,str(ROOT/'src'))"):source.index("subprocess.run([sys.executable,str(ROOT/'scripts/v5_kaggle_bootstrap.py')")]
+    if names == ["Tesla T4", "Tesla T4"]:
+        exec(block, {"sys": sys, "ROOT": tmp_path})
+    else:
+        with pytest.raises(RuntimeError, match="exactly two Tesla T4"):
+            exec(block, {"sys": sys, "ROOT": tmp_path})
+    assert calls == [tmp_path]
 
 
 def test_release_certification_notebook_is_output_free_and_no_data() -> None:
@@ -26,6 +61,12 @@ def test_release_certification_notebook_is_output_free_and_no_data() -> None:
     assert "validate_successor_private_input" not in source
     assert "'run-g1'" not in source and "'run-g2'" not in source
     assert "SAVE VERSION" in source
+    assert "pytest==8.4.2" in source and "kagglesdk==0.1.37" in source
+    assert "'--no-deps'" in source
+    assert "validate_c1_input_dataset_receipt(ROOT)" in source
+    assert "torch.cuda.device_count()!=2" in source
+    assert source.index("validate_c1_input_dataset_receipt(ROOT)") < source.index("v5_kaggle_bootstrap.py")
+    assert source.index("torch.cuda.device_count()!=2") < source.index("v5_mamba_source_install.py")
 
 
 def test_mamba_installer_forces_exact_source_build_without_resolving_deps() -> None:

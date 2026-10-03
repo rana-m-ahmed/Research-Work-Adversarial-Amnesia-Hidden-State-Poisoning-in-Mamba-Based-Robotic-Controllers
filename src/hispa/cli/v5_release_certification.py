@@ -17,6 +17,7 @@ from hispa.governance.v5_protocol import (
     capture_execution_attestation_candidate,
     validate_v5_authorization,
 )
+from hispa.governance.v5_inputs import validate_c1_input_dataset_receipt
 from hispa.mamba_reference.fidelity import run_fidelity_suite
 from hispa.runtime.v5_determinism import scientific_child_environment
 
@@ -352,6 +353,7 @@ def run_certification(
             "release certification output must remain outside Git"
         )
     no_data = _no_attached_data()
+    validate_c1_input_dataset_receipt(root)
     install_record = mamba_install_record.resolve(strict=True)
     try:
         install_value = json.loads(install_record.read_text(encoding="utf-8"))

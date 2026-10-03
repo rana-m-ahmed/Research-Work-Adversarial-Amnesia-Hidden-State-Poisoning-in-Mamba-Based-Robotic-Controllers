@@ -51,6 +51,15 @@ try:
     git(secret,['clone','--branch','main',REPOSITORY_URL,str(ROOT)])
 finally:
     secret=None
+# The full certification suite imports the actual pinned Kaggle SDK serializer.
+# Keep test tooling separate from the scientific runtime dependency resolver.
+subprocess.run([sys.executable,'-m','pip','install','--quiet','--no-deps','pytest==8.4.2','kagglesdk==0.1.37'],check=True)
+sys.path.insert(0,str(ROOT/'src'))
+from hispa.governance.v5_inputs import validate_c1_input_dataset_receipt
+validate_c1_input_dataset_receipt(ROOT)
+import torch
+if torch.cuda.device_count()!=2 or any(torch.cuda.get_device_name(index)!='Tesla T4' for index in range(2)):
+    raise RuntimeError('Release certification requires exactly two Tesla T4 GPUs; start a fresh correctly configured session.')
 subprocess.run([sys.executable,str(ROOT/'scripts/v5_kaggle_bootstrap.py'),'--root',str(ROOT)],check=True)
 subprocess.run(['git','clone','https://github.com/state-spaces/mamba.git',str(MAMBA)],check=True)
 subprocess.run(['git','checkout',MAMBA_COMMIT],cwd=MAMBA,check=True)
