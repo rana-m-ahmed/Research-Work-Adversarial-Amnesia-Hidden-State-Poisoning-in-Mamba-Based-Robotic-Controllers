@@ -104,7 +104,7 @@ def test_ambiguous_upload_adopts_visible_v1_without_second_upload(
     def status(_: str):
         nonlocal status_calls
         status_calls += 1
-        if status_calls == 1:
+        if status_calls <= 3:
             return None
         return {"status": "COMPLETE", "current_version_number": 1}
 

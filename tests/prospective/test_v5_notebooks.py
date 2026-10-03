@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import ast
 import json
 from pathlib import Path
 
@@ -57,9 +58,10 @@ def test_v5_notebook_is_output_free_self_contained_and_pushes_only_its_stage(
     assert "rebase" not in source.lower()
     assert "push','--force" not in source.lower() and "push', '--force" not in source.lower()
     assert DERIVED_DATASET_SHA256 in source and BOOTSTRAP_MANIFEST_SHA256 in source
-    assert "mujoco==3.2.3" in source
-    assert "51cc01785bab80ffeed20da15e67d7dd4140e76a" in source
-    assert "7c66e7a41b5d9dcc905b1a68346bfee1b49b79c9" in source
+    bootstrap = (ROOT / "scripts/v5_kaggle_bootstrap.py").read_text(encoding="utf-8")
+    assert "mujoco==3.2.3" in bootstrap
+    assert "51cc01785bab80ffeed20da15e67d7dd4140e76a" in bootstrap
+    assert "7c66e7a41b5d9dcc905b1a68346bfee1b49b79c9" in bootstrap
     assert f"stage='{stage}'" in source and f"'{command}'" in source
     assert "deliver_evidence" in source and "parse_cli_result" in source
     assert "FileLink" in source and "test_access_authorized" in source
@@ -267,3 +269,40 @@ def test_g4_notebook_is_output_free_custody_bound_and_test_locked() -> None:
     assert "test_access_authorized" in source
     assert "seed_43" not in source
     assert "confirmatory planning only" in source
+
+
+RUNTIME_SYMBOLS = {"FileLink", "display", "HTML", "UserSecretsClient",
+                   "parse_cli_result", "package_private_payload", "deliver_evidence"}
+
+
+def _missing_notebook_runtime_symbols(source):
+    tree = ast.parse(source)
+    bindings = set()
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            bindings.update(alias.asname or alias.name.split(".")[0] for alias in node.names)
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            bindings.add(node.name)
+        elif isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store):
+            bindings.add(node.id)
+    used = {node.id for node in ast.walk(tree)
+            if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load)}
+    return (used & RUNTIME_SYMBOLS) - bindings
+
+
+@pytest.mark.parametrize("path", sorted((ROOT / "notebooks/prospective").glob("KAGGLE_V5_*.ipynb")), ids=lambda path: path.name)
+def test_v5_notebook_runtime_symbols_are_explicitly_bound(path):
+    notebook = json.loads(path.read_text(encoding="utf-8"))
+    source = "\n".join("".join(cell["source"]) for cell in notebook["cells"]
+                       if cell["cell_type"] == "code")
+    assert not _missing_notebook_runtime_symbols(source)
+
+
+@pytest.mark.parametrize("symbol", sorted(RUNTIME_SYMBOLS))
+def test_notebook_runtime_symbol_check_detects_removed_import(symbol):
+    assert _missing_notebook_runtime_symbols(f"{symbol}('fixture')") == {symbol}
+    assert not _missing_notebook_runtime_symbols(f"from fixture import {symbol}\n{symbol}('fixture')")
+
+
+def test_kaggle_package_initializer_is_valid_python():
+    compile((ROOT / "src/hispa/kaggle/__init__.py").read_text(encoding="utf-8"), "kaggle/__init__.py", "exec")

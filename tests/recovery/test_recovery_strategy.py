@@ -217,6 +217,10 @@ def test_prospective_collector_qualification_45_passes_44_fails():
 
 def _g2_record(seed):
     return {"seed": seed, "rollout_count": 40, "rollout_success_rate": 0.8, "nonfinite_count": 0,
+            "encoder_nonfinite_count": 0, "convolution_cache_nonfinite_count": 0,
+            "ssm_state_nonfinite_count": 0, "decoder_nonfinite_count": 0,
+            "arm_output_nonfinite_count": 0, "gripper_logit_nonfinite_count": 0,
+            "recurrent_state_max_norm": 1.0,
             "arm_rmse": [0.5] * 6, "train_action_std": [1.0] * 6,
             "constant_baseline_arm_rmse": [1.0] * 6, "gripper_balanced_accuracy": 0.8,
             "gripper_macro_f1": 0.8, "gripper_recall_negative": 0.8, "gripper_recall_positive": 0.8,
@@ -239,6 +243,8 @@ def test_g3_requires_twenty_trajectories_and_behavioral_effect():
              "action_deviation_training_std": 0.25, "paired_success_reduction": None,
              "validation_trajectory": True, "test_values_accessed": False} for i in range(20)]
     mlp = {"trajectory_validation_loss_deficit": 0.1, "rollout_success_deficit": 0.0,
+           "mamba_rollout_success_rate": 0.8, "mlp_rollout_success_rate": 0.8,
+           "paired_rollout_count": 30,
            "training_ids_only": True, "test_values_accessed": False}
     assert evaluate_g3(rows, seed=17, mlp_diagnostic=mlp)["decision"] == "PASS"
     assert evaluate_g3(rows[:19], seed=17, mlp_diagnostic=mlp)["decision"] == "FAIL"
@@ -254,6 +260,8 @@ def test_g3_combines_both_primary_seeds_before_attack_authorization():
                          "action_deviation_training_std": 0.25, "paired_success_reduction": None,
                          "validation_trajectory": True, "test_values_accessed": False})
     mlp = {str(seed): {"trajectory_validation_loss_deficit": 0.1, "rollout_success_deficit": 0.0,
+           "mamba_rollout_success_rate": 0.8, "mlp_rollout_success_rate": 0.8,
+           "paired_rollout_count": 30,
                        "training_ids_only": True, "test_values_accessed": False} for seed in (17, 29)}
     result = evaluate_g3_both(rows, tau_s_by_seed={"17": 0.0, "29": 0.0}, mlp_diagnostics=mlp)
     assert result["decision"] == "PASS" and result["authorization_transition"] == "attack-validation"
@@ -293,3 +301,16 @@ def test_g4_conjunctive_two_seed_decision_and_nonfinite_invalid():
     rows[0]["rhr_adv"] = float("nan")
     with pytest.raises(ValueError, match="non-finite"):
         evaluate_g4(rows)
+
+
+@pytest.mark.parametrize("field", [
+    "encoder_nonfinite_count", "convolution_cache_nonfinite_count",
+    "ssm_state_nonfinite_count", "decoder_nonfinite_count",
+    "arm_output_nonfinite_count", "gripper_logit_nonfinite_count",
+])
+def test_g2_recovery_rejects_internal_nonfinite_state(field):
+    bad = _g2_record(29)
+    bad[field] = 1
+    assert evaluate_g2([_g2_record(17), bad], reference_success=0.8)["decision"] == "FAIL"
+    del bad[field]
+    assert evaluate_g2([_g2_record(17), bad], reference_success=0.8)["decision"] == "INVALID"

@@ -14,7 +14,7 @@ from hispa.artifacts.v5_custody import package_private_payload, audit_custody_re
 from hispa.cli.v5_custody import main
 
 
-def test_complete_then_record_without_reexecuting_science(tmp_path: Path) -> None:
+def test_complete_then_record_without_reexecuting_science(tmp_path: Path, monkeypatch) -> None:
     root = tmp_path / "repo"
     relative = "evidence/v5/collector_training/runs/20260905T010203Z/training_decision.json"
     decision = root / relative
@@ -42,6 +42,24 @@ def test_complete_then_record_without_reexecuting_science(tmp_path: Path) -> Non
     assert main(complete + ["--executed-notebook-sha256", sha256_file(export)]) == 0
     assert main(complete + ["--executed-notebook-sha256", sha256_file(export)]) == 0
     assert sha256_file(custody / "private.zip") == original_hash
+    from hispa.kaggle.storage import create_once_and_verify, verify_remote_version
+    import shutil
+    def downloader(handle, output):
+        target = output / "download"
+        shutil.copytree(custody, target)
+        return target
+    monkeypatch.setenv("KAGGLE_API_TOKEN", "fixture-token")
+    monkeypatch.setenv("HISPA_KAGGLE_OWNER", "fixture")
+    dataset_receipt = create_once_and_verify(
+        custody, stage="collector_training", run_id="20260905T010203Z",
+        uploader=lambda *_: None,
+        status_loader=lambda _: {"status": "COMPLETE", "current_version_number": 1},
+        downloader=downloader, poll_seconds=0,
+    )
+    dataset_receipt_path = tmp_path / "dataset_receipt.json"
+    dataset_receipt_path.write_text(json.dumps(dataset_receipt), encoding="utf-8")
+    monkeypatch.setattr("hispa.cli.v5_custody.verify_remote_version",
+                        lambda *args, **kwargs: verify_remote_version(*args, **kwargs, downloader=downloader))
     receipt = tmp_path / "receipt.json"
     record = ["record", "--root", str(root), "--private-dataset-root", str(custody),
               "--private-payload-root", str(payload), "--archive", str(custody / "private.zip"),
@@ -50,7 +68,7 @@ def test_complete_then_record_without_reexecuting_science(tmp_path: Path) -> Non
               "--private-handoff", str(custody / "private_handoff.json"), "--output", str(receipt),
               "--stage", "collector_training", "--run-id", "20260905T010203Z",
               "--public-evidence-commit", commit, "--public-decision", str(decision),
-              "--private-dataset-slug", "fixture/private", "--private-dataset-version", "1"]
+              "--kaggle-dataset-receipt", str(dataset_receipt_path)]
     assert main(record + ["--executed-notebook-sha256", "0" * 64]) == 1
     assert not receipt.exists()
     assert main(record + ["--executed-notebook-sha256", sha256_file(export)]) == 0

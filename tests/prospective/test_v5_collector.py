@@ -155,8 +155,9 @@ def test_training_data_rejects_non_categorical_gripper(
 ) -> None:
     dataset, manifest = _candidate_fixture(tmp_path, monkeypatch)
     h5py = pytest.importorskip("h5py")
+    train_id = v5_data.inspect_candidate_dataset(dataset, manifest).split["train"][0]
     with h5py.File(dataset, "r+") as handle:
-        handle["data"]["demo_0"]["actions"][0, 6] = 0.2
+        handle["data"][train_id]["actions"][0, 6] = 0.2
     monkeypatch.setattr(v5_data, "DERIVED_DATASET_SHA256", sha256_file(dataset))
     contract = v5_data.inspect_candidate_dataset(dataset, manifest)
     with pytest.raises(v5_data.V5DataError, match="bounded action support"):

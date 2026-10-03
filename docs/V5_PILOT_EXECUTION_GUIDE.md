@@ -58,7 +58,7 @@ Every scientific arrow requires predecessor decision, verified private custody,
 fresh-clone audit and the explicit governance transition. No notebook grants its
 own successor. Locked-test access remains false throughout the mechanism pilot.
 
-Seed 43 remains unopened.
+Seed 43 remains unopened; seed 43 stays unopened through every stage.
 
 ## 3. Operator and fresh-clone readiness
 
@@ -263,7 +263,9 @@ Use:
 
 `notebooks/prospective/KAGGLE_V5_CUSTODY_COMPLETION.ipynb`
 
-This is a no-science notebook. Supply:
+This is a no-science notebook. Preserve the full `private_dataset_root` printed
+by the scientific notebook. The completion notebook automates `v5_custody record`
+after the exact Dataset has been verified. Supply:
 
 - stage;
 - run ID;
