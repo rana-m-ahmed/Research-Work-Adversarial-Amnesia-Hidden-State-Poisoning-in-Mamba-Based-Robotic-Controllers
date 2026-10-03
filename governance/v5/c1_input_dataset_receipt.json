@@ -1,0 +1,29 @@
+{
+  "adopted_existing_version_one": false,
+  "creation_visibility_requested": "private",
+  "dataset_handle": "sabahatabbas/hispa-v5-c1-input-20261003t095202z",
+  "dataset_inventory": {
+    "bootstrap_training_manifest.json": {
+      "sha256": "dea94497b2d05d28c25777e2fe2e29c6f367d550875c7e1afa2685b733a06493",
+      "size_bytes": 4757
+    },
+    "collector_training_derived.hdf5": {
+      "sha256": "6a45407960b6048a136b79433fa745266d74b0ea11e5b01dadb26f1b97194faa",
+      "size_bytes": 21595930
+    }
+  },
+  "dataset_inventory_hash": "8f06b4fd95351752d589c292134392e79437ee38a82b12f46a61c2f86a1d47c1",
+  "dataset_version": 1,
+  "decision": "KAGGLE_DATASET_VERIFIED",
+  "remote_verification": {
+    "dataset_handle": "sabahatabbas/hispa-v5-c1-input-20261003t095202z",
+    "dataset_inventory_hash": "8f06b4fd95351752d589c292134392e79437ee38a82b12f46a61c2f86a1d47c1",
+    "dataset_version": 1,
+    "decision": "KAGGLE_REMOTE_VERIFIED"
+  },
+  "run_id": "20261003T095202Z",
+  "schema_version": "hispa-v5-kaggle-dataset-receipt/v1",
+  "scientific_evidence": false,
+  "stage": "c1_input",
+  "verified_utc": "2026-10-03T09:53:24.890597+00:00"
+}
