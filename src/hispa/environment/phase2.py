@@ -609,6 +609,41 @@ class RobosuiteAdapter:
             raise Phase2RuntimeError("MuJoCo integration state is non-finite")
         return value
 
+    def model_xml(self) -> str:
+        """Capture generated MJCF without the compiled-model writer's rounding."""
+        import mujoco
+        from xml.etree import ElementTree
+
+        base = getattr(self.environment, "env", self.environment)
+        xml = base.model.get_xml()
+        if not isinstance(xml, str) or not xml.strip():
+            raise Phase2RuntimeError("generated model XML is unavailable")
+        model = base.sim.model._model
+        # reset()/visualize() changes site colors in mjModel, not generated MJCF.
+        tree = ElementTree.fromstring(xml)
+        for site in tree.findall('.//worldbody//site'):
+            name = site.get('name')
+            if name:
+                index = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_SITE, name)
+                if index < 0:
+                    raise Phase2RuntimeError(f"generated XML site is absent from runtime: {name}")
+                site.set('rgba', ' '.join(format(float(v), '.17g') for v in model.site_rgba[index]))
+        xml = ElementTree.tostring(tree, encoding='unicode')
+        rebuilt = mujoco.MjModel.from_xml_string(xml)
+        # Refuse to serialize a model with unrepresented runtime mutations.
+        # Check every numerical array, including visual and executable physics data.
+        for name in dir(model):
+            actual = getattr(model, name)
+            if isinstance(actual, np.ndarray) and actual.dtype.kind in 'biuf':
+                restored = getattr(rebuilt, name)
+                if not np.array_equal(actual, restored):
+                    raise Phase2RuntimeError(f"generated XML differs from runtime model array: {name}")
+        for name in dir(model.opt):
+            actual = getattr(model.opt, name)
+            if isinstance(actual, (int, float, np.ndarray)) and not np.array_equal(actual, getattr(rebuilt.opt, name)):
+                raise Phase2RuntimeError(f"generated XML differs from runtime model option: {name}")
+        return xml
+
     def restore_with_integration_state(
         self,
         state: np.ndarray,

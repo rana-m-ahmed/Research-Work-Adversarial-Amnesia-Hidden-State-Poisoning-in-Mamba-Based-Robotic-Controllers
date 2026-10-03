@@ -80,6 +80,8 @@ jobs:
         run: python scripts/v5_managed_runtime.py --root . --home "$RUNNER_TEMP/hispa-managed-resolution" --mode install-only
       - name: Verify complete CUDA payloads and reuse without reinstalling them
         run: python scripts/v5_managed_cuda_reuse_audit.py "$RUNNER_TEMP/hispa-managed-resolution"
+      - name: Reproduce XML precision loss and verify exact pinned MuJoCo replay
+        run: '"$RUNNER_TEMP/hispa-managed-resolution/env/bin/python" scripts/v5_mujoco_replay_audit.py --output "$RUNNER_TEMP/hispa-managed-resolution/mujoco-replay-audit.json"'
       - name: Preserve dependency plan and complete setup logs
         if: always()
         uses: actions/upload-artifact@v4

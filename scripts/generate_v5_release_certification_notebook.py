@@ -70,6 +70,9 @@ import torch
 if torch.cuda.device_count()!=2 or any(torch.cuda.get_device_name(index)!='Tesla T4' for index in range(2)):
     raise RuntimeError('Release certification requires exactly two Tesla T4 GPUs; start a fresh correctly configured session.')
 subprocess.run([sys.executable,str(ROOT/'scripts/v5_kaggle_bootstrap.py'),'--root',str(ROOT)],check=True)
+# Fail portable QA and real replay checks before downloading/building Mamba.
+PREFLIGHT=Path('/kaggle/working/hispa-v5-release-preflight.json')
+subprocess.run([sys.executable,'-m','hispa.cli.v5_release_certification','--root',str(ROOT),'--preflight-only','--output',str(PREFLIGHT)],cwd=ROOT,check=True)
 subprocess.run(['git','clone','https://github.com/state-spaces/mamba.git',str(MAMBA)],check=True)
 subprocess.run(['git','checkout',MAMBA_COMMIT],cwd=MAMBA,check=True)
 os.chdir(ROOT);sys.path.insert(0,str(ROOT/'src'))

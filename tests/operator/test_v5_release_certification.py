@@ -67,6 +67,7 @@ def test_release_certification_notebook_is_output_free_and_no_data() -> None:
     assert "torch.cuda.device_count()!=2" in source
     assert source.index("validate_c1_input_dataset_receipt(ROOT)") < source.index("v5_kaggle_bootstrap.py")
     assert source.index("torch.cuda.device_count()!=2") < source.index("v5_mamba_source_install.py")
+    assert source.index("--preflight-only") < source.index("'git','clone','https://github.com/state-spaces/mamba.git'")
 
 
 def test_mamba_installer_forces_exact_source_build_without_resolving_deps() -> None:
@@ -144,3 +145,41 @@ def test_failed_release_qa_preserves_full_logs_without_running_canaries(monkeypa
     log = (diagnostics / 'check-002.log').read_text(encoding='utf-8')
     assert complete_output in log and 'fixture stderr' in log
     assert not output.exists() and not (tmp_path / 'result_artifacts').exists()
+
+
+def test_preflight_replay_failure_cannot_create_certificate_or_build_mamba(monkeypatch, tmp_path):
+    from hispa.cli import v5_release_certification as release
+    root = tmp_path / 'repo'
+    root.mkdir()
+    monkeypatch.setattr(release, '_no_attached_data', lambda: {'data_accessed': False})
+    monkeypatch.setattr(release, 'validate_c1_input_dataset_receipt', lambda root: None)
+    monkeypatch.setattr(release, 'validate_v5_authorization', lambda root: {'test_access_authorized': False})
+    monkeypatch.setattr(release, '_portable_qa', lambda *args: {})
+    monkeypatch.setattr(release, 'capture_execution_attestation_candidate', lambda *args: pytest.fail('No certificate candidate'))
+    def bad_replay(root):
+        raise release.ReleaseCertificationError('fixture replay mismatch')
+    monkeypatch.setattr(release, '_mujoco_replay_canary', bad_replay)
+    output = tmp_path / 'preflight.json'
+    assert release.main(['--root', str(root), '--preflight-only', '--output', str(output)]) == 1
+    value = json.loads(output.read_text(encoding='utf-8'))
+    assert value['decision'] == 'INVALID_RELEASE_PREFLIGHT'
+    assert value['schema_version'] == 'hispa-v5-release-preflight/v1'
+    assert value['release_certification_authorized'] is False
+    assert not (tmp_path / 'preflight_artifacts').exists()
+
+
+def test_preflight_pass_is_separate_from_release_approval(monkeypatch, tmp_path):
+    from hispa.cli import v5_release_certification as release
+    root = tmp_path / 'repo'
+    root.mkdir()
+    monkeypatch.setattr(release, '_no_attached_data', lambda: {'data_accessed': False})
+    monkeypatch.setattr(release, 'validate_c1_input_dataset_receipt', lambda root: None)
+    monkeypatch.setattr(release, 'validate_v5_authorization', lambda root: {'test_access_authorized': False})
+    monkeypatch.setattr(release, '_portable_qa', lambda *args: {})
+    monkeypatch.setattr(release, '_mujoco_replay_canary', lambda root: {'decision': 'PASS'})
+    monkeypatch.setattr(release, '_clean_worktree_check', lambda root: {'returncode': 0})
+    output = tmp_path / 'preflight.json'
+    assert release.main(['--root', str(root), '--preflight-only', '--output', str(output)]) == 0
+    value = json.loads(output.read_text(encoding='utf-8'))
+    assert value['decision'] == 'RELEASE_PREFLIGHT_PASS'
+    assert value['release_certification_authorized'] is False

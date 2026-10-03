@@ -185,7 +185,7 @@ def attest_controller(adapter: RobosuiteAdapter, lock: dict[str, Any]) -> dict[s
     if actual_asset_hashes != lock["asset_xml_sha256"]:
         raise RuntimeGuardError("robot, gripper, or arena XML asset hash changed")
     base = getattr(adapter.environment, "env", adapter.environment)
-    xml = base.sim.model.get_xml()
+    xml = adapter.model_xml()
     if not isinstance(xml, str) or not xml:
         raise RuntimeGuardError("constructed model XML is unavailable")
     success_method = getattr(type(base), "_check_success", None)

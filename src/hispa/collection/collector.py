@@ -425,8 +425,7 @@ def execute_attempt(
     if horizon <= 0:
         raise CollectorError("collection horizon must be positive")
     observation = adapter.reset()
-    base = getattr(adapter.environment, "env", adapter.environment)
-    xml = base.sim.model.get_xml()
+    xml = adapter.model_xml()
     xml_hash = hashlib.sha256(xml.encode()).hexdigest()
     policy.start_episode()
     states = [adapter.sim_state()]

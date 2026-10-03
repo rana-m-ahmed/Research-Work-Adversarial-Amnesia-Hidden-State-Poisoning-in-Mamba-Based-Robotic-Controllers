@@ -192,10 +192,9 @@ def _state_inventory(environment: dict[str, Any], keys: tuple[str, ...]) -> tupl
         adapter = RobosuiteAdapter.build(environment, observation_keys=keys, seed=seed, expected_lite_physics=True)
         try:
             adapter.reset()
-            base = getattr(adapter.environment, "env", adapter.environment)
             state = adapter.sim_state()
             integration = adapter.integration_state()
-            xml = base.sim.model.get_xml()
+            xml = adapter.model_xml()
             private.append({"index": index, "seed": seed, "state": state.tolist(),
                             "integration_state": integration.tolist(), "model_xml": xml})
             public.append({"index": index, "seed": seed,

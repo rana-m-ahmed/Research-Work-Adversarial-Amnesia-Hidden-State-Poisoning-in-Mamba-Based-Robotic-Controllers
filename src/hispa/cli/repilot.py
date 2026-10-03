@@ -111,8 +111,7 @@ def _initial_states(
         try:
             adapter.reset()
             state = adapter.sim_state()
-            base = getattr(adapter.environment, "env", adapter.environment)
-            xml = base.sim.model.get_xml()
+            xml = adapter.model_xml()
         finally:
             adapter.close()
         state_hash = hashlib.sha256(state.tobytes()).hexdigest()

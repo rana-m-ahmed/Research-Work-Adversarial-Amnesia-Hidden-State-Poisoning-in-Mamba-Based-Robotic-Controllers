@@ -458,7 +458,7 @@ def _initial_state_manifest(
             base = getattr(adapter.environment, "env", adapter.environment)
             adapter.reset()
             state = adapter.sim_state()
-            xml = base.sim.model.get_xml()
+            xml = adapter.model_xml()
             item = {"index": index, "seed": seed, "state": state.tolist(), "model_xml": xml}
             private.append(item)
             public.append({"index": index, "seed": seed,

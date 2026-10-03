@@ -197,8 +197,7 @@ def _mujoco_replay_canary(root: Path) -> dict[str, Any]:
         observation = first.reset()
         compact = first.sim_state()
         integration = first.integration_state()
-        base = getattr(first.environment, "env", first.environment)
-        xml = base.sim.model.get_xml()
+        xml = first.model_xml()
         initial_vector = concatenate_observation(observation, keys)
     finally:
         first.close()
@@ -227,8 +226,13 @@ def _mujoco_replay_canary(root: Path) -> dict[str, Any]:
                 np.max(np.abs(restored_vector - initial_vector))
             )
             if restore_observation_error > 1.0e-12:
+                feature_errors = {
+                    key: float(np.max(np.abs(np.asarray(restored[key]) - np.asarray(observation[key]))))
+                    for key in keys
+                }
                 raise ReleaseCertificationError(
-                    "full integration-state restore changed the canary observation"
+                    "full integration-state restore changed the canary observation: "
+                    + json.dumps(feature_errors, sort_keys=True)
                 )
             stepped, _, _, _ = adapter.step(action)
             next_compact.append(adapter.sim_state())
@@ -348,36 +352,7 @@ def _custody_canary(output_root: Path) -> dict[str, Any]:
     }
 
 
-def run_certification(
-    root: Path, mamba_source: Path, mamba_install_record: Path, output: Path
-) -> dict[str, Any]:
-    root = root.resolve(strict=True)
-    output = output.resolve()
-    if output.exists():
-        raise ReleaseCertificationError("refusing to overwrite release certification")
-    if root == output or root in output.parents:
-        raise ReleaseCertificationError(
-            "release certification output must remain outside Git"
-        )
-    no_data = _no_attached_data()
-    validate_c1_input_dataset_receipt(root)
-    install_record = mamba_install_record.resolve(strict=True)
-    try:
-        install_value = json.loads(install_record.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as error:
-        raise ReleaseCertificationError("Mamba install record is malformed") from error
-    if (
-        not isinstance(install_value, dict)
-        or install_value.get("decision") != "MAMBA_BUILD_IMPORT_PASS"
-        or install_value.get("official_commit")
-        != "a07faffa36a7b89e754b5de972418475bcdd77b6"
-    ):
-        raise ReleaseCertificationError("Mamba install record is not a passing pinned build")
-    state = validate_v5_authorization(root)
-    if state.get("test_access_authorized") is not False:
-        raise ReleaseCertificationError("locked-test access is unexpectedly enabled")
-    # Diagnostic sidecars stay outside Git and outside the certification schema.
-    diagnostics = output.parent / (output.stem + "_qa_diagnostics")
+def _portable_qa(root: Path, diagnostics: Path) -> dict[str, Any]:
     diagnostics.mkdir(parents=True, exist_ok=False)
 
     def qa_run(*command: str) -> dict[str, Any]:
@@ -407,6 +382,38 @@ def run_certification(
         raise ReleaseCertificationError(
             f"portable repository QA failed in release certification: {failed}; complete logs: {diagnostics}"
         )
+    return checks
+
+
+def run_certification(
+    root: Path, mamba_source: Path, mamba_install_record: Path, output: Path
+) -> dict[str, Any]:
+    root = root.resolve(strict=True)
+    output = output.resolve()
+    if output.exists():
+        raise ReleaseCertificationError("refusing to overwrite release certification")
+    if root == output or root in output.parents:
+        raise ReleaseCertificationError(
+            "release certification output must remain outside Git"
+        )
+    no_data = _no_attached_data()
+    validate_c1_input_dataset_receipt(root)
+    install_record = mamba_install_record.resolve(strict=True)
+    try:
+        install_value = json.loads(install_record.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        raise ReleaseCertificationError("Mamba install record is malformed") from error
+    if (
+        not isinstance(install_value, dict)
+        or install_value.get("decision") != "MAMBA_BUILD_IMPORT_PASS"
+        or install_value.get("official_commit")
+        != "a07faffa36a7b89e754b5de972418475bcdd77b6"
+    ):
+        raise ReleaseCertificationError("Mamba install record is not a passing pinned build")
+    state = validate_v5_authorization(root)
+    if state.get("test_access_authorized") is not False:
+        raise ReleaseCertificationError("locked-test access is unexpectedly enabled")
+    checks = _portable_qa(root, output.parent / (output.stem + "_qa_diagnostics"))
     output_root = output.parent / (output.stem + "_artifacts")
     output_root.mkdir(parents=True, exist_ok=False)
     candidate_path = output_root / "c0_candidate.json"
@@ -448,6 +455,29 @@ def run_certification(
     return result
 
 
+def run_preflight(root: Path, output: Path) -> dict[str, Any]:
+    root = root.resolve(strict=True)
+    output = output.resolve()
+    if output.exists() or root == output or root in output.parents:
+        raise ReleaseCertificationError("preflight output must be new and outside Git")
+    no_data = _no_attached_data()
+    validate_c1_input_dataset_receipt(root)
+    state = validate_v5_authorization(root)
+    if state.get("test_access_authorized") is not False:
+        raise ReleaseCertificationError("locked-test access is unexpectedly enabled")
+    checks = _portable_qa(root, output.parent / (output.stem + "_qa_diagnostics"))
+    replay = _mujoco_replay_canary(root)
+    if _clean_worktree_check(root)["returncode"] != 0:
+        raise ReleaseCertificationError("release preflight dirtied its source checkout")
+    result = {"schema_version": "hispa-v5-release-preflight/v1",
+              "decision": "RELEASE_PREFLIGHT_PASS", "scientific_evidence": False,
+              "release_certification_authorized": False, "data_accessed": False,
+              "no_data_session": no_data, "portable_checks": checks,
+              "mujoco_integration_replay": replay}
+    atomic_json_write(output, result)
+    return result
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -457,6 +487,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--mamba-install-record", type=Path)
     parser.add_argument("--output", type=Path)
     parser.add_argument("--bc-rnn-child", action="store_true")
+    parser.add_argument("--preflight-only", action="store_true")
     args = parser.parse_args(argv)
     if args.bc_rnn_child:
         try:
@@ -472,6 +503,21 @@ def main(argv: list[str] | None = None) -> int:
             result, sort_keys=True, separators=(",", ":")
         ))
         return 0
+    if args.preflight_only:
+        if args.output is None:
+            parser.error("--output is required for preflight")
+        try:
+            result = run_preflight(args.root, args.output)
+        except Exception as error:
+            result = {"schema_version": "hispa-v5-release-preflight/v1",
+                      "decision": "INVALID_RELEASE_PREFLIGHT", "scientific_evidence": False,
+                      "release_certification_authorized": False,
+                      "error_type": type(error).__name__, "error": str(error)}
+            if not args.output.exists() and args.root.resolve() not in args.output.resolve().parents:
+                args.output.parent.mkdir(parents=True, exist_ok=True)
+                atomic_json_write(args.output, result)
+        print("HISPA_RELEASE_PREFLIGHT_JSON=" + json.dumps(result, sort_keys=True))
+        return 0 if result["decision"] == "RELEASE_PREFLIGHT_PASS" else 1
     if (
         args.mamba_source is None
         or args.mamba_install_record is None

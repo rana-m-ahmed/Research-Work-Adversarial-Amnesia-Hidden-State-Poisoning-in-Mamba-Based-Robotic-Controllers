@@ -272,6 +272,21 @@ Run `notebooks/prospective/KAGGLE_V5_MANAGED_RELEASE_CERTIFICATION.ipynb` in one
 private Kaggle session with Internet, exactly two Tesla T4 GPUs, only
 `GITHUB_TOKEN`, and **no Dataset attached**.
 
+The bootstrap first emits `RELEASE_PREFLIGHT_PASS` after complete portable QA
+and real MuJoCo full-state replay. A failed preflight stops before cloning or
+compiling Mamba. Its JSON and full QA logs remain outside Git. This preflight
+is separate from release certification and does not authorize C0.
+
+All model captures use the adapter's generated MJCF rather than the compiled
+model XML writer, whose numerical formatting can change the reconstructed
+end-effector quaternion. Capture preserves current site colors at full
+precision and recompiles the XML to check every numerical model array and
+simulation option against the running model. Unrepresented model mutations
+are rejected. Replay tolerances, dependency pins and certification schemas
+remain unchanged. Linux CI reproduces the old writer's failure, passes the
+repaired three-replica canary, and rejects mass/timestep mutations using the
+exact pinned robotics environment.
+
 The certification performs no V5 science. It checks repository integrity,
 notebook regeneration, deterministic BC-RNN behavior, MuJoCo state replay,
 the exact pinned Mamba build/fidelity path, G4 canaries and private-custody
