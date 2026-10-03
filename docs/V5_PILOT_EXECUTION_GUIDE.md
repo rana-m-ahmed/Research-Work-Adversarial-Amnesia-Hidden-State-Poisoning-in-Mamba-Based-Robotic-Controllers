@@ -1,6 +1,6 @@
 # V5 Pilot Execution Guide
 
-Status date: 2026-09-23
+Status date: 2026-10-03
 
 Execution release: **ON HOLD FOR FINAL PRE-RELEASE STORAGE QA**. The scientific
 C0-G4 implementation is present. Before source freeze and release certification,
@@ -217,16 +217,16 @@ Release certification, C0 and prospective scientific notebook bootstraps check
 Python before reading secrets or cloning. The shared runtime installer checks
 the PyTorch/CUDA base and GPU configuration before calling pip.
 
-Kaggle documents the image control at Settings -> Session options -> Environment.
-Select the compatible original environment of a previously saved notebook when
-available, then start a fresh session. The original environment of a newly
-created Python 3.13 notebook does not restore Python 3.12. Verify the actual
-interpreter and PyTorch/CUDA versions before setup. If Kaggle does not offer a
-compatible image, report image-unavailable and stop; do not substitute newer
-locked dependencies or change the system interpreter inside a scientific run.
+On the current image, use the managed launchers listed below; no older Kaggle
+image selection is required. They preserve the host interpreter and install
+an isolated pinned Python 3.12.13 environment before executing the canonical
+notebook. The canonical Python guard runs inside that environment. Native
+launchers are suitable only for a separately verified compatible original
+image. Notebook metadata does not change either interpreter.
 
-Reference: https://www.kaggle.com/docs/notebooks and
-https://numba.readthedocs.io/en/0.60.0/user/installing.html.
+References: [Kaggle notebooks](https://www.kaggle.com/docs/notebooks),
+[Numba 0.60 compatibility](https://numba.readthedocs.io/en/0.60.0/user/installing.html),
+and [standalone Python distributions](https://docs.astral.sh/uv/concepts/python-versions/).
 
 Every shared bootstrap subprocess preserves its complete output in a unique
 log under `/kaggle/working/hispa-v5-bootstrap-logs/`, outside Git. Pip is no
@@ -240,7 +240,7 @@ two Tesla T4 GPUs before runtime installation or the Mamba build. It installs
 portable test suite. These test tools do not use Kaggle credentials or upload
 Datasets. The certification CLI also rejects a missing or invalid C1 receipt.
 
-Run `notebooks/prospective/KAGGLE_V5_RELEASE_CERTIFICATION.ipynb` in one fresh
+Run `notebooks/prospective/KAGGLE_V5_MANAGED_RELEASE_CERTIFICATION.ipynb` in one fresh
 private Kaggle session with Internet, exactly two Tesla T4 GPUs, only
 `GITHUB_TOKEN`, and **no Dataset attached**.
 
@@ -273,7 +273,7 @@ python -m hispa.cli.qa_v5 --stage c0
 
 ## 7. C0 runtime baseline
 
-Run `notebooks/prospective/KAGGLE_V5_RUNTIME_BASELINE.ipynb` twice in fresh
+Run `notebooks/prospective/KAGGLE_V5_MANAGED_RUNTIME_BASELINE.ipynb` twice in fresh
 no-science Kaggle sessions with Internet and exactly two Tesla T4 GPUs.
 
 ### Session A
@@ -327,7 +327,7 @@ C1 is not executable merely because
 - `governance/v5/c1_input_dataset_receipt.json` must validate;
 - `python -m hispa.cli.qa_v5 --stage c1` must PASS.
 
-Run `notebooks/prospective/KAGGLE_V5_COLLECTOR_TRAINING.ipynb` with the exact
+Run `notebooks/prospective/KAGGLE_V5_MANAGED_COLLECTOR_TRAINING.ipynb` with the exact
 API-provisioned C1 input Dataset attached. The notebook validates the tracked
 receipt before discovering/opening the files and then double-checks both locked
 SHA-256 values.
@@ -455,19 +455,19 @@ T4 GPUs. Storage canary and custody completion have no GPU requirement.
 | Stage | Notebook | Exact attached private inputs | Required secrets |
 | --- | --- | --- | --- |
 | Storage/provisioning | `KAGGLE_V5_STORAGE_CANARY.ipynb` | Existing source containing the two hash-locked C1 files; `PROVISION_C1_INPUTS=True` | GitHub token, Kaggle API token, owner |
-| Release certification | `KAGGLE_V5_RELEASE_CERTIFICATION.ipynb` | None | GitHub token |
-| C0 A | `KAGGLE_V5_RUNTIME_BASELINE.ipynb` | None | GitHub token, Kaggle API token, owner |
-| C0 B | `KAGGLE_V5_RUNTIME_BASELINE.ipynb` | Exact API-created candidate-A Dataset version 1 | GitHub token, Kaggle API token, owner |
-| C1 | `KAGGLE_V5_COLLECTOR_TRAINING.ipynb` | Reviewed API-created C1 two-file Dataset version 1 | GitHub token |
-| C2 | `KAGGLE_V5_COLLECTOR_QUALIFICATION.ipynb` | Original locked C1 pair plus completed C1 custody Dataset | GitHub token |
-| C3 | `KAGGLE_V5_DATASET_COLLECTION.ipynb` | Original locked C1 pair plus completed C1 and C2 custody Datasets | GitHub token |
-| D1 | `KAGGLE_V5_D1_PHASE1.ipynb` | Completed C3 custody Dataset | GitHub token |
-| G0A | `KAGGLE_V5_G0A_PARITY.ipynb` | Completed C3 custody Dataset; D1 evidence comes from Git | GitHub token |
-| G0B | `KAGGLE_V5_G0B_REFERENCE.ipynb` | Completed C3 and D1 custody Datasets | GitHub token |
-| G1 | `KAGGLE_V5_G1_MAMBA_FIDELITY.ipynb` | None; reference evidence comes from Git | GitHub token |
-| G2 | `KAGGLE_V5_G2_MAMBA_COMPETENCE.ipynb` | Completed C3, D1, and G0B custody Datasets | GitHub token |
-| G3 | `KAGGLE_V5_G3_HISTORY.ipynb` | Completed C3, D1, and G2 custody Datasets | GitHub token |
-| G4 | `KAGGLE_V5_G4_ATTACK.ipynb` | Completed C3, D1, and G2 custody Datasets; G3 eligibility comes from Git | GitHub token |
+| Release certification | `KAGGLE_V5_MANAGED_RELEASE_CERTIFICATION.ipynb` | None | GitHub token |
+| C0 A | `KAGGLE_V5_MANAGED_RUNTIME_BASELINE.ipynb` | None | GitHub token, Kaggle API token, owner |
+| C0 B | `KAGGLE_V5_MANAGED_RUNTIME_BASELINE.ipynb` | Exact API-created candidate-A Dataset version 1 | GitHub token, Kaggle API token, owner |
+| C1 | `KAGGLE_V5_MANAGED_COLLECTOR_TRAINING.ipynb` | Reviewed API-created C1 two-file Dataset version 1 | GitHub token |
+| C2 | `KAGGLE_V5_MANAGED_COLLECTOR_QUALIFICATION.ipynb` | Original locked C1 pair plus completed C1 custody Dataset | GitHub token |
+| C3 | `KAGGLE_V5_MANAGED_DATASET_COLLECTION.ipynb` | Original locked C1 pair plus completed C1 and C2 custody Datasets | GitHub token |
+| D1 | `KAGGLE_V5_MANAGED_D1_PHASE1.ipynb` | Completed C3 custody Dataset | GitHub token |
+| G0A | `KAGGLE_V5_MANAGED_G0A_PARITY.ipynb` | Completed C3 custody Dataset; D1 evidence comes from Git | GitHub token |
+| G0B | `KAGGLE_V5_MANAGED_G0B_REFERENCE.ipynb` | Completed C3 and D1 custody Datasets | GitHub token |
+| G1 | `KAGGLE_V5_MANAGED_G1_MAMBA_FIDELITY.ipynb` | None; reference evidence comes from Git | GitHub token |
+| G2 | `KAGGLE_V5_MANAGED_G2_MAMBA_COMPETENCE.ipynb` | Completed C3, D1, and G0B custody Datasets | GitHub token |
+| G3 | `KAGGLE_V5_MANAGED_G3_HISTORY.ipynb` | Completed C3, D1, and G2 custody Datasets | GitHub token |
+| G4 | `KAGGLE_V5_MANAGED_G4_ATTACK.ipynb` | Completed C3, D1, and G2 custody Datasets; G3 eligibility comes from Git | GitHub token |
 | Custody after each scientific run | `KAGGLE_V5_CUSTODY_COMPLETION.ipynb` | Saved entire custody root and untouched final executed notebook | GitHub token, Kaggle API token, owner |
 
 Exact Secret names are `GITHUB_TOKEN`, `KAGGLE_API_TOKEN`, and
