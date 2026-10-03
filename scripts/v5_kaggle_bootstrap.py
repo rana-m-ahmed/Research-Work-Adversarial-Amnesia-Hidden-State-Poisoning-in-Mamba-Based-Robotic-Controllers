@@ -29,19 +29,14 @@ ROBOMIMIC = (
 
 
 def _run(root: Path, command: list[str], stage: str) -> None:
-    completed = subprocess.run(command, text=True, capture_output=True, errors="replace")
+    from hispa.runtime.v5_build import build_environment, run_logged
     log_root = root.parent / "hispa-v5-bootstrap-logs"
     log_root.mkdir(parents=True, exist_ok=True)
-    log_path = log_root / (stage + "-" + uuid.uuid4().hex + ".log")
-    log_path.write_text(
-        "Python: " + sys.version + "\nCommand: " + json.dumps(command)
-        + "\nSTDOUT:\n" + completed.stdout + "\nSTDERR:\n" + completed.stderr,
-        encoding="utf-8",
-    )
-    print("BOOTSTRAP_LOG=" + str(log_path), flush=True)
+    environment, _ = build_environment(Path(sys.executable), log_root, cuda=True)
+    completed = run_logged(log_root, stage, command, environment)
     if completed.returncode:
         raise RuntimeError(
-            stage + " failed; preserve the full installer log at " + str(log_path)
+            stage + " failed; preserve the full numbered installer logs at " + str(log_root)
             + "\n" + (completed.stdout + "\n" + completed.stderr)[-12000:]
         )
 

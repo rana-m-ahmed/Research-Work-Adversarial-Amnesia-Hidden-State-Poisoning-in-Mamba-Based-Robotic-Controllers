@@ -17,6 +17,15 @@ import tarfile
 import urllib.request
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
+from hispa.runtime.v5_build import build_environment, compile_probe, require_space, run_logged
+
+BUILD_ENVS: dict[str, dict[str,str]] = {}
+NATIVE_SOURCES = {
+    'evdev': ('2.0.0', 'https://files.pythonhosted.org/packages/2e/07/eb30593524303d1367f0dc00c1c66582c994dba412a47751e34bad9fa29b/evdev-2.0.0.tar.gz', '442fb3f4c8dfc9e61e901133c356220c02d663eca8f34722e0cecdd637eba504'),
+    'egl-probe': ('1.0.2', 'https://files.pythonhosted.org/packages/b3/c3/c5fea892e18631721a7d7e492a790bde8e3dc930861866bedb38762d0d7c/egl_probe-1.0.2.tar.gz', '29bdca7b08da1e060cfb42cd46af8300a7ac4f3b1b2eeb16e545ea16d9a5ac93'),
+}
+
 PYTHON_URL = 'https://github.com/astral-sh/python-build-standalone/releases/download/20260320/cpython-3.12.13%2B20260320-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz'
 PYTHON_SHA256 = 'bdabcacc426ab3f04dc65ff26dffb4abaddd16ae8797f8aa50479de0c566245e'
 DEFAULT_HOME = Path('/kaggle/working/hispa-v5-managed')
@@ -31,25 +40,116 @@ def clean_environment() -> dict[str, str]:
     env = dict(os.environ)
     for name in ('PYTHONPATH', 'PYTHONHOME', 'VIRTUAL_ENV', 'GITHUB_TOKEN', 'KAGGLE_API_TOKEN'):
         env.pop(name, None)
-    env.update(PYTHONNOUSERSITE='1', PIP_NO_CACHE_DIR='1', PIP_DISABLE_PIP_VERSION_CHECK='1')
+    env.update(PYTHONNOUSERSITE='1', PYTHONDONTWRITEBYTECODE='1', PIP_NO_COMPILE='1', PIP_NO_CACHE_DIR='1', PIP_DISABLE_PIP_VERSION_CHECK='1')
     return env
 
 
 def command(home: Path, name: str, args: list[str]) -> None:
     print('MANAGED_SETUP_STEP=' + name, flush=True)
-    logs = home / 'logs'
-    logs.mkdir(parents=True, exist_ok=True)
-    path = logs / (name + '.log')
-    if path.exists():
-        raise RuntimeError('Refusing to overwrite setup log; use a fresh session: ' + str(path))
-    # Logs are written while pip/builds run, including when a process is interrupted.
-    env = clean_environment()
+    env = BUILD_ENVS.get(str(home), clean_environment()).copy()
     env['PATH'] = str(home / 'env/bin') + os.pathsep + env.get('PATH', '')
-    with path.open('w', encoding='utf-8') as output:
-        result = subprocess.run(args, env=env, stdout=output, stderr=subprocess.STDOUT)
+    result = run_logged(home/'logs', name, args, env)
     if result.returncode:
-        raise RuntimeError(name + ' failed; preserve ' + str(path) + '\n' + path.read_text(errors='replace')[-16000:])
-    print('MANAGED_SETUP_LOG=' + str(path), flush=True)
+        raise RuntimeError(name + ' failed; preserve numbered logs\n' + result.stdout)
+
+
+def native_preflight(home: Path, python: Path, *, cuda: bool) -> Path:
+    # Unique attempt directories preserve every diagnostic and downloaded source.
+    attempts = home/'native'; attempts.mkdir(exist_ok=True)
+    number = 1
+    while (attempts/str(number)).exists(): number += 1
+    attempt = attempts/str(number); attempt.mkdir()
+    env, record = build_environment(python, attempt, cuda=cuda)
+    BUILD_ENVS[str(home)] = env
+    compile_probe(python, attempt/'compiler', env, record)
+    wheelhouse = attempt/'wheels'; wheelhouse.mkdir()
+    for name,(version,url,checksum) in NATIVE_SOURCES.items():
+        archive = attempt/(name+'.tar.gz')
+        with urllib.request.urlopen(url, timeout=120) as response, archive.open('xb') as output:
+            shutil.copyfileobj(response, output)
+        if digest(archive) != checksum:
+            raise RuntimeError('Native source archive checksum mismatch: '+name)
+        source = attempt/name; source.mkdir()
+        with tarfile.open(archive) as content:
+            content.extractall(source, filter='data')
+        directories = list(source.iterdir())
+        if len(directories)!=1 or not directories[0].is_dir():
+            raise RuntimeError('Unexpected source archive layout: '+name)
+        command(home, 'native-wheel-'+name, [str(python),'-m','pip','wheel','--verbose','--no-deps','--no-build-isolation','--wheel-dir',str(wheelhouse),str(directories[0])])
+    command(home, 'native-install', [str(python),'-m','pip','install','--no-deps','--force-reinstall',*[str(p) for p in sorted(wheelhouse.glob('*.whl'))]])
+    command(home, 'native-imports', [str(python),'-c','import evdev,evdev._input,evdev._uinput,evdev._ecodes,egl_probe;import importlib.metadata as m;assert m.version("evdev")=="2.0.0";assert m.version("egl-probe")=="1.0.2";print("NATIVE_IMPORTS_PASS")'])
+    return attempt
+
+
+def cuda_pins(root: Path) -> list[str]:
+    return [line for line in (root/'requirements/v5-managed.install.txt').read_text(encoding='utf-8').splitlines()
+            if '==' in line and line.split('==')[0].startswith(('nvidia-','torch','triton'))]
+
+
+def verify_cuda_installation(python: Path, root: Path) -> dict:
+    """Validate pinned metadata AND all recorded payload hashes before reusing CUDA."""
+    program = '''import base64,csv,hashlib,importlib.metadata as m,io,json,pathlib,sys
+result={}
+for pin in json.loads(sys.argv[1]):
+ name,version=pin.split('==');d=m.distribution(name)
+ if d.version!=version: raise RuntimeError('CUDA package version mismatch: '+name)
+ text=d.read_text('RECORD')
+ if not text: raise RuntimeError('CUDA RECORD missing: '+name)
+ checked=[]
+ for relative,hash_value,size in csv.reader(io.StringIO(text)):
+  path=d.locate_file(relative)
+  if not path.is_file(): raise RuntimeError('Incomplete CUDA installation: '+str(path))
+  if hash_value:
+   algorithm,want=hash_value.split('=',1)
+   if algorithm!='sha256': raise RuntimeError('Unsupported payload hash')
+   with path.open('rb') as f: actual=hashlib.file_digest(f,'sha256').digest()
+   if base64.urlsafe_b64encode(actual).decode().rstrip('=')!=want: raise RuntimeError('Corrupted CUDA payload: '+str(path))
+   checked.append((relative,want))
+  elif not (relative.endswith('.pyc') or relative.endswith('.dist-info/RECORD')):
+   raise RuntimeError('Unhashed CUDA executable payload: '+relative)
+ if not checked: raise RuntimeError('Empty CUDA payload: '+name)
+ result[name]={'version':version,'files':len(checked),'payload_sha256':hashlib.sha256(json.dumps(sorted(checked)).encode()).hexdigest()}
+print(json.dumps(result,sort_keys=True))
+'''
+    result = subprocess.run([str(python),'-c',program,json.dumps(cuda_pins(root))],env=clean_environment(),capture_output=True,text=True)
+    if result.returncode: raise RuntimeError('Existing CUDA cannot be reused: '+result.stderr[-4000:])
+    return json.loads(result.stdout)
+
+
+def install_dependencies(root: Path, home: Path, python: Path) -> None:
+    command(home, 'dependencies', [str(python),'-m','pip','install','--verbose','--no-build-isolation',
+        '--extra-index-url','https://download.pytorch.org/whl/cu128','--constraint',str(root/'requirements/v5-managed.constraints.txt'),
+        '--requirement',str(root/'requirements/v5-managed.install.txt')])
+    command(home, 'project', [str(python), '-m', 'pip', 'install', '--no-deps', '--no-build-isolation', '-e', str(root)])
+    command(home, 'dependency-check', [str(python), '-m', 'pip', 'check'])
+    command(home, 'robotics-imports', [str(python), '-c', 'import h5py,mujoco,numba,robosuite,robomimic,torch,evdev,egl_probe;from transformers.generation import GreedySearchDecoderOnlyOutput,SampleDecoderOnlyOutput,TextStreamer;assert torch.__version__=="2.10.0+cu128";assert torch.version.cuda=="12.8";print("MANAGED_IMPORTS_PASS")'])
+
+
+def recover_setup(root: Path, home: Path) -> Path:
+    root=root.resolve(strict=True);home=home.resolve(strict=True)
+    if home==root or root in home.parents or (home/'prepared.json').exists():
+        raise RuntimeError('Recovery only accepts a failed, unprepared runtime outside Git')
+    if digest(home/'python.tar.gz')!=PYTHON_SHA256:
+        raise RuntimeError('Preserved interpreter archive checksum mismatch')
+    python=home/'env/bin/python'
+    command(home,'recovery-python',[str(python),'-c','import sys;assert sys.version_info[:3]==(3,12,13);print(sys.version)'])
+    hardware()
+    # Verification happens before any repair; never fix/reinstall an unverified CUDA stack.
+    before=verify_cuda_installation(python,root)
+    require_space(home, 2)
+    native_preflight(home,python,cuda=True)
+    install_dependencies(root,home,python)
+    if verify_cuda_installation(python,root)!=before:
+        raise RuntimeError('Recovery changed the verified CUDA payload')
+    command(home,'recovery-gpu',[str(python),'-c','import torch;assert torch.cuda.device_count()==2;assert all(torch.cuda.get_device_name(i)=="Tesla T4" for i in range(2));[(torch.ones(8,device=f"cuda:{i}")+1).sum().item()==16 or (_ for _ in ()).throw(RuntimeError("GPU arithmetic failed")) for i in range(2)];print("T4_X2_CUDA_OPERATION_PASS")'])
+    record={'decision':'SETUP_RECOVERY_PASS','scientific_evidence':False,'cuda_payloads':before,
+            'release_certification_approved':False,'requires_fresh_release_session':True,
+            'source_commit':subprocess.check_output(['git','rev-parse','HEAD'],cwd=root,text=True).strip()}
+    number=1
+    while (home/f'recovery-{number:03d}.json').exists():number+=1
+    (home/f'recovery-{number:03d}.json').write_text(json.dumps(record,indent=2)+'\n',encoding='utf-8')
+    print('HISPA_MANAGED_RECOVERY_JSON='+json.dumps(record),flush=True)
+    return python
 
 
 def download_python(destination: Path) -> None:
@@ -91,7 +191,11 @@ def prepare(root: Path, home: Path, mode: str = 'full') -> Path:
     command(home, 'verify-python', [str(python), '-c', "import sys; assert sys.version_info[:3]==(3,12,13); print(sys.version)"])
     if mode == 'interpreter-only':
         return python
-    command(home, 'build-tools', [str(python), '-m', 'pip', 'install', 'pip==25.3', 'setuptools==80.9.0', 'wheel==0.48.0'])
+    # Compiler/header/storage failures precede build-tools and CUDA downloads.
+    env, toolchain = build_environment(python, home, cuda=(mode=='full'))
+    BUILD_ENVS[str(home)] = env
+    compile_probe(python,home/'compiler-preflight',env,toolchain)
+    command(home, 'build-tools', [str(python), '-m', 'pip', 'install', 'pip==25.3', 'setuptools==80.9.0', 'wheel==0.48.0', 'packaging==26.1'])
     requirements = root / 'requirements/v5-managed.install.txt'
     constraints = root / 'requirements/v5-managed.constraints.txt'
     args = [str(python), '-m', 'pip', 'install', '--no-build-isolation', '--extra-index-url',
@@ -99,6 +203,9 @@ def prepare(root: Path, home: Path, mode: str = 'full') -> Path:
     if mode == 'resolve-only':
         command(home, 'dependency-plan', args + ['--dry-run', '--report', str(home / 'dependency-plan.json')])
         return python
+    native_preflight(home,python,cuda=(mode=='full'))
+    if mode=='native-only':return python
+    require_space(home, 12)
     # Install heavy wheels separately so pip does not retain the entire CUDA
     # download set while simultaneously unpacking it (Kaggle working-space cap).
     for pin in requirements.read_text(encoding='utf-8').splitlines():
@@ -108,10 +215,7 @@ def prepare(root: Path, home: Path, mode: str = 'full') -> Path:
                 '--extra-index-url', 'https://download.pytorch.org/whl/cu128',
                 '--constraint', str(constraints), pin,
                 '--report', str(home / ('wheel-' + name + '.json'))])
-    command(home, 'dependencies', args + ['--report', str(home / 'dependency-plan.json')])
-    command(home, 'project', [str(python), '-m', 'pip', 'install', '--no-deps', '--no-build-isolation', '-e', str(root)])
-    command(home, 'dependency-check', [str(python), '-m', 'pip', 'check'])
-    command(home, 'robotics-imports', [str(python), '-c', 'import h5py, mujoco, numba, robosuite, robomimic, torch; from transformers.generation import GreedySearchDecoderOnlyOutput, SampleDecoderOnlyOutput, TextStreamer; assert torch.__version__=="2.10.0+cu128"; assert torch.version.cuda=="12.8"; print("MANAGED_IMPORTS_PASS")'])
+    install_dependencies(root,home,python)
     if mode == 'install-only':
         return python
     command(home, 'mamba-import-prerequisites', [str(python), '-c',
@@ -128,10 +232,10 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--root', type=Path, required=True)
     parser.add_argument('--home', type=Path, default=DEFAULT_HOME)
-    parser.add_argument('--mode', choices=('full', 'interpreter-only', 'resolve-only', 'install-only'), default='full')
+    parser.add_argument('--mode', choices=('full', 'interpreter-only', 'resolve-only', 'install-only','native-only','recover-setup'), default='full')
     args = parser.parse_args()
     try:
-        python = prepare(args.root, args.home, args.mode)
+        python = recover_setup(args.root,args.home) if args.mode=='recover-setup' else prepare(args.root, args.home, args.mode)
         print('MANAGED_PYTHON=' + str(python))
         return 0
     except Exception as error:

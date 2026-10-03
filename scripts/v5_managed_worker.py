@@ -62,8 +62,17 @@ def main() -> int:
     parser.add_argument('--root', type=Path, required=True)
     parser.add_argument('--stage', choices=STAGES, required=True)
     args = parser.parse_args()
+    root = args.root.resolve(strict=True)
+    sys.path.insert(0, str(root/'src'))
+    from hispa.runtime.v5_build import build_environment
+    home = Path(sys.prefix).parent
+    marker = json.loads((home/'prepared.json').read_text(encoding='utf-8'))
+    if marker.get('decision')!='MANAGED_RUNTIME_PREPARED' or (home/'recovery-001.json').exists():
+        raise RuntimeError('A setup-only recovery cannot execute a stage; use fresh release certification')
+    env, record = build_environment(Path(sys.executable), home, cuda=True)
+    os.environ.update(env)
     secrets = json.loads(sys.stdin.readline())
-    execute(args.root.resolve(strict=True), args.stage, secrets)
+    execute(root, args.stage, secrets)
     return 0
 
 

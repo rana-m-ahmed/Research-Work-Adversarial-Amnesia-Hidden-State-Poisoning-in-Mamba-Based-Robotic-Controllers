@@ -2,7 +2,7 @@
 
 Status date: 2026-10-03
 
-Execution release: **ON HOLD FOR FINAL PRE-RELEASE STORAGE QA**. The scientific
+Execution release: **ON HOLD FOR MANAGED SETUP VERIFICATION AND FRESH RELEASE CERTIFICATION**. The scientific
 C0-G4 implementation is present. Before source freeze and release certification,
 the live Kaggle storage canary must pass and the two locked C1 bootstrap files
 must be provisioned as an API-created, byte-verified private Dataset with its
@@ -11,6 +11,34 @@ receipt committed at `governance/v5/c1_input_dataset_receipt.json`.
 Active branch: `main`
 
 ## Current Kaggle image mitigation (2026-10-03)
+
+The current repair explicitly selects GCC/G++, supplies the relocated managed
+Python headers, and compiles/loads a Python extension plus a C++ executable
+before installing large CUDA wheels. Checksum-verified evdev 2.0.0 and
+EGL-probe 1.0.2 archives are built into local wheels and imported first.
+All twelve managed launchers, dependency builds and pinned Mamba use the same
+validated build environment. Existing dependency pins and payload hashing
+remain mandatory. Numbered verbose logs and diagnostic sidecars remain outside
+Git. Pip bytecode generation and runtime bytecode writes are disabled to avoid
+installation-time bytecode variation; executable files are still hashed.
+
+If the failed release session is still open, copy the single code cell from
+`notebooks/recovery/HISPA_V5_SETUP_RECOVERY.ipynb` into a new cell at the bottom
+of that **same running notebook**. Enable only `GITHUB_TOKEN`; retain Internet,
+T4 x2 and no attached data. Do not rerun either original installation/execution
+cell. The recovery checks the clean main clone, fast-forwards it, refuses changed
+dependency pins, verifies every recorded CUDA payload hash before reuse, builds
+native packages, checks all imports and runs arithmetic on each T4. It never
+overwrites prior logs, reinstalls a verified CUDA package, emits `prepared.json`,
+or approves a release. Download the numbered recovery JSON and preserve the
+whole managed directory/logs. `SETUP_RECOVERY_PASS` only verifies repaired setup.
+An invalid CUDA payload requires preserving the session and diagnosing it;
+recovery refuses automatic repair of a corrupt/incomplete CUDA installation.
+
+Live Kaggle repair remains unverified until that recovery output is reviewed.
+The full forced pinned Mamba build and release canaries then require a **fresh**
+no-data release-certification session. Portable/CPU Linux checks cannot certify
+GPU compilation or substitute for independent release and C0 approvals.
 
 On the current Python 3.13 / Torch 2.11 image, use the tracked
 `KAGGLE_V5_MANAGED_RELEASE_CERTIFICATION.ipynb` first. The earlier F00–F05

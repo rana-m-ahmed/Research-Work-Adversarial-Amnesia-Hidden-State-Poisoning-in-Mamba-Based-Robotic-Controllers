@@ -54,6 +54,7 @@ jobs:
           python scripts/generate_v5_execution_reset_notebooks.py
           python scripts/generate_v5_release_certification_notebook.py
           python scripts/generate_v5_managed_notebooks.py
+          python scripts/generate_v5_setup_recovery_notebook.py
           git diff --exit-code
 
       - name: Git whitespace validation
@@ -82,3 +83,25 @@ jobs:
           path: |
             ${{ runner.temp }}/hispa-managed-resolution/logs
             ${{ runner.temp }}/hispa-managed-resolution/*.json
+            ${{ runner.temp }}/hispa-managed-resolution/native
+
+  no-clang-native-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container: python:3.13-slim-bookworm
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install GCC and Linux headers without Clang
+        run: apt-get update && apt-get install -y --no-install-recommends build-essential cmake git
+      - name: Reproduce original failure and verify two native payload builds
+        run: python scripts/v5_native_build_audit.py /tmp/hispa-no-clang
+      - name: Preserve original failure and every build diagnostic
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: no-clang-native-regression
+          path: |
+            /tmp/hispa-no-clang/logs
+            /tmp/hispa-no-clang/native
+            /tmp/hispa-no-clang/*.json
+            /tmp/hispa-no-clang/*.log

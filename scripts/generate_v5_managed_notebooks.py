@@ -88,6 +88,7 @@ print('Managed process ended. Preserve the executed notebook with Save Version a
                 'Runs the canonical tracked notebook inside isolated Python 3.12.13/PyTorch 2.10 CUDA 12.8, '
                 'even when the notebook kernel is Python 3.13. Existing stage inputs, secrets, '
                 'authorization gates, evidence delivery and custody rules still apply. '
+                'GCC/G++ and actual Python headers are verified and evdev/EGL-probe built before CUDA downloads. '
                 'Run the two cells once, in order. Preserve the managed setup logs on failure.\n']},
             cell(bootstrap), cell(execute)],
             'metadata': {'kernelspec': {'display_name': 'Python 3', 'language': 'python', 'name': 'python3'}},

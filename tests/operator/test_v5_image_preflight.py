@@ -55,11 +55,13 @@ def test_bootstrap_preserves_full_package_error_and_never_overwrites_logs(monkey
     root.mkdir()
     output = 'Collecting numba==0.60.0\n' + ('x' * 13000)
     error = 'Cannot install on Python version 3.13; only versions <3.13 are supported.'
-    monkeypatch.setattr(script['subprocess'], 'run', lambda *args, **kwargs: SimpleNamespace(
-        returncode=1, stdout=output, stderr=error))
+    from hispa.runtime import v5_build
+    import os
+    monkeypatch.setattr(v5_build, 'build_environment', lambda *args, **kwargs: (dict(os.environ), {}))
+    command = [sys.executable, '-c', f'import sys;print({output!r});print({error!r},file=sys.stderr);sys.exit(1)']
     for _ in range(2):
         with pytest.raises(RuntimeError, match='only versions <3.13'):
-            script['_run'](root, ['python', '-m', 'pip', 'install'], 'robotics-install')
+            script['_run'](root, command, 'robotics-install')
     logs = list((tmp_path / 'hispa-v5-bootstrap-logs').glob('*.log'))
     assert len(logs) == 2
     assert all(output in log.read_text() and error in log.read_text() for log in logs)

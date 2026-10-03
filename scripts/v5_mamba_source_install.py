@@ -10,8 +10,12 @@ import re
 import shutil
 import subprocess
 import sys
+import uuid
 from pathlib import Path
 from typing import Any
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
+from hispa.runtime.v5_build import build_environment, run_logged
 
 PINNED_MAMBA_COMMIT = "a07faffa36a7b89e754b5de972418475bcdd77b6"
 _REQUIRED_MODULES = {
@@ -84,15 +88,19 @@ def install_pinned_mamba(source: Path) -> dict[str, Any]:
     before_tree = _git(source, "rev-parse", "HEAD^{tree}")
     dependencies = _module_inventory()
     nvcc = _nvcc()
-    environment = dict(os.environ)
+    diagnostics = source.parent / 'hispa-v5-mamba-build-logs'
+    diagnostics.mkdir(parents=True, exist_ok=True)
+    environment, toolchain = build_environment(Path(sys.executable), diagnostics, cuda=True)
+    (diagnostics/('toolchain-'+uuid.uuid4().hex+'.json')).write_text(json.dumps(toolchain,indent=2)+'\n',encoding='utf-8')
     environment["MAMBA_FORCE_BUILD"] = "TRUE"
     environment["MAX_JOBS"] = "2"
     command = [
         sys.executable, "-m", "pip", "install",
-        "--quiet", "--disable-pip-version-check",
+        "--verbose", "--disable-pip-version-check",
         "--no-deps", "--no-build-isolation", "-e", str(source),
     ]
-    completed = subprocess.run(command, text=True, capture_output=True, env=environment)
+    # Full diagnostics live outside both Git trees; certification schema stays exact.
+    completed = run_logged(diagnostics, 'mamba-source', command, environment)
     result = {
         "schema_version": "hispa-v5-mamba-source-install/v1",
         "scientific_evidence": False,
