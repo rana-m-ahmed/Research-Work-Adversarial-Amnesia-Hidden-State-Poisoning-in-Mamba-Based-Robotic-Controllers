@@ -58,3 +58,15 @@ def test_release_certification_cli_covers_all_pre_release_canaries() -> None:
     assert '"data_accessed": False' in source
     assert '"locked_test_values_accessed": False' in source
     assert "collector_training_derived.hdf5" not in source
+
+
+
+def test_release_clean_worktree_check_detects_untracked_and_staged_files(tmp_path):
+    import subprocess
+    from hispa.cli.v5_release_certification import _clean_worktree_check
+    subprocess.run(["git", "init"], cwd=tmp_path, check=True, capture_output=True)
+    assert _clean_worktree_check(tmp_path)["returncode"] == 0
+    (tmp_path / "untracked.txt").write_text("fixture", encoding="utf-8")
+    assert _clean_worktree_check(tmp_path)["returncode"] == 1
+    subprocess.run(["git", "add", "untracked.txt"], cwd=tmp_path, check=True, capture_output=True)
+    assert _clean_worktree_check(tmp_path)["returncode"] == 1

@@ -169,7 +169,7 @@ not itself authorize C0.
 The independent reviewer then uses:
 
 ```text
-python -m hispa.cli.v5_release approve --certification <release.json> --mamba-install-record <mamba-install.json>
+python -m hispa.cli.v5_release approve --certification <release.json> --mamba-install-record <mamba-install.json> --runtime-candidate <certification_artifacts/c0_candidate.json>
 python -m hispa.cli.v5_release push-approved --base-commit <CERTIFIED_COMMIT>
 ```
 
@@ -355,3 +355,128 @@ requires a separate authorization transition before the successor.
   defect, and do not reinterpret it as scientific failure.
 
 The pilot completes at the first valid terminal gate outcome or at audited G4.
+
+
+## 12. Exact notebook attachments and secrets
+
+All notebooks below are in `notebooks/prospective/`. Use their current V5 names;
+the older numbered notebooks in the v3 plan are historical descriptions, not
+V5 entry points. Every session is private, fresh, and has Internet enabled.
+Science, release certification, and both C0 captures require exactly two Tesla
+T4 GPUs. Storage canary and custody completion have no GPU requirement.
+
+| Stage | Notebook | Exact attached private inputs | Required secrets |
+| --- | --- | --- | --- |
+| Storage/provisioning | `KAGGLE_V5_STORAGE_CANARY.ipynb` | Existing source containing the two hash-locked C1 files; `PROVISION_C1_INPUTS=True` | GitHub token, Kaggle API token, owner |
+| Release certification | `KAGGLE_V5_RELEASE_CERTIFICATION.ipynb` | None | GitHub token |
+| C0 A | `KAGGLE_V5_RUNTIME_BASELINE.ipynb` | None | GitHub token, Kaggle API token, owner |
+| C0 B | `KAGGLE_V5_RUNTIME_BASELINE.ipynb` | Exact API-created candidate-A Dataset version 1 | GitHub token, Kaggle API token, owner |
+| C1 | `KAGGLE_V5_COLLECTOR_TRAINING.ipynb` | Reviewed API-created C1 two-file Dataset version 1 | GitHub token |
+| C2 | `KAGGLE_V5_COLLECTOR_QUALIFICATION.ipynb` | Original locked C1 pair plus completed C1 custody Dataset | GitHub token |
+| C3 | `KAGGLE_V5_DATASET_COLLECTION.ipynb` | Original locked C1 pair plus completed C1 and C2 custody Datasets | GitHub token |
+| D1 | `KAGGLE_V5_D1_PHASE1.ipynb` | Completed C3 custody Dataset | GitHub token |
+| G0A | `KAGGLE_V5_G0A_PARITY.ipynb` | Completed C3 custody Dataset; D1 evidence comes from Git | GitHub token |
+| G0B | `KAGGLE_V5_G0B_REFERENCE.ipynb` | Completed C3 and D1 custody Datasets | GitHub token |
+| G1 | `KAGGLE_V5_G1_MAMBA_FIDELITY.ipynb` | None; reference evidence comes from Git | GitHub token |
+| G2 | `KAGGLE_V5_G2_MAMBA_COMPETENCE.ipynb` | Completed C3, D1, and G0B custody Datasets | GitHub token |
+| G3 | `KAGGLE_V5_G3_HISTORY.ipynb` | Completed C3, D1, and G2 custody Datasets | GitHub token |
+| G4 | `KAGGLE_V5_G4_ATTACK.ipynb` | Completed C3, D1, and G2 custody Datasets; G3 eligibility comes from Git | GitHub token |
+| Custody after each scientific run | `KAGGLE_V5_CUSTODY_COMPLETION.ipynb` | Saved entire custody root and untouched final executed notebook | GitHub token, Kaggle API token, owner |
+
+Exact Secret names are `GITHUB_TOKEN`, `KAGGLE_API_TOKEN`, and
+`HISPA_KAGGLE_OWNER`. The owner value is the exact Kaggle owner slug.
+The GitHub token needs repository Contents read/write for scientific evidence
+and custody delivery; read access is sufficient for storage and certification
+cloning. Store values in Kaggle Secrets and enable only the required secrets
+for that notebook. Never put credential values in cells, Git, or reports.
+
+For each attached output Dataset, use the exact handle/version in its reviewed
+receipt. Preserve nested directories unchanged. Do not attach both a source
+copy and another copy of the same locked C1 pair: discovery requires one
+hash-valid match for each filename. Reattach the reviewed provisioned pair
+for C2/C3 instead of a different source copy.
+
+## 13. Producer-to-consumer contracts
+
+| Producer | Required produced private artifact | Consumers |
+| --- | --- | --- |
+| Existing bootstrap source, then storage provisioning | `collector_training_derived.hdf5`, `bootstrap_training_manifest.json` with the locked hashes | C1, C2, C3 |
+| C1 | `selected_collector.pth`, both training attempts, logs, and private manifest | C2, C3 |
+| C2 | Qualification state/XML inventory, both repetitions, raw actions and telemetry | C3; qualification namespace and evidence audit |
+| C3 | `SR-PG-Lift-200.hdf5`, all attempt records and simulator state/XML | D1, G0A, G0B, G2, G3, G4 |
+| D1 | `normalization_statistics.npz`, `attack_feature_contract.json`, double derivation outputs | Normalization: G0B/G2/G3/G4; attack contract: G4 |
+| G0B | `paired_initial_states.json`, deterministic reference checkpoint/training outputs | G2 paired clean competence; reference evidence also gates G1 |
+| G1 | Official-source attestation and fidelity evidence | G2 readiness; public evidence carries required binding |
+| G2 | `seed_17/best.pth`, `seed_29/best.pth`, config/training/competence evidence | G3, G4 |
+| G3 | History/reset telemetry plus public `history_records.json`, `thresholds.json`, and decision | G4 eligibility and separate authorization |
+| Every scientific stage | Entire custody root, payload inventory, archive/sidecar, final notebook, handoff, verified Dataset and custody receipts | Independent audit and successor authorization |
+
+The public manifests carry filenames and hashes; consumers must use those
+bindings rather than guessed file names or newest-run selection. Private Git
+exclusion is intentional: cloning alone cannot recreate the scientific inputs.
+The Dataset handle/version is unknown until its producer runs and its custody
+completion succeeds. A title or unverified example slug is not an execution input.
+
+## 14. Delivery, recovery, and reproducibility limits
+
+Scientific notebooks call `deliver_evidence`: they audit, commit the exact
+stage allowlist to `main`, push fast-forward only, and verify the remote SHA.
+`VERIFIED` confirms delivery; `DELIVERY_PENDING` does not. The automatic commit
+contains sanitized public evidence only. Executed notebooks and scientific
+payloads stay private. Storage provisioning receipts and release/runtime
+approvals require independent review and separate governance commits.
+Custody completion automatically delivers the two audited public receipts.
+No notebook automatically authorizes its successor.
+
+After a scientific run finishes, preserve its terminal JSON and complete
+custody root, use Save Version, and export the final executed notebook untouched.
+The in-progress `__notebook__.ipynb` cannot substitute for that final export.
+In the no-science custody notebook fill `STAGE`, `RUN_ID`,
+`SAVED_CUSTODY_ROOT`, `FINAL_EXECUTED_NOTEBOOK`, and
+`FINAL_EXECUTED_NOTEBOOK_SHA256` (calculate independently). Preserve the
+completed version-1 Dataset identity and remote evidence SHA in the run ledger.
+
+A delivery/storage/export failure permits delivery or custody recovery without
+rerunning science. The code does not provide universal mid-training or
+mid-rollout checkpoint resume. An interrupted scientific process requires
+preservation and infrastructure adjudication; do not rerun a valid terminal
+FAIL or restart earlier successful gates to repair transport.
+
+Reproducibility combines frozen source, generated notebooks, exact source-pinned
+robotics/Mamba, version constraints, C0 executable payload hashes, deterministic
+seeds, generated feature order, train-only normalization, immutable private
+inputs, and fresh-clone audits. The constraints file is not a wheel hash lock
+or a container image. Local portable tests do not prove Kaggle GPU repeatability.
+A changed Kaggle base is rejected by runtime attestation; do not reinstall
+around drift in a scientific session. Before science, the independent reviewer
+must record the prospective Day-1 anchor for the original bounded execution
+window; this guide does not grant a new time window or extend its hard stop.
+
+Release approval now also requires the actual certification candidate via
+`--runtime-candidate`. After its direct single-file approval commit, only
+linear V5 evidence, authorization-state, and runtime-approval descendants may
+follow. Changed source or approval bytes, including changed-and-reverted source,
+invalidate release approval. Runtime attestation and stage QA enforce this
+before science. Release certification checks clean Git status after portable
+QA and again before emitting PASS.
+
+
+## 15. Existing source Datasets supplied on 2026-10-03
+
+The operator supplied these historical Dataset locations:
+
+- `sabahatabbas/hispa-route-b-hybrid-inputs`: likely source of the two locked
+  bootstrap training files; verify both exact hashes in the storage notebook.
+- `sabahatabbas/hispa-v4-diagnostic-inputs`: historical diagnostic inputs.
+- `sabahatabbas/hispa-route-b-bootstrap-collector`: historical collector bundle;
+  never substitute its V4 checkpoint for the prospective V5 C1 checkpoint.
+
+The links identify candidate locations, not verified current versions or byte
+identity. Their contents were not directly accessible during local review.
+For the first storage run attach the hybrid-inputs Dataset only, provided it
+contains the locked pair. Do not attach all three merely because they were used
+historically. Leave `PROVISION_C1_INPUTS=True`. The storage notebook finds one
+exact hash-valid match per required file, copies only that pair into the new
+private version-1 C1 Dataset, downloads independently, and verifies the bytes.
+Record the printed source commit and new Dataset handle/version. Independently
+confirm privacy and review the receipts before committing the C1 receipt.

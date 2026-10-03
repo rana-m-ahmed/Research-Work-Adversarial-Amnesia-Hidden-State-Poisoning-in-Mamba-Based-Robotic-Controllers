@@ -223,6 +223,8 @@ def test_execution_payload_attestation_accepts_only_descendant_governance_commit
     }
     current = baseline | {"execution_repository_commit": "d" * 40}
     monkeypatch.setattr(v5_protocol, "validate_execution_attestation", lambda root: baseline)
+    monkeypatch.setattr("hispa.governance.v5_release.validate_release_certification_attestation",
+                        lambda root, **kwargs: {})
     monkeypatch.setattr(v5_protocol, "_current_execution_payload_fields", lambda root: current)
     monkeypatch.setattr(v5_protocol.subprocess, "run", lambda *args, **kwargs: SimpleNamespace(returncode=0, stdout=""))
     result = v5_protocol.attest_execution_runtime(tmp_path)
@@ -628,3 +630,16 @@ def test_protocol_lock_notebook_is_output_free_self_contained_and_stops_before_t
     assert "hispa must import from the cloned repository source" in source
     assert "collector_training_authorized'] is not False" in source
     assert "collection_authorized'] is not False" in source
+
+
+
+def test_execution_runtime_rejects_invalid_release_before_payload_capture(monkeypatch, tmp_path):
+    from hispa.governance.v5_release import V5ReleaseError
+    monkeypatch.setattr(v5_protocol, "validate_execution_attestation", lambda root: {})
+    def rejected(root, **kwargs):
+        raise V5ReleaseError("fixture altered certified source")
+    monkeypatch.setattr("hispa.governance.v5_release.validate_release_certification_attestation", rejected)
+    monkeypatch.setattr(v5_protocol, "_current_execution_payload_fields",
+                        lambda root: pytest.fail("payload capture must follow release validation"))
+    with pytest.raises(V5ReleaseError, match="altered certified source"):
+        v5_protocol.attest_execution_runtime(tmp_path)

@@ -11,6 +11,7 @@
 ## Antigravity V5 execution contract
 
 - Current authorization is in `config/route_b/v5_authorization_state.json`; only `collector_training_authorized` is true.
+- Before source freeze, pass the no-science storage canary, independently review/commit the exact C1 input Dataset receipt, and pass the portable pre-release audit.
 - Before C0, run the no-science release certification in a fresh no-data Kaggle session and obtain the tracked `governance/v5/release_certification_attestation.json` approval commit.
 - C0 runtime baseline is non-scientific; C1 is the only currently authorized scientific stage after the release certification and C0 amendments are approved.
 - The current C1 entry point is `notebooks/prospective/KAGGLE_V5_COLLECTOR_TRAINING.ipynb`.
@@ -22,11 +23,11 @@
 
 ## Runtime and Evidence
 
-- Run `notebooks/prospective/KAGGLE_V5_RELEASE_CERTIFICATION.ipynb` first with no Dataset attached; independently approve and commit its attestation before C0.
+- After the pre-release storage gate and source freeze, run `notebooks/prospective/KAGGLE_V5_RELEASE_CERTIFICATION.ipynb` with no Dataset attached; independently approve and commit its attestation before C0.
 - Run two fresh C0 captures with `python -m hispa.cli.v5_runtime capture-candidate`; compare before approval.
 - Runtime identity uses exact environment/package versions/source commits and payload hashes; installer metadata is diagnostic only.
 - Never force-reinstall packages inside C1 or edit either runtime manifest from a notebook.
-- Use thin, output-free notebooks; only `GITHUB_TOKEN` may be read as a Kaggle secret.
+- Use thin, output-free notebooks. Scientific sessions read only `GITHUB_TOKEN`. No-science storage, C0 transport, and custody completion additionally use `KAGGLE_API_TOKEN` and `HISPA_KAGGLE_OWNER` as specified in the operator guide.
 - Keep HDF5, checkpoints, state/XML, raw telemetry, ZIP private outputs, and secrets out of Git.
 - A successor stage requires an audited handoff naming the exact private Kaggle Dataset version and verified hashes.
 - Record and push the allowlisted public custody receipt before requesting the successor authorization; public evidence alone is insufficient.

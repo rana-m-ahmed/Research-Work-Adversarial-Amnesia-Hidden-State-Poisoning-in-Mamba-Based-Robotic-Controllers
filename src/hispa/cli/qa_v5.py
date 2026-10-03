@@ -117,13 +117,9 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     prerequisite_error = None
     try:
-        if args.stage == "c0":
-            from hispa.governance.v5_release import (
-                validate_release_certification_attestation,
-            )
-
-            validate_release_certification_attestation(root, require_committed=True)
-        else:
+        from hispa.governance.v5_release import validate_release_certification_attestation
+        validate_release_certification_attestation(root, require_committed=True)
+        if args.stage != "c0":
             from hispa.governance.v5_protocol import validate_execution_attestation
 
             validate_execution_attestation(root)

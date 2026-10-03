@@ -43,6 +43,13 @@ def _run(root: Path, *command: str, env: dict[str, str] | None = None) -> dict[s
     }
 
 
+def _clean_worktree_check(root: Path) -> dict[str, Any]:
+    check = _run(root, "git", "status", "--porcelain=v1", "--untracked-files=all")
+    if check["stdout_tail"].strip():
+        check["returncode"] = 1
+    return check
+
+
 def _no_attached_data() -> dict[str, Any]:
     input_root = Path("/kaggle/input")
     files = []
@@ -375,6 +382,7 @@ def run_certification(
     }
     checks["generated_diff"] = _run(root, "git", "diff", "--exit-code")
     checks["whitespace"] = _run(root, "git", "diff", "--check")
+    checks["clean_worktree"] = _clean_worktree_check(root)
     if any(item["returncode"] != 0 for item in checks.values()):
         raise ReleaseCertificationError(
             "portable repository QA failed in release certification"
@@ -392,6 +400,9 @@ def run_certification(
     )
     if fidelity.get("decision") != "PASS":
         raise ReleaseCertificationError("pinned Mamba release fidelity smoke failed")
+    checks["clean_worktree"] = _clean_worktree_check(root)
+    if checks["clean_worktree"]["returncode"] != 0:
+        raise ReleaseCertificationError("release certification dirtied its source checkout")
     result = {
         "schema_version": "hispa-v5-release-certification/v1",
         "decision": "RELEASE_CERTIFICATION_PASS",

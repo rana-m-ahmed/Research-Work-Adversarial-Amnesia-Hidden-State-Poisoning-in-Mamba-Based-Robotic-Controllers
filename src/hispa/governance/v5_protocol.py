@@ -836,6 +836,8 @@ def validate_execution_attestation(root: Path) -> dict[str, Any]:
 def attest_execution_runtime(root: Path) -> dict[str, Any]:
     """Fail closed on all material runtime drift before scientific data access."""
     approved = validate_execution_attestation(root)
+    from hispa.governance.v5_release import validate_release_certification_attestation
+    validate_release_certification_attestation(root, require_committed=True)
     current = _current_execution_payload_fields(root)
     # C0 records the exact source commit used to establish the payload baseline.
     # The separately reviewed amendment necessarily adds one later governance

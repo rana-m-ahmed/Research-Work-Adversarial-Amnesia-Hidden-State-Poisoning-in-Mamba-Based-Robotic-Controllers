@@ -23,6 +23,7 @@ def main(argv: list[str] | None = None) -> int:
     approve = sub.add_parser("approve")
     approve.add_argument("--certification", type=Path, required=True)
     approve.add_argument("--mamba-install-record", type=Path, required=True)
+    approve.add_argument("--runtime-candidate", type=Path, required=True)
     sub.add_parser("audit")
     push = sub.add_parser("push-approved")
     push.add_argument("--base-commit", required=True)
@@ -34,6 +35,7 @@ def main(argv: list[str] | None = None) -> int:
                 args.certification,
                 args.mamba_install_record,
                 args.root / RELEASE_CERTIFICATION_ATTESTATION_RELATIVE,
+                runtime_candidate_path=args.runtime_candidate,
             )
             result = {
                 "decision": "RELEASE_CERTIFICATION_READY_TO_COMMIT",

@@ -82,7 +82,7 @@ def validate_external_release_certification(
         not isinstance(checks, dict)
         or set(checks) != {
             "repository_validator", "full_pytest", "notebook_regeneration",
-            "release_notebook_regeneration", "generated_diff", "whitespace",
+            "release_notebook_regeneration", "generated_diff", "whitespace", "clean_worktree",
         }
         or any(
             not isinstance(item, dict) or item.get("returncode") != 0
@@ -136,6 +136,7 @@ def approve_release_certification(
     certification_path: Path,
     mamba_install_path: Path,
     destination: Path | None = None,
+    *, runtime_candidate_path: Path,
 ) -> dict[str, Any]:
     root = root.resolve(strict=True)
     destination = (
@@ -153,6 +154,17 @@ def approve_release_certification(
     certification, mamba = validate_external_release_certification(
         certification_path, mamba_install_path
     )
+    from hispa.governance.v5_protocol import validate_execution_attestation_candidate
+    try:
+        candidate = validate_execution_attestation_candidate(root, runtime_candidate_path)
+    except Exception as error:
+        raise V5ReleaseError("certification runtime candidate is invalid") from error
+    if (
+        sha256_file(runtime_candidate_path) != certification["runtime_candidate_sha256"]
+        or candidate["payload_hash"] != certification["runtime_payload_hash"]
+        or candidate["execution_repository_commit"] != certification["repository_commit"]
+    ):
+        raise V5ReleaseError("certification runtime candidate bytes, payload, or commit differ")
     if certification["repository_commit"] != head:
         raise V5ReleaseError(
             "release certification was not executed from the exact approval commit"
@@ -243,12 +255,31 @@ def validate_release_certification_attestation(
         return value
     if status:
         raise V5ReleaseError("committed release approval requires a clean repository")
-    parents = _git(root, "rev-list", "--parents", "-n", "1", head).split()
-    changed = set(
-        _git(root, "diff-tree", "--no-commit-id", "--name-only", "-r", head).splitlines()
-    )
-    if parents != [head, base] or changed != {relative}:
-        raise V5ReleaseError(
-            "release approval must be the direct single-file child of the certified commit"
-        )
+    # Validate every historical commit, not only the net diff: changed-and-reverted
+    # source or approval bytes also invalidate the frozen release.
+    if subprocess.run(["git", "merge-base", "--is-ancestor", base, head],
+                      cwd=root, capture_output=True).returncode != 0:
+        raise V5ReleaseError("certified commit is not an ancestor of HEAD")
+    commits = _git(root, "rev-list", "--reverse", f"{base}..{head}").splitlines()
+    if not commits:
+        raise V5ReleaseError("release approval must be the direct single-file child of the certified commit")
+    parent = base
+    for index, commit in enumerate(commits):
+        parents = _git(root, "rev-list", "--parents", "-n", "1", commit).split()
+        changed = set(_git(root, "diff-tree", "--no-commit-id", "--name-only", "-r", commit).splitlines())
+        if parents != [commit, parent]:
+            raise V5ReleaseError("release descendants must be a linear fast-forward history")
+        if index == 0:
+            if changed != {relative}:
+                raise V5ReleaseError("release approval must be the direct single-file child of the certified commit")
+            # Git hashes the raw blob; this also works with local newline conversion.
+            approved_blob = _git(root, "rev-parse", f"{commit}:{relative}")
+            if _git(root, "rev-parse", f"HEAD:{relative}") != approved_blob:
+                raise V5ReleaseError("release approval bytes changed after certification")
+        elif any(path not in {
+            "config/route_b/v5_authorization_state.json",
+            "governance/v5/execution_runtime_attestation.json",
+        } and not path.startswith("evidence/v5/") for path in changed):
+            raise V5ReleaseError("release descendant changed frozen source or approval bytes")
+        parent = commit
     return value

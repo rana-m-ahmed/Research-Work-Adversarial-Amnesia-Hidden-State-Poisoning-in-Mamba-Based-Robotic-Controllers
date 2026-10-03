@@ -90,6 +90,9 @@ def main(argv: list[str] | None = None) -> int:
             "F821,F822,F823",
         )
     )
+    notebooks = sorted((root / "notebooks/prospective").glob("KAGGLE_V5_*.ipynb"))
+    checks.append(_run(root, sys.executable, "-m", "ruff", "check",
+                       "--select", "F821,F822,F823", *(str(path) for path in notebooks)))
     checks.append(_run(root, sys.executable, "-m", "hispa.cli.validate_repository"))
 
     with tempfile.TemporaryDirectory(prefix="hispa-v5-pre-release-pytest-") as directory:
