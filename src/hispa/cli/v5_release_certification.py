@@ -34,8 +34,15 @@ class ReleaseCertificationError(RuntimeError):
     pass
 
 
-def _run(root: Path, *command: str, env: dict[str, str] | None = None) -> dict[str, Any]:
+def _run(root: Path, *command: str, env: dict[str, str] | None = None,
+         log_path: Path | None = None) -> dict[str, Any]:
     completed = subprocess.run(command, cwd=root, text=True, capture_output=True, env=env)
+    if log_path is not None:
+        log_path.write_text(
+            json.dumps({"command": list(command), "returncode": completed.returncode})
+            + "\nSTDOUT:\n" + completed.stdout + "\nSTDERR:\n" + completed.stderr,
+            encoding="utf-8",
+        )
     return {
         "command": list(command),
         "returncode": completed.returncode,
@@ -369,26 +376,36 @@ def run_certification(
     state = validate_v5_authorization(root)
     if state.get("test_access_authorized") is not False:
         raise ReleaseCertificationError("locked-test access is unexpectedly enabled")
+    # Diagnostic sidecars stay outside Git and outside the certification schema.
+    diagnostics = output.parent / (output.stem + "_qa_diagnostics")
+    diagnostics.mkdir(parents=True, exist_ok=False)
+
+    def qa_run(*command: str) -> dict[str, Any]:
+        log_path = diagnostics / f"check-{len(list(diagnostics.glob('check-*.log'))) + 1:03d}.log"
+        return _run(root, *command, log_path=log_path)
+
     checks = {
-        "repository_validator": _run(
-            root, sys.executable, "-m", "hispa.cli.validate_repository"
+        "repository_validator": qa_run(
+            sys.executable, "-m", "hispa.cli.validate_repository"
         ),
-        "full_pytest": _run(root, sys.executable, "-m", "pytest", "-q"),
-        "notebook_regeneration": _run(
-            root, sys.executable, "scripts/generate_v5_execution_reset_notebooks.py"
+        "full_pytest": qa_run(sys.executable, "-m", "pytest", "-q"),
+        "notebook_regeneration": qa_run(
+            sys.executable, "scripts/generate_v5_execution_reset_notebooks.py"
         ),
-        "release_notebook_regeneration": _run(
-            root, sys.executable,
+        "release_notebook_regeneration": qa_run(
+            sys.executable,
             "scripts/generate_v5_release_certification_notebook.py"
         ),
     }
-    checks["managed_notebook_regeneration"] = _run(root, sys.executable, "scripts/generate_v5_managed_notebooks.py")
-    checks["generated_diff"] = _run(root, "git", "diff", "--exit-code")
-    checks["whitespace"] = _run(root, "git", "diff", "--check")
+    checks["managed_notebook_regeneration"] = qa_run(sys.executable, "scripts/generate_v5_managed_notebooks.py")
+    checks["generated_diff"] = qa_run("git", "diff", "--exit-code")
+    checks["whitespace"] = qa_run("git", "diff", "--check")
     checks["clean_worktree"] = _clean_worktree_check(root)
+    atomic_json_write(diagnostics / "portable-checks.json", checks)
     if any(item["returncode"] != 0 for item in checks.values()):
+        failed = ", ".join(name for name, item in checks.items() if item["returncode"] != 0)
         raise ReleaseCertificationError(
-            "portable repository QA failed in release certification"
+            f"portable repository QA failed in release certification: {failed}; complete logs: {diagnostics}"
         )
     output_root = output.parent / (output.stem + "_artifacts")
     output_root.mkdir(parents=True, exist_ok=False)

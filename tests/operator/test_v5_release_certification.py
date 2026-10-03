@@ -111,3 +111,36 @@ def test_release_clean_worktree_check_detects_untracked_and_staged_files(tmp_pat
     assert _clean_worktree_check(tmp_path)["returncode"] == 1
     subprocess.run(["git", "add", "untracked.txt"], cwd=tmp_path, check=True, capture_output=True)
     assert _clean_worktree_check(tmp_path)["returncode"] == 1
+
+
+def test_failed_release_qa_preserves_full_logs_without_running_canaries(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+    from hispa.cli import v5_release_certification as release
+
+    root = tmp_path / 'repo'
+    root.mkdir()
+    output = tmp_path / 'result.json'
+    install = tmp_path / 'install.json'
+    install.write_text(json.dumps({'decision': 'MAMBA_BUILD_IMPORT_PASS',
+                                  'official_commit': 'a07faffa36a7b89e754b5de972418475bcdd77b6'}), encoding='utf-8')
+    monkeypatch.setattr(release, '_no_attached_data', lambda: {'data_accessed': False})
+    monkeypatch.setattr(release, 'validate_c1_input_dataset_receipt', lambda root: None)
+    monkeypatch.setattr(release, 'validate_v5_authorization', lambda root: {'test_access_authorized': False})
+    monkeypatch.setattr(release, 'capture_execution_attestation_candidate',
+                        lambda *args: pytest.fail('Canaries cannot run after failed QA'))
+    complete_output = 'failure at beginning\n' + 'x' * 6000 + '\nfailure at end'
+
+    def run(command, **kwargs):
+        failed = 'pytest' in command
+        return SimpleNamespace(returncode=1 if failed else 0,
+                               stdout=complete_output if failed else '', stderr='fixture stderr' if failed else '')
+
+    monkeypatch.setattr(release.subprocess, 'run', run)
+    with pytest.raises(release.ReleaseCertificationError, match='full_pytest; complete logs:'):
+        release.run_certification(root, tmp_path / 'mamba', install, output)
+    diagnostics = tmp_path / 'result_qa_diagnostics'
+    checks = json.loads((diagnostics / 'portable-checks.json').read_text(encoding='utf-8'))
+    assert checks['full_pytest']['returncode'] == 1
+    log = (diagnostics / 'check-002.log').read_text(encoding='utf-8')
+    assert complete_output in log and 'fixture stderr' in log
+    assert not output.exists() and not (tmp_path / 'result_artifacts').exists()

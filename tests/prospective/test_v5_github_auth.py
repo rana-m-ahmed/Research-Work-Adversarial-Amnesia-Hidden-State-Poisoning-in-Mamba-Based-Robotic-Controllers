@@ -67,7 +67,20 @@ def test_clone_checks_access_and_normalizes_secret_without_prompts(monkeypatch):
         assert kwargs['timeout'] == 300
 
 
-def test_storage_cell_rejected_token_stops_before_install_or_data(monkeypatch):
+def _storage_bootstrap_for_clone(clone_path):
+    """Execute the real cell with only its clone destination isolated."""
+    notebook = json.loads((ROOT / 'notebooks/prospective/KAGGLE_V5_STORAGE_CANARY.ipynb').read_text())
+    source = next(''.join(cell['source']) for cell in notebook['cells'] if cell['cell_type'] == 'code' and 'def git(' in ''.join(cell['source']))
+    tree = ast.parse(source)
+    assignments = [node for node in tree.body if isinstance(node, ast.Assign)
+                   and any(isinstance(target, ast.Name) and target.id == 'ROOT' for target in node.targets)]
+    assert len(assignments) == 1
+    assignments[0].value = ast.Call(func=ast.Name(id='Path', ctx=ast.Load()),
+                                    args=[ast.Constant(str(clone_path))], keywords=[])
+    return compile(ast.fix_missing_locations(tree), '<storage-bootstrap>', 'exec')
+
+
+def test_storage_cell_rejected_token_stops_before_install_or_data(monkeypatch, tmp_path):
     token = 'fixture-secret-never-real'
     encoded = base64.b64encode(f'x-access-token:{token}'.encode()).decode()
     calls = []
@@ -76,13 +89,20 @@ def test_storage_cell_rejected_token_stops_before_install_or_data(monkeypatch):
         return SimpleNamespace(returncode=128, stdout='', stderr=f'could not read Username {token} AUTHORIZATION: basic {encoded}')
     monkeypatch.setattr(subprocess, 'run', run)
     monkeypatch.setitem(sys.modules, 'kaggle_secrets', SimpleNamespace(UserSecretsClient=lambda: SimpleNamespace(get_secret=lambda name: token)))
-    notebook = json.loads((ROOT / 'notebooks/prospective/KAGGLE_V5_STORAGE_CANARY.ipynb').read_text())
-    source = next(''.join(cell['source']) for cell in notebook['cells'] if cell['cell_type'] == 'code' and 'def git(' in ''.join(cell['source']))
     with pytest.raises(RuntimeError, match='repository access preflight failed') as error:
-        exec(compile(source, '<storage-bootstrap>', 'exec'), {})
+        exec(_storage_bootstrap_for_clone(tmp_path / 'absent-clone'), {})
     assert len(calls) == 1 and 'ls-remote' in calls[0]
     assert token not in str(error.value) and encoded not in str(error.value)
     assert 'Contents: Read' in str(error.value)
+
+
+def test_storage_cell_existing_clone_stops_before_git_or_install(monkeypatch, tmp_path):
+    monkeypatch.setattr(subprocess, 'run', lambda *a, **kw: pytest.fail('No subprocess may start'))
+    monkeypatch.setitem(sys.modules, 'kaggle_secrets', SimpleNamespace(UserSecretsClient=lambda: SimpleNamespace(get_secret=lambda name: 'fixture-token')))
+    clone = tmp_path / 'existing-clone'
+    clone.mkdir()
+    with pytest.raises(RuntimeError, match='Start a fresh session; clone path already exists'):
+        exec(_storage_bootstrap_for_clone(clone), {})
 
 
 def test_timeout_never_exposes_secret_command(monkeypatch):

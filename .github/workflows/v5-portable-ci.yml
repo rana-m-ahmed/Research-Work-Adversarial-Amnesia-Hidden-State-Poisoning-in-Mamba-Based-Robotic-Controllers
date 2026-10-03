@@ -36,6 +36,9 @@ jobs:
         if: github.event_name == 'pull_request'
         run: python -m compileall -q src tests scripts
 
+      - name: Reproduce an existing Kaggle clone during portable QA
+        run: sudo mkdir -p /kaggle/working/Research-Work-Adversarial-Amnesia-Hidden-State-Poisoning-in-Mamba-Based-Robotic-Controllers
+
       - name: Undefined-name correctness checks
         if: github.event_name == 'pull_request'
         run: ruff check src tests scripts --select F821,F822,F823
