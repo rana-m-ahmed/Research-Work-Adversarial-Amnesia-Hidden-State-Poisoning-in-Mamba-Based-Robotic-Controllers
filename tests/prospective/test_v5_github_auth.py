@@ -28,7 +28,7 @@ def test_all_v5_notebooks_embed_the_reviewed_helper():
         assert len(helpers) == 1, path.name
         assert ast.dump(helpers[0]) == expected, path.name
         checked.append(path.name)
-    assert len(checked) == 16
+    assert len(checked) == 28
 
 
 @pytest.mark.parametrize('secret', [None, '', '   ', 'fixture\nsecret', 'fixture secret'])

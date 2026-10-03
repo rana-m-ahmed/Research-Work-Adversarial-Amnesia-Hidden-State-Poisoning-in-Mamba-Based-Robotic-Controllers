@@ -10,6 +10,60 @@ receipt committed at `governance/v5/c1_input_dataset_receipt.json`.
 
 Active branch: `main`
 
+## Current Kaggle image mitigation (2026-10-03)
+
+On the current Python 3.13 / Torch 2.11 image, use the tracked
+`KAGGLE_V5_MANAGED_RELEASE_CERTIFICATION.ipynb` first. The earlier F00–F05
+notebooks used the host interpreter; their saved runtime had Python 3.12.13
+and Torch 2.10.0+cu128. Copying those installers onto the current image does
+not restore that interpreter. The managed launchers download the fixed
+CPython 3.12.13 standalone archive, verify its SHA-256 before extraction,
+create an isolated environment outside Git, install Torch 2.10.0+cu128 and
+source-pinned robotics dependencies, and execute the canonical tracked stage
+in one child process. The Kaggle kernel may remain Python 3.13.
+
+Use a fresh **private** notebook, Internet on, **GPU T4 x2**, no Datasets,
+and enable only `GITHUB_TOKEN` with repository access. Import the managed
+release notebook and run its two code cells once, in order. Leave the
+Notebook Image at its current setting. Do not run the retired IMAGE_GUARDED
+or original native launchers on Python 3.13. Setup requires at least 12 GiB
+free working space. It preserves full installer logs under
+`/kaggle/working/hispa-v5-managed/logs` and never overwrites a prior runtime.
+If setup fails, preserve these logs before starting a fresh session.
+
+Only `RELEASE_CERTIFICATION_PASS` completes this cloud check. Save Version
+with all outputs, and download `hispa-v5-release-certification.json`,
+`hispa-v5-mamba-install.json`, and the entire certification artifacts
+folder. A prepared environment or a normally ended child process is not
+a scientific PASS or permission to start C0.
+
+The managed compatibility overlay is explicit: setuptools 80.9.0 retains
+legacy build support; Hugging Face Hub 0.36.0 supports Transformers 4.57.6,
+which retains the generation classes imported by pinned Mamba 1.2.2.
+The old manifest and native constraints remain immutable. Actual interpreter,
+package versions, source revisions and executable hashes still need a new
+release-certification approval and two fresh C0 captures with independent
+approval. No old runtime approval is substituted for this environment.
+
+After release approval, use `KAGGLE_V5_MANAGED_RUNTIME_BASELINE.ipynb`
+for C0 A and B. Enable `GITHUB_TOKEN`, `KAGGLE_API_TOKEN`,
+`HISPA_KAGGLE_OWNER=sabahatabbas` in Kaggle Secrets. A has no attached inputs;
+B attaches only the exact versioned candidate-A Dataset emitted by A.
+After C0 approval, use `KAGGLE_V5_MANAGED_COLLECTOR_TRAINING.ipynb` with
+only `GITHUB_TOKEN` and the reviewed private C1 input Dataset recorded in
+`governance/v5/c1_input_dataset_receipt.json`. All later stages have matching
+`KAGGLE_V5_MANAGED_<stage>.ipynb` launchers, but remain unauthorized.
+These launchers preserve the canonical stage's input validation, allowlisted
+automatic evidence commit/push, remote verification and private custody
+requirements. Release certification and C0 produce review artifacts rather
+than approving or committing their own governance amendments.
+
+The managed worker receives secrets through a pipe, not files, command-line
+arguments or environment variables. Its output is redacted and file links
+are relayed to the notebook. Interrupting execution terminates its process
+group. Preserve outputs before ending the Kaggle session; do not rerun a
+scientific stage for a better result.
+
 ## 1. Authority and non-negotiable boundaries
 
 The pilot asks whether bounded observation perturbations suppress behaviorally

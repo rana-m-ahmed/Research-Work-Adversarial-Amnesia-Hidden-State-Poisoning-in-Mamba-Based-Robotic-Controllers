@@ -382,6 +382,7 @@ def run_certification(
             "scripts/generate_v5_release_certification_notebook.py"
         ),
     }
+    checks["managed_notebook_regeneration"] = _run(root, sys.executable, "scripts/generate_v5_managed_notebooks.py")
     checks["generated_diff"] = _run(root, "git", "diff", "--exit-code")
     checks["whitespace"] = _run(root, "git", "diff", "--check")
     checks["clean_worktree"] = _clean_worktree_check(root)

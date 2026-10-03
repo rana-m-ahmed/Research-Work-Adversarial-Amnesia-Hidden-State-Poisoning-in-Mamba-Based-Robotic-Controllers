@@ -82,7 +82,7 @@ def validate_external_release_certification(
         not isinstance(checks, dict)
         or set(checks) != {
             "repository_validator", "full_pytest", "notebook_regeneration",
-            "release_notebook_regeneration", "generated_diff", "whitespace", "clean_worktree",
+            "release_notebook_regeneration", "managed_notebook_regeneration", "generated_diff", "whitespace", "clean_worktree",
         }
         or any(
             not isinstance(item, dict) or item.get("returncode") != 0

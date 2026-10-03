@@ -114,6 +114,7 @@ def main(argv: list[str] | None = None) -> int:
     checks.append(
         _run(root, sys.executable, "scripts/generate_v5_release_certification_notebook.py")
     )
+    checks.append(_run(root, sys.executable, "scripts/generate_v5_managed_notebooks.py"))
     checks.append(_run(root, "git", "diff", "--exit-code"))
     checks.append(_run(root, "git", "diff", "--check"))
     checks.append(_run(root, "git", "rev-parse", "HEAD"))

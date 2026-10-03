@@ -281,6 +281,7 @@ def test_execution_payload_capture_exercises_real_commit_validation(
         return SimpleNamespace(returncode=0, stdout="a" * 40 + "\n")
 
     monkeypatch.setattr(v5_protocol.subprocess, "run", run)
+    monkeypatch.setattr(v5_protocol.platform, "platform", lambda: "fixture-linux-platform")
     result = v5_protocol._current_execution_payload_fields(tmp_path)
     assert result["execution_repository_commit"] == "a" * 40
     assert result["package_payload_hashes"] == {

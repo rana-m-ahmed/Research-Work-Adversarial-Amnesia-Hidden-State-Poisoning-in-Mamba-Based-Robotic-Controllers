@@ -45,14 +45,19 @@ MAMBA=Path('/kaggle/working/mamba-official')
 RESULT_PATH=Path('/kaggle/working/hispa-v5-release-certification.json')
 if any(path.is_file() or path.is_symlink() for path in Path('/kaggle/input').rglob('*')):
     raise RuntimeError('Release certification requires no attached Kaggle Dataset.')
-if ROOT.exists() or MAMBA.exists() or RESULT_PATH.exists():
+MANAGED_RUNTIME=os.environ.get('HISPA_V5_MANAGED')=='1'
+if (ROOT.exists() and not MANAGED_RUNTIME) or MAMBA.exists() or RESULT_PATH.exists():
     raise RuntimeError('Release certification requires a fresh Kaggle session.')
 {GITHUB_GIT_HELPER}
 secret=UserSecretsClient().get_secret('GITHUB_TOKEN')
 if not secret:
     raise RuntimeError('Enable only GITHUB_TOKEN for the private repository clone.')
 try:
-    git(secret,['clone','--branch','main',REPOSITORY_URL,str(ROOT)])
+    if MANAGED_RUNTIME:
+        if not (ROOT/'.git').is_dir() or subprocess.run(['git','-C',str(ROOT),'status','--porcelain'],text=True,capture_output=True,check=True).stdout.strip():
+            raise RuntimeError('Managed release certification requires its clean prepared clone.')
+    else:
+        git(secret,['clone','--branch','main',REPOSITORY_URL,str(ROOT)])
 finally:
     secret=None
 # The full certification suite imports the actual pinned Kaggle SDK serializer.

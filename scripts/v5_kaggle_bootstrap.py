@@ -9,7 +9,9 @@ manifest, installs the source-pinned robotics packages, installs HiSPA with
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
+import os
 import subprocess
 import sys
 import uuid
@@ -69,6 +71,19 @@ def run(root: Path) -> None:
     if not constraints.is_file():
         raise RuntimeError("reviewed V5 Kaggle constraints are missing")
     _validate_base_image(root)
+    if os.environ.get('HISPA_V5_MANAGED') == '1':
+        record_path = Path(sys.prefix).parent / 'prepared.json'
+        record = json.loads(record_path.read_text(encoding='utf-8'))
+        for field, name in (('constraints_sha256', 'v5-managed.constraints.txt'), ('requirements_sha256', 'v5-managed.install.txt')):
+            if record.get(field) != hashlib.sha256((root / 'requirements' / name).read_bytes()).hexdigest():
+                raise RuntimeError('Managed runtime preparation does not bind this source requirements: ' + name)
+        if record.get('decision') != 'MANAGED_RUNTIME_PREPARED' or record.get('python') != sys.executable:
+            raise RuntimeError('Managed runtime preparation record is invalid')
+        current_commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=root, text=True).strip()
+        if record.get('source_commit') != current_commit:
+            raise RuntimeError('Repository advanced after managed preparation; preserve outputs and start a fresh session.')
+        _run(root, [sys.executable, '-m', 'pip', 'check'], 'managed-dependency-check')
+        return
     _run(root,
         [
             sys.executable,

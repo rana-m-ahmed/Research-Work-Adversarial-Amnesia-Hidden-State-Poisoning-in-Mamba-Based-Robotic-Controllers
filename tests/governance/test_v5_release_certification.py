@@ -26,7 +26,7 @@ def _certification(commit: str) -> dict:
             name: {"returncode": 0}
             for name in (
                 "repository_validator", "full_pytest", "notebook_regeneration",
-                "release_notebook_regeneration", "generated_diff", "whitespace", "clean_worktree",
+                "release_notebook_regeneration", "managed_notebook_regeneration", "generated_diff", "whitespace", "clean_worktree",
             )
         },
         "runtime_candidate_sha256": "a" * 64,
