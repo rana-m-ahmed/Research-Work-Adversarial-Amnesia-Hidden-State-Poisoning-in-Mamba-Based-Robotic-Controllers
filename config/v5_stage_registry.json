@@ -9,7 +9,10 @@
         "tests/governance/test_v5_protocol_lock.py",
         "tests/governance/test_v5_execution_roadmap.py",
         "tests/prospective/test_v5_collector.py",
-        "tests/prospective/test_v5_notebooks.py"
+        "tests/prospective/test_v5_notebooks.py",
+        "tests/prospective/test_v5_prospective_pipeline_operations.py",
+        "tests/prospective/test_v5_managed_runtime.py",
+        "tests/prospective/test_v5_c0_recovery_workflow.py"
       ],
       "custody_stage": null,
       "implemented": true,
@@ -27,7 +30,9 @@
         "tests/governance/test_v5_protocol_lock.py",
         "tests/governance/test_v5_execution_roadmap.py",
         "tests/prospective/test_v5_collector.py",
-        "tests/prospective/test_v5_notebooks.py"
+        "tests/prospective/test_v5_notebooks.py",
+        "tests/prospective/test_v5_prospective_pipeline_operations.py",
+        "tests/prospective/test_v5_managed_runtime.py"
       ],
       "custody_stage": "collector_training",
       "implemented": true,
@@ -46,7 +51,9 @@
         "tests/governance/test_v5_protocol_lock.py",
         "tests/governance/test_v5_execution_roadmap.py",
         "tests/prospective/test_v5_collector.py",
-        "tests/prospective/test_v5_notebooks.py"
+        "tests/prospective/test_v5_notebooks.py",
+        "tests/prospective/test_v5_prospective_pipeline_operations.py",
+        "tests/prospective/test_v5_managed_runtime.py"
       ],
       "custody_stage": "collector_qualification",
       "implemented": true,
@@ -64,7 +71,9 @@
         "tests/governance/test_v5_protocol_lock.py",
         "tests/governance/test_v5_execution_roadmap.py",
         "tests/prospective/test_v5_collector.py",
-        "tests/prospective/test_v5_notebooks.py"
+        "tests/prospective/test_v5_notebooks.py",
+        "tests/prospective/test_v5_prospective_pipeline_operations.py",
+        "tests/prospective/test_v5_managed_runtime.py"
       ],
       "custody_stage": "collection",
       "implemented": true,
@@ -81,7 +90,9 @@
       "tests": [
         "tests/pipeline/test_v5_d1.py",
         "tests/prospective/test_v5_notebooks.py",
-        "tests/operator/test_v5_stage_registry.py"
+        "tests/operator/test_v5_stage_registry.py",
+        "tests/prospective/test_v5_prospective_pipeline_operations.py",
+        "tests/prospective/test_v5_managed_runtime.py"
       ],
       "custody_stage": "phase1",
       "implemented": true,
@@ -96,7 +107,9 @@
       "tests": [
         "tests/pipeline/test_v5_g0a.py",
         "tests/prospective/test_v5_notebooks.py",
-        "tests/operator/test_v5_stage_registry.py"
+        "tests/operator/test_v5_stage_registry.py",
+        "tests/prospective/test_v5_prospective_pipeline_operations.py",
+        "tests/prospective/test_v5_managed_runtime.py"
       ],
       "custody_stage": "parity",
       "implemented": true,
@@ -111,7 +124,9 @@
       "tests": [
         "tests/pipeline/test_v5_g0b.py",
         "tests/prospective/test_v5_notebooks.py",
-        "tests/operator/test_v5_stage_registry.py"
+        "tests/operator/test_v5_stage_registry.py",
+        "tests/prospective/test_v5_prospective_pipeline_operations.py",
+        "tests/prospective/test_v5_managed_runtime.py"
       ],
       "custody_stage": "reference",
       "implemented": true,
@@ -126,7 +141,9 @@
       "tests": [
         "tests/pipeline/test_v5_g1.py",
         "tests/prospective/test_v5_notebooks.py",
-        "tests/operator/test_v5_stage_registry.py"
+        "tests/operator/test_v5_stage_registry.py",
+        "tests/prospective/test_v5_prospective_pipeline_operations.py",
+        "tests/prospective/test_v5_managed_runtime.py"
       ],
       "custody_stage": "g1",
       "implemented": true,
@@ -141,7 +158,9 @@
       "tests": [
         "tests/pipeline/test_v5_g2.py",
         "tests/prospective/test_v5_notebooks.py",
-        "tests/operator/test_v5_stage_registry.py"
+        "tests/operator/test_v5_stage_registry.py",
+        "tests/prospective/test_v5_prospective_pipeline_operations.py",
+        "tests/prospective/test_v5_managed_runtime.py"
       ],
       "custody_stage": "g2",
       "implemented": true,
@@ -156,7 +175,9 @@
       "tests": [
         "tests/pipeline/test_v5_g3.py",
         "tests/prospective/test_v5_notebooks.py",
-        "tests/operator/test_v5_stage_registry.py"
+        "tests/operator/test_v5_stage_registry.py",
+        "tests/prospective/test_v5_prospective_pipeline_operations.py",
+        "tests/prospective/test_v5_managed_runtime.py"
       ],
       "custody_stage": "g3",
       "implemented": true,
@@ -173,7 +194,9 @@
         "tests/pipeline/test_v5_g4_statistics.py",
         "tests/pipeline/test_v5_g3_g4_integration.py",
         "tests/prospective/test_v5_notebooks.py",
-        "tests/operator/test_v5_stage_registry.py"
+        "tests/operator/test_v5_stage_registry.py",
+        "tests/prospective/test_v5_prospective_pipeline_operations.py",
+        "tests/prospective/test_v5_managed_runtime.py"
       ],
       "custody_stage": "g4",
       "implemented": true,

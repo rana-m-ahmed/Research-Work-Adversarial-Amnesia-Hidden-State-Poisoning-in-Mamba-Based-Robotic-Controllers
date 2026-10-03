@@ -554,3 +554,83 @@ for name in (
         source = 'import sys\n' + block + source
         bootstrap_cell['source'] = [line + '\n' for line in source.splitlines()]
     path.write_text(json.dumps(existing, indent=1) + '\n', encoding='utf-8', newline="\n")
+
+# Normalize managed clone reuse and recoverable terminal reporting across the route.
+import re
+_clone_helper = (ROOT/'src/hispa/runtime/v5_stage_clone.py').read_text(encoding='utf-8')
+_clone_helper = _clone_helper[_clone_helper.index('def reuse_managed_stage_clone('):].rstrip()
+_stage_outputs = (
+    ('COLLECTOR_TRAINING','collector_training','C1'),
+    ('COLLECTOR_QUALIFICATION','collector_qualification','C2'),
+    ('DATASET_COLLECTION','collection','C3'),
+    ('D1_PHASE1','phase1','D1'),('G0A_PARITY','parity','G0A'),
+    ('G0B_REFERENCE','reference','G0B'),('G1_MAMBA_FIDELITY','g1','G1'),
+    ('G2_MAMBA_COMPETENCE','g2','G2'),('G3_HISTORY','g3','G3'),('G4_ATTACK','g4','G4'),
+)
+_stage_stops = {'C1':'Do not run C2.', 'C2':'Do not run C3.', 'C3':'Do not run D1.',
+                'D1':'Do not run G0A.', 'G0A':'Do not run G0B yet.',
+                'G0B':'A passing reference requires separate G0/G1 authorization.',
+                'G1':'A passing fidelity result requires separate mamba-training authorization.',
+                'G2':'Do not authorize or run G3 unless G2 is audited PASS.',
+                'G3':'If G3 is FAIL, the present pilot stops.',
+                'G4':'A PASS permits confirmatory planning only; a FAIL is terminal for V5.'}
+for suffix, stage, label in _stage_outputs:
+    path = ROOT/'notebooks/prospective'/f'KAGGLE_V5_{suffix}.ipynb'
+    existing = json.loads(path.read_text(encoding='utf-8'))
+    bootstrap = next(item for item in existing['cells'] if item['cell_type']=='code')
+    source = ''.join(bootstrap['source'])
+    pattern = r"    if ROOT\.exists\(\)( or MAMBA\.exists\(\))?: raise RuntimeError\('[^']*fresh Kaggle session'\)\n    (git\(secret,\['clone'[^\n]+)"
+    match = re.search(pattern, source)
+    if match:
+        extra = "    if MAMBA.exists(): raise RuntimeError('G1 requires a fresh Mamba build directory')\n" if match.group(1) else ''
+        source = source[:match.start()] + extra + '    if not reuse_managed_stage_clone(ROOT):\n        ' + match.group(2) + source[match.end():]
+        source = source.replace("secret=UserSecretsClient().get_secret('GITHUB_TOKEN')",_clone_helper+"\nsecret=UserSecretsClient().get_secret('GITHUB_TOKEN')",1)
+        bootstrap['source'] = [line+'\n' for line in source.splitlines()]
+    final = existing['cells'][-1]
+    final_source = ''.join(final['source'])
+    # Downstream final cells also perform preservation/delivery; retain those actions.
+    if suffix in ('COLLECTOR_TRAINING','COLLECTOR_QUALIFICATION','DATASET_COLLECTION'):
+        prefix = ''
+    else:
+        marker = f"print('HISPA_{label}_RESULT_JSON='"
+        assert marker in final_source, suffix
+        prefix = final_source[:final_source.index(marker)]
+        # On regeneration avoid appending the shared result builder twice.
+        prefix = prefix.split('# V5_RECOVERABLE_TERMINAL_RESULT')[0]
+    terminal = f'''# V5_RECOVERABLE_TERMINAL_RESULT
+from hispa.artifacts.v5_notebook_operations import scientific_notebook_result
+from IPython.display import FileLink,display
+# PASS_PENDING_CUSTODY / FAIL_PENDING_CUSTODY retain the scientific decision;
+# CUSTODY_INCOMPLETE requires recovery and never authorizes a successor.
+OPERATOR_RESULT=scientific_notebook_result(ROOT,stage={stage!r},run_directory=RUN_DIRECTORY,scientific_decision=RESULT['decision'],delivery=DELIVERY,preservation=PRESERVATION,source_commit=SOURCE_COMMIT)
+for artifact_key in ('archive_path','archive_sidecar_path'):
+    if PRESERVATION.get(artifact_key):
+        try: display(FileLink(PRESERVATION[artifact_key]))
+        except Exception: print('Artifact links are convenience-only; preserve the printed file paths.')
+print('HISPA_{label}_RESULT_JSON='+json.dumps(OPERATOR_RESULT,sort_keys=True,separators=(',',':')))
+print('SAVE VERSION: preserve the entire private output and operator-result sidecar. Export the final executed notebook after completion. Recover packaging, evidence delivery and custody only; never rerun a sealed scientific measurement to fix transport. Use v5_custody complete with the final export hash. Separate fresh-clone audit and successor authorization remain mandatory. {_stage_stops[label]}')'''
+    if suffix=='COLLECTOR_TRAINING':
+        terminal=guarded(terminal)
+    final['source']=[line+'\n' for line in (prefix+terminal).splitlines()]
+    for item in existing['cells']:
+        if item['cell_type']=='code':
+            code=''.join(item['source']).replace('from hispa.artifacts.v5_custody import package_private_payload','from hispa.artifacts.v5_notebook_operations import preserve_private_payload as package_private_payload')
+            code=code.replace("print('PASS: private D1 payload sealed before network delivery')","print('PRIVATE_PRESERVATION_JSON='+json.dumps(PRESERVATION,sort_keys=True))")
+            item['source']=[line+'\n' for line in code.splitlines()]
+    path.write_text(json.dumps(existing,indent=1)+'\n',encoding='utf-8',newline='\n')
+
+# Require unique private handoffs and exact normalization ancestry.
+for suffix in ('DATASET_COLLECTION','G3_HISTORY'):
+    path=ROOT/'notebooks/prospective'/f'KAGGLE_V5_{suffix}.ipynb'
+    existing=json.loads(path.read_text(encoding='utf-8'))
+    inputs=existing['cells'][2]
+    code=''.join(inputs['source'])
+    if suffix=='DATASET_COLLECTION':
+        code=code.replace("by_stage[(value.get('stage'),value.get('run_id'))]=handoff", "by_stage.setdefault((value.get('stage'),value.get('run_id')),[]).append(handoff)")
+        code=code.replace("training_handoff=by_stage.get(('collector_training',TRAINING_RUN.name)); qualification_handoff=by_stage.get(('collector_qualification',QUALIFICATION_RUN.name))", "training_matches_private=by_stage.get(('collector_training',TRAINING_RUN.name),[]); qualification_matches_private=by_stage.get(('collector_qualification',QUALIFICATION_RUN.name),[])\nif len(training_matches_private)!=1 or len(qualification_matches_private)!=1: raise RuntimeError('exact private C1/C2 handoffs are missing or ambiguous')\ntraining_handoff=training_matches_private[0]; qualification_handoff=qualification_matches_private[0]")
+    else:
+        old="D1_RUN=next((p.parent for p in d1_paths if json.loads((p.parent/'dataset_binding.json').read_text(encoding='utf-8'))['accepted_dataset_sha256']==g2_input['dataset_sha256']),None)\nif D1_RUN is None: raise RuntimeError('G2-bound D1 run missing')"
+        new="d1_bound=[p.parent for p in d1_paths if json.loads((p.parent/'dataset_binding.json').read_text(encoding='utf-8'))['accepted_dataset_sha256']==g2_input['dataset_sha256'] and json.loads((p.parent/'normalization_manifest.json').read_text(encoding='utf-8'))['private_statistics_sha256']==g2_input['normalization_statistics_sha256']]\nif len(d1_bound)!=1: raise RuntimeError('G2-bound D1 run missing or ambiguous')\nD1_RUN=d1_bound[0]"
+        code=code.replace(old,new)
+    inputs['source']=[line+'\n' for line in code.splitlines()]
+    path.write_text(json.dumps(existing,indent=1)+'\n',encoding='utf-8',newline='\n')

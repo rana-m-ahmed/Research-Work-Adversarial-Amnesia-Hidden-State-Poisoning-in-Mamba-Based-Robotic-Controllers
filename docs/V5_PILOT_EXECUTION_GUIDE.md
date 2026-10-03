@@ -747,3 +747,7 @@ nested hybrid Dataset mount. Local HTTP/SDK regression tests cover URL refs,
 an unindexed MY listing, one-create verification, no-upload recovery, and
 rejection of different owners, foreign URL hosts, corruption and version drift.
 Live recovery still must produce its authenticated receipt in Kaggle.
+
+## Prospective whole-route QA and recovery
+
+See [V5 prospective pipeline QA and preservation](V5_PROSPECTIVE_PIPELINE_QA_AND_RECOVERY.md) for the complete input/output chain, recovery-only boundaries and verification limits. Every scientific notebook preserves completed decisions independently of packaging and delivery, reports custody failures separately, and saves an operator-result sidecar beside its custody root. Stage QA includes the shared managed-clone and failure-injection tests. Retain earlier private Dataset versions through G4; minor transport failures require recovery, not a restart of science.

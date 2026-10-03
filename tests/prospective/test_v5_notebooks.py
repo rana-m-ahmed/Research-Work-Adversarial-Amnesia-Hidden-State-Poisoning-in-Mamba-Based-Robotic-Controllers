@@ -319,6 +319,7 @@ def test_notebook_regeneration_preserves_exact_lf_bytes(tmp_path):
     image_helper = tmp_path / "src/hispa/runtime/v5_image.py"
     image_helper.parent.mkdir(parents=True)
     shutil.copyfile(ROOT / "src/hispa/runtime/v5_image.py", image_helper)
+    shutil.copyfile(ROOT / "src/hispa/runtime/v5_stage_clone.py", image_helper.parent / "v5_stage_clone.py")
     scripts = tmp_path / "scripts"
     scripts.mkdir()
     target = tmp_path / "notebooks/prospective"
