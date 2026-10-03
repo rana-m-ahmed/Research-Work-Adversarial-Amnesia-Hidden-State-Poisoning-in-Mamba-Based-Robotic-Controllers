@@ -87,7 +87,7 @@ write('KAGGLE_V5_RUNTIME_BASELINE.ipynb', notebook([
     cell("RELEASE_CERTIFICATION_REQUIRED=True\n" + BOOTSTRAP),
     cell(guarded("""from hispa.cli.validate_repository import main as validate_repository
 from hispa.cli.result import parse_cli_result
-from hispa.artifacts.records import sha256_file
+from hispa.artifacts.records import atomic_json_write, sha256_file
 from IPython.display import FileLink, display
 import shutil, zipfile
 assert validate_repository()==0
@@ -105,24 +105,31 @@ if C0_CAPTURE_READY:
     display(FileLink(str(candidate)))
     if not first:
         import datetime as dt
-        HANDOFF_STATUS={'decision':'DELIVERY_PENDING','scientific_evidence':False,'runtime_candidate_decision':RESULT['decision']}
+        handoff=Path('/kaggle/working/hispa-v5-c0-a-handoff')
+        handoff_receipt=Path('/kaggle/working/hispa-v5-c0-a-dataset-receipt.json')
+        handoff_run_id=dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%SZ')
+        handoff_recovery=Path('/kaggle/working/hispa-v5-c0-a-storage-recovery.json')
+        HANDOFF_STATUS={'decision':'DELIVERY_PENDING','scientific_evidence':False,'runtime_candidate_decision':RESULT['decision'],'storage_stage':'c0_a','storage_run_id':handoff_run_id,'storage_root':str(handoff),'receipt_path':str(handoff_receipt),'candidate_path':str(candidate),'recovery_path':str(handoff_recovery)}
+        atomic_json_write(handoff_recovery,HANDOFF_STATUS)
         try:
-            handoff=Path('/kaggle/working/hispa-v5-c0-a-handoff'); handoff.mkdir()
+            handoff.mkdir()
             shutil.copyfile(candidate,handoff/'hispa-v5-execution-runtime-candidate-a.json')
             subprocess.run([sys.executable,'-m','pip','install','-q','kaggle==2.2.4','kagglehub==1.0.2','kagglesdk==0.1.37'],check=True)
             kaggle_token=UserSecretsClient().get_secret('KAGGLE_API_TOKEN'); kaggle_owner=UserSecretsClient().get_secret('HISPA_KAGGLE_OWNER')
             if not kaggle_token or not kaggle_owner: raise RuntimeError('missing post-capture Kaggle storage secrets')
             storage_env=os.environ.copy(); storage_env['KAGGLE_API_TOKEN']=kaggle_token; storage_env['HISPA_KAGGLE_OWNER']=kaggle_owner
-            handoff_receipt=Path('/kaggle/working/hispa-v5-c0-a-dataset-receipt.json'); handoff_run_id=dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%SZ')
-            HANDOFF_STATUS.update({'storage_stage':'c0_a','storage_run_id':handoff_run_id,'storage_root':str(handoff),'receipt_path':str(handoff_receipt)})
             handoff_cmd=subprocess.run([sys.executable,'-m','hispa.cli.v5_kaggle','create','--custody-root',str(handoff),'--stage','c0_a','--run-id',handoff_run_id,'--receipt',str(handoff_receipt)],cwd=ROOT,text=True,capture_output=True,env=storage_env)
-            print(handoff_cmd.stdout); HANDOFF=parse_cli_result(handoff_cmd.stdout)
+            print(handoff_cmd.stdout); print(handoff_cmd.stderr,file=sys.stderr)
+            HANDOFF=parse_cli_result(handoff_cmd.stdout)
+            HANDOFF_STATUS['upload_result']=HANDOFF
             if handoff_cmd.returncode!=0 or HANDOFF.get('decision')!='KAGGLE_DATASET_VERIFIED': raise RuntimeError('API handoff did not verify immutable version 1')
-            HANDOFF_STATUS={'decision':'DELIVERY_VERIFIED','scientific_evidence':False,'runtime_candidate_decision':RESULT['decision'],'dataset_handle':HANDOFF['dataset_handle'],'dataset_version':HANDOFF['dataset_version'],'receipt':str(handoff_receipt)}
+            HANDOFF_STATUS.update({'decision':'DELIVERY_VERIFIED','dataset_handle':HANDOFF['dataset_handle'],'dataset_version':HANDOFF['dataset_version'],'receipt':str(handoff_receipt)})
+            atomic_json_write(handoff_recovery,HANDOFF_STATUS)
             display(FileLink(str(handoff_receipt)))
             print('C0 SESSION A COMPLETE: attach exactly',HANDOFF['dataset_handle'],'version',HANDOFF['dataset_version'],'to a fresh Session B.')
         except Exception as error:
-            HANDOFF_STATUS={'decision':'DELIVERY_PENDING','scientific_evidence':False,'runtime_candidate_decision':RESULT['decision'],'error_type':type(error).__name__,'error':str(error)[-1000:],'candidate_path':str(candidate)}
+            HANDOFF_STATUS.update({'decision':'DELIVERY_PENDING','error_type':type(error).__name__,'error':str(error)[-1000:]})
+            atomic_json_write(handoff_recovery,HANDOFF_STATUS)
             print('C0 SESSION A CAPTURE REMAINS VALID. Storage finalization is pending; retry storage only and do not recapture the runtime.')
         finally:
             kaggle_token=None if 'kaggle_token' in locals() else None
@@ -149,24 +156,32 @@ if C0_CAPTURE_READY:
             sidecar=archive.with_suffix('.zip.sha256'); sidecar.write_text(sha256_file(archive)+'  '+archive.name+'\\n',encoding='utf-8')
             display(FileLink(str(archive))); display(FileLink(str(sidecar)))
             import datetime as dt
-            REVIEW_STORAGE_STATUS={'decision':'DELIVERY_PENDING','scientific_evidence':False,'runtime_comparison_decision':RESULT['decision']}
+            review_custody=Path('/kaggle/working/hispa-v5-c0-review-custody')
+            review_receipt=Path('/kaggle/working/hispa-v5-c0-review-dataset-receipt.json')
+            review_run_id=dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%SZ')
+            review_recovery=Path('/kaggle/working/hispa-v5-c0-review-storage-recovery.json')
+            REVIEW_STORAGE_STATUS={'decision':'DELIVERY_PENDING','scientific_evidence':False,'runtime_comparison_decision':RESULT['decision'],'storage_stage':'c0_review','storage_run_id':review_run_id,'storage_root':str(review_custody),'receipt_path':str(review_receipt),'review_archive':str(archive),'review_sidecar':str(sidecar),'recovery_path':str(review_recovery)}
+            atomic_json_write(review_recovery,REVIEW_STORAGE_STATUS)
             try:
-                review_custody=Path('/kaggle/working/hispa-v5-c0-review-custody'); review_custody.mkdir()
+                review_custody.mkdir()
                 shutil.copytree(review,review_custody/'review')
                 shutil.copyfile(archive,review_custody/archive.name); shutil.copyfile(sidecar,review_custody/sidecar.name)
                 subprocess.run([sys.executable,'-m','pip','install','-q','kaggle==2.2.4','kagglehub==1.0.2','kagglesdk==0.1.37'],check=True)
                 kaggle_token=UserSecretsClient().get_secret('KAGGLE_API_TOKEN'); kaggle_owner=UserSecretsClient().get_secret('HISPA_KAGGLE_OWNER')
                 if not kaggle_token or not kaggle_owner: raise RuntimeError('missing post-comparison Kaggle storage secrets')
                 storage_env=os.environ.copy(); storage_env['KAGGLE_API_TOKEN']=kaggle_token; storage_env['HISPA_KAGGLE_OWNER']=kaggle_owner
-                review_receipt=Path('/kaggle/working/hispa-v5-c0-review-dataset-receipt.json'); review_run_id=dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%SZ')
                 review_cmd=subprocess.run([sys.executable,'-m','hispa.cli.v5_kaggle','create','--custody-root',str(review_custody),'--stage','c0_review','--run-id',review_run_id,'--receipt',str(review_receipt)],cwd=ROOT,text=True,capture_output=True,env=storage_env)
-                print(review_cmd.stdout); REVIEW_STORAGE=parse_cli_result(review_cmd.stdout)
+                print(review_cmd.stdout); print(review_cmd.stderr,file=sys.stderr)
+                REVIEW_STORAGE=parse_cli_result(review_cmd.stdout)
+                REVIEW_STORAGE_STATUS['upload_result']=REVIEW_STORAGE
                 if review_cmd.returncode!=0 or REVIEW_STORAGE.get('decision')!='KAGGLE_DATASET_VERIFIED': raise RuntimeError('review Dataset did not verify immutable version 1')
-                REVIEW_STORAGE_STATUS={'decision':'DELIVERY_VERIFIED','scientific_evidence':False,'runtime_comparison_decision':RESULT['decision'],'dataset_handle':REVIEW_STORAGE['dataset_handle'],'dataset_version':REVIEW_STORAGE['dataset_version'],'receipt':str(review_receipt)}
+                REVIEW_STORAGE_STATUS.update({'decision':'DELIVERY_VERIFIED','dataset_handle':REVIEW_STORAGE['dataset_handle'],'dataset_version':REVIEW_STORAGE['dataset_version'],'receipt':str(review_receipt)})
+                atomic_json_write(review_recovery,REVIEW_STORAGE_STATUS)
                 display(FileLink(str(review_receipt)))
                 print('C0 SESSION B COMPLETE: provide the untouched review bundle plus verified private Dataset handle/version for independent review; approval and the governance-only amendment commit are mandatory before C1.')
             except Exception as error:
-                REVIEW_STORAGE_STATUS={'decision':'DELIVERY_PENDING','scientific_evidence':False,'runtime_comparison_decision':RESULT['decision'],'error_type':type(error).__name__,'error':str(error)[-1000:],'review_archive':str(archive),'review_sidecar':str(sidecar)}
+                REVIEW_STORAGE_STATUS.update({'decision':'DELIVERY_PENDING','error_type':type(error).__name__,'error':str(error)[-1000:]})
+                atomic_json_write(review_recovery,REVIEW_STORAGE_STATUS)
                 print('C0 A/B COMPARISON REMAINS PASS. Review storage finalization is pending; retry storage only and do not recapture either candidate.')
             finally:
                 kaggle_token=None if 'kaggle_token' in locals() else None

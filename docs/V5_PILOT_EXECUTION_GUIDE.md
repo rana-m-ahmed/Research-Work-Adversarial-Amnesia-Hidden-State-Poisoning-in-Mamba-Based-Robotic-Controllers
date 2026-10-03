@@ -330,7 +330,7 @@ If Dataset transport fails, candidate A remains the valid infrastructure
 capture. Retry storage only; do not recapture the runtime merely because
 the Dataset API or network failed. The terminal `HISPA_C0_STORAGE_JSON`
 includes the exact `storage_stage`, `storage_run_id`, preserved artifact
-path, and receipt path.
+path, and receipt path. The same recovery identity is saved before storage tooling or uploads begin in `/kaggle/working/hispa-v5-c0-a-storage-recovery.json` or `/kaggle/working/hispa-v5-c0-review-storage-recovery.json`. Preserve that sidecar with the candidate or review bundle, including on transport failure; never invent a replacement run ID.
 
 For Session-A storage recovery in a fresh no-science session, use the exact
 preserved candidate and the original `storage_run_id`:
