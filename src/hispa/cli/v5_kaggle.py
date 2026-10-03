@@ -29,6 +29,7 @@ def main(argv: list[str] | None = None) -> int:
     create.add_argument("--stage", required=True)
     create.add_argument("--run-id", required=True)
     create.add_argument("--receipt", type=Path, required=True)
+    create.add_argument("--recover-existing", action="store_true")
 
     verify = commands.add_parser("verify")
     verify.add_argument("--receipt", type=Path, required=True)
@@ -36,6 +37,8 @@ def main(argv: list[str] | None = None) -> int:
     canary = commands.add_parser("canary")
     canary.add_argument("--run-id", required=True)
     canary.add_argument("--receipt", type=Path, required=True)
+    canary.add_argument("--recover-existing", action="store_true",
+                        help="Read-only recovery of this exact run; never upload or create a Dataset")
 
     c1 = commands.add_parser("provision-c1-inputs")
     c1.add_argument("--dataset", type=Path, required=True)
@@ -82,6 +85,7 @@ def main(argv: list[str] | None = None) -> int:
                     args.custody_root,
                     stage=args.stage,
                     run_id=args.run_id,
+                    allow_create=not args.recover_existing,
                 )
                 atomic_json_write(args.receipt, result)
         elif args.command == "verify":
@@ -111,25 +115,23 @@ def main(argv: list[str] | None = None) -> int:
             root = args.receipt.parent / f"hispa-v5-storage-canary-{args.run_id}"
             root.mkdir(parents=True, exist_ok=True)
             diagnostic_context["preserved_canary_root"] = str(root)
-            (root / "nested" / "deeper").mkdir(parents=True, exist_ok=True)
-            (root / "root.txt").write_text(
-                "hispa-v5-storage-canary\n", encoding="utf-8"
-            )
-            (root / "nested" / "payload.bin").write_bytes(
-                bytes(range(64))
-            )
-            (root / "nested" / "deeper" / "sentinel.json").write_text(
-                json.dumps(
-                    {"schema": "hispa-v5-storage-canary/v1"},
-                    sort_keys=True,
-                )
-                + "\n",
-                encoding="utf-8",
-            )
+            fixtures = {
+                "root.txt": b"hispa-v5-storage-canary\n",
+                "nested/payload.bin": bytes(range(64)),
+                "nested/deeper/sentinel.json": (json.dumps({"schema": "hispa-v5-storage-canary/v1"}, sort_keys=True) + "\n").encode(),
+            }
+            for name, data in fixtures.items():
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                if path.is_symlink() or (path.exists() and (not path.is_file() or path.read_bytes() != data)):
+                    raise RuntimeError("preserved canary file changed; refusing to overwrite: " + str(path))
+                if not path.exists():
+                    path.write_bytes(data)
             receipt_value = create_once_and_verify(
                 root,
                 stage="storage_canary",
                 run_id=args.run_id,
+                allow_create=not args.recover_existing,
             )
             atomic_json_write(args.receipt, receipt_value)
             result = {
@@ -142,6 +144,7 @@ def main(argv: list[str] | None = None) -> int:
                 "automatic_version_retry": False,
                 "privacy_requires_authenticated_metadata_or_UI_review": True,
                 "receipt": str(args.receipt),
+                "recovery_read_only": args.recover_existing,
             }
         elif args.command == "provision-c1-inputs":
             from hispa.artifacts.records import sha256_file

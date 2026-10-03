@@ -3,6 +3,7 @@
 import functools
 import hashlib
 import json
+import shutil
 
 import requests
 from kagglesdk.datasets.types.dataset_api_service import (
@@ -22,7 +23,8 @@ def sdk(monkeypatch):
     monkeypatch.setenv('KAGGLE_API_TOKEN', 'fixture-token-not-real')
     monkeypatch.setenv('HISPA_KAGGLE_OWNER', 'owner')
     state = NS(pages=[NS(datasets=[], next_page_token='')], requests=[],
-               creates=[], tokens=[], list_error=None, create_error=None, create_payload={},
+               creates=[], tokens=[], list_error=None, create_error=None, create_payload={}, direct=False, listed=False,
+               expected_handle='owner/dataset',
                metadata=NS(ref='owner/dataset', is_private=True, current_version_number=1))
     file = ApiDatasetNewFile(); file.token = 'fixture-root-blob'
     nested_file = ApiDatasetNewFile(); nested_file.token = 'fixture-nested-blob'
@@ -33,11 +35,13 @@ def sdk(monkeypatch):
         assert prepared.url == 'https://www.kaggle.com/api/v1/datasets/create/new'
         assert prepared.method == 'POST'
         assert prepared.headers['Authorization'] == 'Bearer fixture-token-not-real'
-        assert body['ownerSlug'] == 'owner' and body['slug'] == 'dataset'
-        assert body['title'] == 'dataset' and body['isPrivate'] is True
+        owner, slug = state.expected_handle.split('/', 1)
+        assert body['ownerSlug'] == owner and body['slug'] == slug
+        assert body['title'] == slug and body['isPrivate'] is True
         assert kwargs['timeout'] == (10, 120) and kwargs['allow_redirects'] is False
         if state.create_error:
             raise state.create_error
+        state.direct = True
         response = requests.Response(); response.status_code = 200
         response._content = json.dumps(state.create_payload).encode()
         return response
@@ -47,8 +51,13 @@ def sdk(monkeypatch):
             state.requests.append(request)
             if state.list_error:
                 raise state.list_error
-            return state.pages.pop(0)
+            response = state.pages.pop(0) if state.pages else NS(datasets=[], next_page_token='')
+            state.listed = any(storage.normalize_dataset_identity(item.ref) == state.expected_handle for item in (response.datasets or []))
+            return response
         def get_dataset(self, request):
+            if not state.listed and not state.direct:
+                response = requests.Response(); response.status_code = 404
+                raise requests.HTTPError('404 missing in fixture', response=response)
             return state.metadata
         def create_dataset(self, request):
             pytest.fail('the failing RPC create route must not be used')
@@ -220,3 +229,89 @@ def test_failed_canary_preserves_uploaded_source_files(sdk, monkeypatch, tmp_pat
     assert result['preserved_canary_root'] == str(root)
     assert (root / 'nested/deeper/sentinel.json').is_file()
     assert not receipt.exists()
+
+
+@pytest.mark.parametrize('value', [
+    'SabahatAbbas/hispa-v5-storage-canary-20261003t091901z',
+    'https://www.kaggle.com/datasets/sabahatabbas/hispa-v5-storage-canary-20261003t091901z',
+    '/datasets/sabahatabbas/hispa-v5-storage-canary-20261003t091901z/',
+])
+def test_dataset_ref_formats_preserve_owner_and_slug(value):
+    assert storage.normalize_dataset_identity(value) == 'sabahatabbas/hispa-v5-storage-canary-20261003t091901z'
+
+
+@pytest.mark.parametrize('value', [
+    'https://www.kaggle.com.evil.invalid/datasets/owner/dataset',
+    'https://user:password@www.kaggle.com/datasets/owner/dataset',
+    'https://www.kaggle.com/', 'owner/dataset/versions/2',
+])
+def test_unexpected_dataset_identities_are_rejected(value):
+    with pytest.raises(storage.KaggleStorageError):
+        storage.normalize_dataset_identity(value)
+
+
+def test_created_url_is_verified_before_my_listing_is_indexed(sdk, tmp_path):
+    run_id = '20261003T091901Z'
+    handle = storage.private_dataset_handle('owner', 'storage_canary', run_id)
+    sdk.expected_handle = handle
+    sdk.create_payload = {'ref': 'https://www.kaggle.com/datasets/' + handle,
+                          'url': 'https://www.kaggle.com/datasets/' + handle, 'status': 'ready'}
+    sdk.metadata.ref = sdk.create_payload['ref']
+    (tmp_path / 'root.txt').write_bytes(b'synthetic-canary')
+    (tmp_path / 'nested').mkdir()
+    (tmp_path / 'nested/payload.bin').write_bytes(b'nested')
+    runner = lambda _: subprocess.CompletedProcess([], 0, '{"status":"complete","current_version_number":1}', '')
+    def download(versioned, output):
+        assert versioned == handle + '/versions/1'
+        target = output / 'download'
+        shutil.copytree(tmp_path, target)
+        return target
+    result = storage.create_once_and_verify(
+        tmp_path, stage='storage_canary', run_id=run_id,
+        status_loader=functools.partial(storage.dataset_status, runner=runner),
+        downloader=download, sleeper=lambda _: None,
+    )
+    assert result['decision'] == 'KAGGLE_DATASET_VERIFIED'
+    assert len(sdk.creates) == 1
+    # Only the three pre-create absence probes used listing; post-create reads were direct.
+    assert len(sdk.requests) == 3
+
+
+@pytest.mark.parametrize('visible', [True, False])
+def test_read_only_recovery_can_never_upload(tmp_path, monkeypatch, visible):
+    monkeypatch.setenv('KAGGLE_API_TOKEN', 'fixture-token-not-real')
+    monkeypatch.setenv('HISPA_KAGGLE_OWNER', 'owner')
+    (tmp_path / 'root.txt').write_bytes(b'synthetic-canary')
+    def download(_, output):
+        target = output / 'download'
+        shutil.copytree(tmp_path, target)
+        return target
+    kwargs = dict(stage='storage_canary', run_id='20261003T091901Z', allow_create=False,
+                  status_loader=lambda _: {'status':'COMPLETE','current_version_number':1} if visible else None,
+                  uploader=lambda *a: pytest.fail('read-only recovery must not upload'),
+                  downloader=download, sleeper=lambda _: None)
+    if visible:
+        result = storage.create_once_and_verify(tmp_path, **kwargs)
+        assert result['adopted_existing_version_one'] is True
+    else:
+        with pytest.raises(storage.KaggleStorageError, match='no upload or create'):
+            storage.create_once_and_verify(tmp_path, **kwargs)
+
+
+def test_other_owner_with_same_run_is_not_treated_as_absent(sdk):
+    sdk.pages = [NS(datasets=[NS(ref='https://www.kaggle.com/datasets/different/dataset')], next_page_token='')]
+    with pytest.raises(storage.KaggleStorageError, match='different canonical owner'):
+        storage._lookup_owned_dataset('owner/dataset')
+    assert sdk.creates == []
+
+
+def test_preserved_canary_corruption_is_not_repaired(sdk, tmp_path, capsys):
+    from hispa.cli import v5_kaggle
+    root = tmp_path / 'hispa-v5-storage-canary-20261003T091901Z'
+    root.mkdir()
+    (root / 'root.txt').write_bytes(b'corrupted')
+    assert v5_kaggle.main(['canary', '--recover-existing', '--run-id', '20261003T091901Z',
+                          '--receipt', str(tmp_path / 'receipt.json')]) == 1
+    assert 'refusing to overwrite' in capsys.readouterr().out
+    assert (root / 'root.txt').read_bytes() == b'corrupted'
+    assert sdk.creates == []

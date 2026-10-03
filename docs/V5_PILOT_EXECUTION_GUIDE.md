@@ -582,3 +582,38 @@ token only in Kaggle Secrets. Successful blob upload alone does not prove
 permission to create a Dataset under the requested owner. Reimport the updated
 notebook to obtain the new input preflight and version diagnostics. No scientific
 cycle was started by the reported canary failure.
+
+## 19. Recover an existing canary after identity/discovery failure
+
+The operator confirmed the private Dataset URL
+`https://www.kaggle.com/datasets/sabahatabbas/hispa-v5-storage-canary-20261003t091901z`.
+It matches the requested owner/slug. Do not change the owner, delete that
+Dataset, upload again, or create a new version to repair verification.
+The failure log did not include the raw returned `ref`, so its exact format
+was not observed. Comparisons now normalize handles and Kaggle Dataset URLs,
+preserve distinct owners, and report expected/returned identities on mismatch.
+
+Authenticated direct metadata discovery now precedes MY listing, avoiding
+dependence on newly created Dataset listing visibility. Denied/missing direct
+reads alone never establish absence: authenticated complete listing remains
+necessary before creation. Same-run slugs found under a different owner are
+blocking diagnostics, never permission to create another Dataset.
+
+Use `canary --run-id 20261003T091901Z --recover-existing --receipt <path>`
+after updating the repository through main-only fast-forward fetch/merge.
+This mode cannot upload or create, even if discovery fails. It checks private
+metadata, exact version 1, processing status, then downloaded paths/bytes before
+writing the normal canary receipt. Deterministic canary fixtures can be
+reconstructed in a fresh session; preserved fixtures are never overwritten if
+changed. Generic `create --recover-existing` provides the same no-upload mode
+for later custody, without rerunning science.
+
+In a new storage notebook set `RECOVER_CANARY_RUN_ID='20261003T091901Z'`
+before the bootstrap. In the existing failed session, update the clone and run
+the read-only CLI in a new cell, setting the same RUN_ID and refreshing
+SOURCE_COMMIT/CANARY. Continue C1 provisioning only after CANARY_PASS. The
+existing input preflight already established both exact hashes at the supplied
+nested hybrid Dataset mount. Local HTTP/SDK regression tests cover URL refs,
+an unindexed MY listing, one-create verification, no-upload recovery, and
+rejection of different owners, foreign URL hosts, corruption and version drift.
+Live recovery still must produce its authenticated receipt in Kaggle.

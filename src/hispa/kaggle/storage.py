@@ -18,6 +18,7 @@ import tempfile
 import time
 from pathlib import Path
 from typing import Any, Callable, Mapping
+from urllib.parse import urlsplit
 
 from hispa.artifacts.records import canonical_json_hash, sha256_file
 
@@ -34,6 +35,25 @@ _READY = {"COMPLETE", "READY", "SUCCESS", "SUCCEEDED"}
 _NOT_FOUND_MARKERS = ("404", "not found", "does not exist", "could not find")
 _CLIENT_MARKERS = frozenset({".complete"})
 _RECEIPT_SCHEMA = "hispa-v5-kaggle-dataset-receipt/v1"
+
+
+def normalize_dataset_identity(value: str) -> str:
+    """Normalize a handle or Kaggle Dataset URL without conflating different owners."""
+    if not isinstance(value, str):
+        raise KaggleStorageError("Kaggle Dataset identity is not a string")
+    value = value.strip()
+    if "://" in value:
+        parsed = urlsplit(value)
+        if parsed.scheme not in {"http", "https"} or parsed.hostname not in {"kaggle.com", "www.kaggle.com"} or parsed.username or parsed.password or parsed.port:
+            raise KaggleStorageError("Kaggle Dataset identity URL has an unexpected authority")
+        value = parsed.path
+    parts = value.strip("/").split("/")
+    if parts and parts[0] == "datasets":
+        parts = parts[1:]
+    handle = "/".join(parts)
+    if len(parts) != 2 or _HANDLE.fullmatch(handle) is None:
+        raise KaggleStorageError("Kaggle Dataset identity is not an owner/slug handle or Dataset URL")
+    return handle.lower()
 
 
 def private_dataset_handle(owner: str, stage: str, run_id: str) -> str:
@@ -159,8 +179,27 @@ def _lookup_owned_dataset(handle: str) -> dict[str, Any] | None:
         # Explicit token avoids implicit notebook/file credentials selecting another account.
         with KaggleClient(env=KaggleEnv.PROD, api_token=token) as client:
             api = client.datasets.dataset_api_client
+            def read_metadata():
+                request = ApiGetDatasetRequest()
+                request.owner_slug, request.dataset_slug = handle.split("/", 1)
+                metadata = api.get_dataset(request)
+                actual = normalize_dataset_identity(metadata.ref) if metadata is not None else None
+                if actual != handle.lower():
+                    raise KaggleStorageError(f"Kaggle Dataset metadata identity differs: expected={handle}; returned={actual}. Preserve the existing Dataset and correct the canonical owner before recovery.")
+                if metadata.is_private is not True:
+                    raise KaggleStorageError("Kaggle custody Dataset is not private")
+                return {"current_version_number": metadata.current_version_number or None, "is_private": True}
+            # Newly created Datasets can be readable before the MY listing is indexed.
+            import requests
+            try:
+                return read_metadata()
+            except requests.HTTPError as error:
+                if error.response is None or error.response.status_code not in {403, 404}:
+                    raise
+                # A denied/missing direct lookup alone never establishes absence.
             page_token = ""
             seen = set()
+            other_owners = set()
             for _ in range(100):
                 request = ApiListDatasetsRequest()
                 request.group = DatasetSelectionGroup.DATASET_SELECTION_GROUP_MY
@@ -169,18 +208,14 @@ def _lookup_owned_dataset(handle: str) -> dict[str, Any] | None:
                 response = api.list_datasets(request)
                 if response is None or not isinstance(response.datasets, list):
                     raise KaggleStorageError("Kaggle owned Dataset listing is malformed; absence is unproven")
-                if any(item is not None and item.ref.lower() == handle.lower() for item in response.datasets):
-                    request = ApiGetDatasetRequest()
-                    request.owner_slug, request.dataset_slug = handle.split("/", 1)
-                    metadata = api.get_dataset(request)
-                    if metadata is None or metadata.ref.lower() != handle.lower():
-                        raise KaggleStorageError("Kaggle Dataset metadata identity differs from requested handle")
-                    if metadata.is_private is not True:
-                        raise KaggleStorageError("Kaggle custody Dataset is not private")
-                    version = metadata.current_version_number
-                    return {"current_version_number": version or None, "is_private": True}
+                identities = {normalize_dataset_identity(item.ref) for item in response.datasets if item is not None}
+                other_owners.update(identity for identity in identities if identity.split("/", 1)[1] == handle.split("/", 1)[1] and identity != handle.lower())
+                if handle.lower() in identities:
+                    return read_metadata()
                 page_token = response.next_page_token
                 if not page_token:
+                    if other_owners:
+                        raise KaggleStorageError(f"Run Dataset exists under a different canonical owner: requested={handle}; discovered={sorted(other_owners)}. Preserve it and correct the owner before read-only recovery; do not upload again.")
                     return None
                 if page_token in seen:
                     raise KaggleStorageError("Kaggle owned Dataset listing repeated a pagination token")
@@ -318,8 +353,9 @@ def _upload_recursive_private(handle: str, root: Path) -> None:
         payload = response.json()
         if not isinstance(payload, dict) or payload.get("error") or str(payload.get("status", "")).lower() == "error" or not 200 <= payload.get("code", 200) < 300:
             raise KaggleStorageError("Kaggle private create rejected for " + handle + ": " + _redact(str(payload)))
-        if payload.get("ref") and payload["ref"].lower() != handle.lower():
-            raise KaggleStorageError("Kaggle private create returned a different Dataset identity")
+        returned = {normalize_dataset_identity(payload[key]) for key in ("ref", "url") if payload.get(key)}
+        if returned and returned != {handle.lower()}:
+            raise KaggleStorageError(f"Kaggle private create returned a different Dataset identity: expected={handle}; returned={sorted(returned)}. Do not create another Dataset; preserve this run and recover read-only.")
     except Exception as error:
         raise KaggleStorageError(
             "KaggleHub upload failed: "
@@ -417,6 +453,7 @@ def create_once_and_verify(
     recovery_polls: int = 6,
     poll_seconds: float = 5.0,
     sleeper: Callable[[float], None] = time.sleep,
+    allow_create: bool = True,
 ) -> dict[str, Any]:
     """Create exactly one private Dataset version and independently verify its bytes.
 
@@ -444,6 +481,8 @@ def create_once_and_verify(
                 f"immutable Kaggle Dataset collision/version drift: current version={version}"
             )
     else:
+        if not allow_create:
+            raise KaggleStorageError(f"Read-only recovery cannot yet see {handle}; no upload or create was attempted. Preserve the existing Dataset and check its canonical owner/URL.")
         try:
             uploader(handle, root)
         except Exception as error:
