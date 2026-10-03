@@ -30,6 +30,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install -e ".[dev,kaggle]"
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu "torch==2.10.0"
 
       - name: Compile source and tests
         if: github.event_name == 'pull_request'

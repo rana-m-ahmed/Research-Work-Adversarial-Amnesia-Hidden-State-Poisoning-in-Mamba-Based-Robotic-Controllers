@@ -99,7 +99,7 @@ print('SAVE VERSION: preserve all /kaggle/working/hispa-v5-release-certification
 
 def main() -> int:
     target = ROOT / "notebooks/prospective/KAGGLE_V5_RELEASE_CERTIFICATION.ipynb"
-    target.write_text(json.dumps(notebook, indent=1) + "\n", encoding="utf-8")
+    target.write_text(json.dumps(notebook, indent=1) + "\n", encoding="utf-8", newline="\n")
     return 0
 
 

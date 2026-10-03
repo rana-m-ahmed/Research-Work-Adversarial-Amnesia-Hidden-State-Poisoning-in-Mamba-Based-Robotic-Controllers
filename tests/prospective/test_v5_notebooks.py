@@ -306,3 +306,26 @@ def test_notebook_runtime_symbol_check_detects_removed_import(symbol):
 
 def test_kaggle_package_initializer_is_valid_python():
     compile((ROOT / "src/hispa/kaggle/__init__.py").read_text(encoding="utf-8"), "kaggle/__init__.py", "exec")
+
+
+
+def test_notebook_regeneration_preserves_exact_lf_bytes(tmp_path):
+    import shutil
+    import subprocess
+    import sys
+    scripts = tmp_path / "scripts"
+    scripts.mkdir()
+    target = tmp_path / "notebooks/prospective"
+    shutil.copytree(ROOT / "notebooks/prospective", target)
+    before = {path.name: path.read_bytes() for path in target.glob("KAGGLE_V5_*.ipynb")}
+    for name in ("generate_v5_execution_reset_notebooks.py", "generate_v5_release_certification_notebook.py"):
+        shutil.copyfile(ROOT / "scripts" / name, scripts / name)
+        subprocess.run([sys.executable, str(scripts / name)], cwd=tmp_path, check=True)
+    after = {path.name: path.read_bytes() for path in target.glob("KAGGLE_V5_*.ipynb")}
+    assert after == before
+    generated = {
+        "KAGGLE_V5_RUNTIME_BASELINE.ipynb", "KAGGLE_V5_COLLECTOR_TRAINING.ipynb",
+        "KAGGLE_V5_COLLECTOR_QUALIFICATION.ipynb", "KAGGLE_V5_DATASET_COLLECTION.ipynb",
+        "KAGGLE_V5_CUSTODY_COMPLETION.ipynb", "KAGGLE_V5_RELEASE_CERTIFICATION.ipynb",
+    }
+    assert all(b"\r\n" not in after[name] for name in generated)

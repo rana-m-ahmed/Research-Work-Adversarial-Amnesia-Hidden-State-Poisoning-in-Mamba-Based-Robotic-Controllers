@@ -79,7 +79,7 @@ def notebook(cells: list[dict[str, object]]) -> dict[str, object]:
 
 
 def write(name: str, content: dict[str, object]) -> None:
-    (ROOT / 'notebooks/prospective' / name).write_text(json.dumps(content, indent=1) + '\n', encoding='utf-8')
+    (ROOT / 'notebooks/prospective' / name).write_text(json.dumps(content, indent=1) + '\n', encoding='utf-8', newline="\n")
 
 
 write('KAGGLE_V5_RUNTIME_BASELINE.ipynb', notebook([
@@ -378,7 +378,7 @@ if not custody_complete: decision='CUSTODY_INCOMPLETE'
 print('HISPA_C3_RESULT_JSON='+json.dumps({'decision':decision,'scientific_decision':AUDITED['decision'],'run_id':RUN_DIRECTORY.name,'public_evidence_commit':EVIDENCE_COMMIT,'public_decision_path':relative,'private_dataset_root':str(CUSTODY_ROOT),'private_payload_root':str(PRIVATE_OUTPUT),'private_archive_filename':archive.name,'private_archive_sha256':archive_sha,'private_archive_sidecar_filename':sidecar.name,'private_archive_sidecar_sha256':sha256_file(sidecar),'executed_notebook_export_available':custody_complete,'custody_required':True},sort_keys=True,separators=(',',':')))
 print('SAVE VERSION: preserve the whole private_dataset_root as a versioned private Kaggle Dataset. File links are convenience-only; fresh-clone custody audit precedes any Phase 1 authorization.')'''
         final['source'] = [line + '\n' for line in source.splitlines()]
-    path.write_text(json.dumps(existing, indent=1) + '\n', encoding='utf-8')
+    path.write_text(json.dumps(existing, indent=1) + '\n', encoding='utf-8', newline="\n")
 
 
 # Custody recovery deliberately does not install or execute the scientific runtime.
@@ -458,7 +458,7 @@ if CUSTODY_COMPLETION_READY:
     'metadata': {'kernelspec': {'display_name': 'Python 3', 'language': 'python', 'name': 'python3'}},
     'nbformat': 4, 'nbformat_minor': 5,
 }
-(ROOT/'notebooks/prospective/KAGGLE_V5_CUSTODY_COMPLETION.ipynb').write_text(json.dumps(custody_notebook,indent=1)+'\n',encoding='utf-8')
+(ROOT/'notebooks/prospective/KAGGLE_V5_CUSTODY_COMPLETION.ipynb').write_text(json.dumps(custody_notebook,indent=1)+'\n',encoding='utf-8', newline="\n")
 
 
 def pending_custody_final(stage: str, label: str, archive: str, decision_name: str, scientific: str, run_id: str, stop: str) -> str:
@@ -517,4 +517,4 @@ print('SAVE VERSION: preserve the entire custody root even if public delivery fa
     if name == 'KAGGLE_V5_COLLECTOR_TRAINING.ipynb':
         final_source = guarded(final_source)
     existing['cells'][-1]['source'] = [line + '\n' for line in final_source.splitlines()]
-    path.write_text(json.dumps(existing, indent=1) + '\n', encoding='utf-8')
+    path.write_text(json.dumps(existing, indent=1) + '\n', encoding='utf-8', newline="\n")

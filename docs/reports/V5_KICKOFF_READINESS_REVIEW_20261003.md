@@ -52,6 +52,11 @@ There is no honest calendar kickoff promise before those gates pass.
 - Certification now checks untracked/staged cleanliness after QA and before PASS.
 - Runtime attestation and stage QA enforce release immutability before science.
 - The portable auditor now also runs Ruff undefined-name checks on V5 notebooks.
+- Fresh Windows audit found newline translation dirtying generator outputs;
+  generators now explicitly emit LF and regression coverage compares exact bytes.
+- GitHub Actions now allocates a runner. Its first completed implementation
+  audit exposed missing CPU PyTorch in CI; the workflow now installs the pinned
+  CPU QA build so the validation-loader and tensor checks execute.
 
 Only infrastructure, tests, generated cells, and operator guidance changed.
 Scientific thresholds, seeds, split, architectures, attack budgets, historical
@@ -84,8 +89,10 @@ the repository so it cannot dirty its own checkout. No cloud science, GPU
 certification, live storage verification, or independent approval was performed.
 No private scientific Dataset contents or locked-test values were accessed;
 only non-scientific test fixtures and public repository metadata were read.
-GitHub Actions' latest handoff-baseline run remained failed; no cloud CI PASS
-is assumed. Numerical Kaggle reproducibility requires release certification
+GitHub Actions run `37108638639` reached the audit and failed because its
+QA environment lacked PyTorch (408 passed, 4 skipped, 1 failed). This is now a
+proven QA dependency issue rather than the earlier runner-allocation blocker.
+The final workflow rerun must pass; no cloud CI PASS is assumed. Numerical Kaggle reproducibility requires release certification
 and C0, not merely local tests or version constraints.
 
 Historical Dataset locations supplied by the operator are recorded in guide
