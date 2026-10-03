@@ -58,3 +58,5 @@ Packaging and transport remain incomplete until verified. Saved raw bytes and lo
 Portable tests execute the real generated bootstrap/terminal/input-selector code with explicitly mocked external calls and synthetic files. Pipeline module tests validate decisions, artifact schemas, mutations, replay, statistics, delivery interruptions and custody restoration. Notebook regeneration and a clean-checkout audit must pass. No downstream scientific stage is run merely to test infrastructure, and no synthetic fixture is scientific evidence.
 
 Live Kaggle image/API drift, long-stage time/memory limits and future scientific outcomes cannot be certified by portable tests. Use fresh release certification and per-stage preflight/custody review. Do not promise that every stage will fit a session until its resource requirements are measured under the authorized conditions.
+
+Direct downstream scientific CLI entry points also attest the actual execution runtime before invoking a stage or accessing private data. Read-only evidence audits remain portable and validate recorded bindings.

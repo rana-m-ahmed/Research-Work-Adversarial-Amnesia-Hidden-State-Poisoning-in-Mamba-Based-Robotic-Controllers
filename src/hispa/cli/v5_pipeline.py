@@ -6,6 +6,7 @@ import argparse
 from pathlib import Path
 
 from hispa.cli.result import emit_cli_result
+from hispa.governance.v5_protocol import attest_execution_runtime
 from hispa.pipeline.v5_d1 import audit_d1_run, run_d1
 from hispa.pipeline.v5_g0a import audit_g0a_run, run_g0a
 from hispa.pipeline.v5_g0b import audit_g0b_run, run_g0b
@@ -126,6 +127,9 @@ def main(argv: list[str] | None = None) -> int:
 
     args = parser.parse_args(argv)
     try:
+        if not args.command.startswith("audit-"):
+            # Match notebook preflight before any stage can access private data.
+            attest_execution_runtime(args.root.resolve())
         if args.command == "derive-phase1":
             result = run_d1(
                 args.root,
