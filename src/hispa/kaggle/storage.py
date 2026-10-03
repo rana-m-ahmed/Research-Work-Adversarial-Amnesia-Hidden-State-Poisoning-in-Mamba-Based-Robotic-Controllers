@@ -2,8 +2,8 @@
 
 This module is deliberately operational, not scientific. It never changes V5
 authorization and must not be imported by scientific training or attack code.
-KaggleHub is used only for recursive private Dataset upload/download; Kaggle CLI
-is used only for read-side status/version discovery.
+KaggleHub handles recursive blob upload/download. Authenticated SDK discovery
+proves existence before CLI status polling; SDK creation never creates a version.
 """
 
 from __future__ import annotations
@@ -119,19 +119,78 @@ def _status_value(payload: Any, *names: str) -> Any:
     return None
 
 
+def _lookup_owned_dataset(handle: str) -> dict[str, Any] | None:
+    """Prove absence through a successful authenticated MY listing, never a 403."""
+    token, owner = require_storage_credentials()
+    if handle.split("/", 1)[0].lower() != owner.lower():
+        raise KaggleStorageError("Dataset owner must match HISPA_KAGGLE_OWNER")
+    try:
+        from kagglesdk import KaggleClient
+        from kagglesdk.kaggle_env import KaggleEnv
+        from kagglesdk.datasets.types.dataset_api_service import (
+            ApiGetDatasetRequest, ApiListDatasetsRequest, DatasetSelectionGroup,
+        )
+        # Explicit token avoids implicit notebook/file credentials selecting another account.
+        with KaggleClient(env=KaggleEnv.PROD, api_token=token) as client:
+            api = client.datasets.dataset_api_client
+            page_token = ""
+            seen = set()
+            for _ in range(100):
+                request = ApiListDatasetsRequest()
+                request.group = DatasetSelectionGroup.DATASET_SELECTION_GROUP_MY
+                request.page_size = 100
+                request.page_token = page_token
+                response = api.list_datasets(request)
+                if response is None or not isinstance(response.datasets, list):
+                    raise KaggleStorageError("Kaggle owned Dataset listing is malformed; absence is unproven")
+                if any(item is not None and item.ref.lower() == handle.lower() for item in response.datasets):
+                    request = ApiGetDatasetRequest()
+                    request.owner_slug, request.dataset_slug = handle.split("/", 1)
+                    metadata = api.get_dataset(request)
+                    if metadata is None or metadata.ref.lower() != handle.lower():
+                        raise KaggleStorageError("Kaggle Dataset metadata identity differs from requested handle")
+                    if metadata.is_private is not True:
+                        raise KaggleStorageError("Kaggle custody Dataset is not private")
+                    version = metadata.current_version_number
+                    return {"current_version_number": version or None, "is_private": True}
+                page_token = response.next_page_token
+                if not page_token:
+                    return None
+                if page_token in seen:
+                    raise KaggleStorageError("Kaggle owned Dataset listing repeated a pagination token")
+                seen.add(page_token)
+            raise KaggleStorageError("Kaggle owned Dataset listing exceeded the pagination bound")
+    except KaggleStorageError:
+        raise
+    except Exception as error:
+        raise KaggleStorageError(
+            "Authenticated Kaggle Dataset discovery failed. Enable a current KAGGLE_API_TOKEN "
+            "from the same Kaggle account named by HISPA_KAGGLE_OWNER (the profile username, "
+            "not a display name). Use an API token, not the key field from legacy kaggle.json. "
+            "No Dataset absence was assumed and no upload was attempted by this lookup. "
+            + _redact(type(error).__name__ + ": " + str(error))
+        ) from None
+
+
 def dataset_status(
     handle: str,
     *,
     runner: Callable[[list[str]], subprocess.CompletedProcess[str]] = _run_kaggle,
+    lookup: Callable[[str], dict[str, Any] | None] = _lookup_owned_dataset,
 ) -> dict[str, Any] | None:
     """Return normalized status, or None only for an explicit not-found result."""
     if _HANDLE.fullmatch(handle) is None:
         raise KaggleStorageError("Kaggle Dataset handle is invalid")
+    metadata = lookup(handle)
+    if metadata is None:
+        return None
     result = runner(["datasets", "status", handle, "--format", "json"])
     if result.returncode:
         message = _redact(result.stderr or result.stdout).lower()
         if any(marker in message for marker in _NOT_FOUND_MARKERS):
-            return None
+            # The authenticated listing already proved existence. Status may lag creation.
+            return {"raw": metadata, "status": None,
+                    "current_version_number": metadata.get("current_version_number")}
         raise KaggleStorageError(f"Kaggle Dataset status failed: {message}")
     try:
         raw = json.loads(result.stdout)
@@ -149,6 +208,9 @@ def dataset_status(
         normalized_version = int(version) if version is not None else None
     except (TypeError, ValueError) as error:
         raise KaggleStorageError("Kaggle Dataset status returned a malformed version") from error
+    discovered_version = metadata.get("current_version_number")
+    if discovered_version is not None and normalized_version is not None and discovered_version != normalized_version:
+        raise KaggleStorageError("Kaggle Dataset version changed between discovery and status polling")
     return {
         "raw": raw,
         "status": str(status).upper() if status is not None else None,
@@ -189,20 +251,37 @@ def wait_until_ready(
 
 
 def _upload_recursive_private(handle: str, root: Path) -> None:
-    """Upload recursively with KaggleHub, whose create request sets is_private=True."""
-    require_storage_credentials()
+    """Upload recursively and issue one private create, with no version fallback."""
+    token, _ = require_storage_credentials()
     try:
-        import kagglehub
+        from kagglehub.config import set_kaggle_api_token
+        from kagglehub.gcs_upload import upload_files_and_directories
+        from kagglesdk import KaggleClient
+        from kagglesdk.kaggle_env import KaggleEnv
+        from kagglesdk.blobs.types.blob_api_service import ApiBlobType
+        from kagglesdk.datasets.types.dataset_api_service import ApiCreateDatasetRequest
     except ImportError as error:
         raise KaggleStorageError(
             "Kaggle custody tooling is unavailable; install the 'custody' extra"
         ) from error
     try:
-        kagglehub.dataset_upload(
-            handle,
-            str(root.resolve(strict=True)),
-            version_notes="HiSPA V5 immutable private custody",
-        )
+        set_kaggle_api_token(token)
+        uploaded = upload_files_and_directories(
+            str(root.resolve(strict=True)), item_type=ApiBlobType.DATASET,
+            ignore_patterns=[],
+        ).to_proto()
+        request = ApiCreateDatasetRequest()
+        request.owner_slug, request.slug = handle.split("/", 1)
+        request.title = request.slug
+        request.files, request.directories = uploaded.files, uploaded.directories
+        request.is_private = True
+        with KaggleClient(env=KaggleEnv.PROD, api_token=token) as client:
+            # dataset_upload() falls back to creating a version on conflict; V5 forbids that.
+            response = client.datasets.dataset_api_client.create_dataset(request)
+            payload = response.to_dict()
+            # Kaggle mutation endpoints can return HTTP 200 with an error in the body.
+            if not isinstance(payload, dict) or payload.get("error") or not 200 <= payload.get("code", 200) < 300:
+                raise KaggleStorageError("Kaggle private create rejected: " + _redact(str(payload)))
     except Exception as error:
         raise KaggleStorageError(
             "KaggleHub upload failed: "

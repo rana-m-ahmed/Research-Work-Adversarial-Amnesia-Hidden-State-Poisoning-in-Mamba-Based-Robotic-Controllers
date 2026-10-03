@@ -522,3 +522,31 @@ never rerun science merely to fix a GitHub credential.
 
 GitHub token permissions reference:
 https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens
+
+## 17. Pre-create Kaggle status 403
+
+The original storage adapter called `GetDatasetStatus` on the deterministic
+handle before creating it. A 403 there cannot establish whether the Dataset
+is missing or the credentials lack access. Storage now uses the explicit
+`KAGGLE_API_TOKEN` to enumerate the authenticated account's MY Datasets with
+bounded pagination. Only a successful complete listing establishes absence;
+403, malformed results, and incomplete pagination remain blocking errors.
+Status is requested only for an existing Dataset, whose exact identity,
+privacy and current version are checked through SDK metadata. A lagging
+status 404 never reclassifies a known existing Dataset as absent.
+
+Recursive upload now issues one SDK private-create request. It does not call
+the upstream create-or-version helper, which can create another version on a
+collision. A conflict or uncertain acknowledgement is resolved through the
+existing read-only recovery path; independent version-1 download and byte
+verification remain required. This shared adapter applies to storage canary,
+C1 input provisioning, C0 transport and all later custody finalization.
+
+For the reported pre-create 403, reimport the updated storage-canary notebook
+and start a fresh session. Keep Internet enabled. `KAGGLE_API_TOKEN` must be
+an API token from the account named in `HISPA_KAGGLE_OWNER`; the owner is the
+Kaggle profile username, not the display name or necessarily the owner of
+historical input Datasets. A legacy `kaggle.json` key is not an API token.
+Do not expose secret values. If authenticated discovery still returns 403,
+correct those account credentials; the code will not pretend authorization
+succeeded. The original failure preceded creation and did not run science.
