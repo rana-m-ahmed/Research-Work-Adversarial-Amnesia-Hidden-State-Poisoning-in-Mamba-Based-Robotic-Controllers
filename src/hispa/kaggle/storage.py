@@ -97,6 +97,32 @@ def require_storage_credentials() -> tuple[str, str]:
     return token, owner
 
 
+def discover_locked_inputs(input_root: Path, expected: Mapping[str, str]) -> dict[str, Path]:
+    """Locate unique exact-byte inputs under both old and nested Kaggle mount layouts."""
+    root = input_root.resolve(strict=True)
+    found = {}
+    for name, digest in expected.items():
+        if Path(name).name != name:
+            raise KaggleStorageError("Locked input names must be basenames")
+        candidates = sorted(path for path in root.rglob(name) if path.is_file() and not path.is_symlink())
+        matches = []
+        diagnostics = []
+        for path in candidates:
+            if not path.resolve().is_relative_to(root):
+                raise KaggleStorageError("Attached input resolves outside the Kaggle input root")
+            actual = sha256_file(path)
+            diagnostics.append({"path": str(path), "sha256": actual})
+            if actual == digest:
+                matches.append(path)
+        if len(matches) != 1:
+            raise KaggleStorageError(
+                f"C1 input preflight expected exactly one hash-valid {name}; found {len(matches)}. "
+                f"Expected SHA-256={digest}; searched root={root}; candidates={diagnostics}"
+            )
+        found[name] = matches[0]
+    return found
+
+
 def _run_kaggle(arguments: list[str]) -> subprocess.CompletedProcess[str]:
     completed = subprocess.run(["kaggle", *arguments], text=True, capture_output=True)
     if completed.returncode:
@@ -256,8 +282,7 @@ def _upload_recursive_private(handle: str, root: Path) -> None:
     try:
         from kagglehub.config import set_kaggle_api_token
         from kagglehub.gcs_upload import upload_files_and_directories
-        from kagglesdk import KaggleClient
-        from kagglesdk.kaggle_env import KaggleEnv
+        import requests
         from kagglesdk.blobs.types.blob_api_service import ApiBlobType
         from kagglesdk.datasets.types.dataset_api_service import ApiCreateDatasetRequest
     except ImportError as error:
@@ -275,13 +300,26 @@ def _upload_recursive_private(handle: str, root: Path) -> None:
         request.title = request.slug
         request.files, request.directories = uploaded.files, uploaded.directories
         request.is_private = True
-        with KaggleClient(env=KaggleEnv.PROD, api_token=token) as client:
-            # dataset_upload() falls back to creating a version on conflict; V5 forbids that.
-            response = client.datasets.dataset_api_client.create_dataset(request)
-            payload = response.to_dict()
-            # Kaggle mutation endpoints can return HTTP 200 with an error in the body.
-            if not isinstance(payload, dict) or payload.get("error") or not 200 <= payload.get("code", 200) < 300:
-                raise KaggleStorageError("Kaggle private create rejected: " + _redact(str(payload)))
+        body = request.to_dict()
+        if body.get("ownerSlug") != handle.split("/", 1)[0] or body.get("slug") != handle.split("/", 1)[1] or body.get("isPrivate") is not True:
+            raise KaggleStorageError("Kaggle create serialization lost owner/slug/private fields; no create was sent")
+        endpoint = request.endpoint()
+        if endpoint != "/api/v1/datasets/create/new":
+            raise KaggleStorageError("Pinned Kaggle SDK changed the private-create endpoint; no create was sent")
+        # Use the SDK-declared REST route. The RPC CreateDataset route rejected
+        # this operation in Kaggle despite successful authenticated blob uploads.
+        response = requests.post(
+            "https://www.kaggle.com" + endpoint, json=body,
+            headers={"Authorization": "Bearer " + token},
+            timeout=(10, 120), allow_redirects=False,
+        )
+        if not 200 <= response.status_code < 300:
+            raise KaggleStorageError(f"Kaggle private create HTTP {response.status_code}: " + _redact(response.text))
+        payload = response.json()
+        if not isinstance(payload, dict) or payload.get("error") or str(payload.get("status", "")).lower() == "error" or not 200 <= payload.get("code", 200) < 300:
+            raise KaggleStorageError("Kaggle private create rejected for " + handle + ": " + _redact(str(payload)))
+        if payload.get("ref") and payload["ref"].lower() != handle.lower():
+            raise KaggleStorageError("Kaggle private create returned a different Dataset identity")
     except Exception as error:
         raise KaggleStorageError(
             "KaggleHub upload failed: "

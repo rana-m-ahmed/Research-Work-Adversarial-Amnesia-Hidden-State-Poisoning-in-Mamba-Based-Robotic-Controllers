@@ -550,3 +550,35 @@ historical input Datasets. A legacy `kaggle.json` key is not an API token.
 Do not expose secret values. If authenticated discovery still returns 403,
 correct those account credentials; the code will not pretend authorization
 succeeded. The original failure preceded creation and did not run science.
+
+## 18. Creation rejected after successful blob uploads
+
+The supplied `d57efbb` session authenticated and uploaded all three canary
+blobs, then received `Dataset url's dataset slugs and hashlink are all null`
+from the RPC Dataset creation request. C1 input discovery had not run yet;
+the attached `/kaggle/input/datasets/sabahatabbas/hispa-route-b-hybrid-inputs`
+path was not the trigger for that error. The server log does not establish
+why it rejected the request or which account issued the token.
+
+Creation now uses the pinned SDK's declared REST `/api/v1/datasets/create/new`
+endpoint, after verifying its serialized `ownerSlug`, `slug`, and `isPrivate`
+fields. It makes one bounded POST, follows no redirects, rejects HTTP and
+body-level errors, and never falls back to creating a version. Tests use the
+actual SDK serializer and Requests HTTP preparation with intercepted transport,
+including nested file tokens and the exact supplied server error. These local
+tests do not establish an authenticated live Kaggle create succeeded.
+
+The SDK is pinned to `0.1.37`; the notebook prints installed storage client
+versions. Before any canary upload, it locates and hashes the locked C1 pair
+recursively under `/kaggle/input`, prints verified paths, and rejects missing,
+changed or duplicate hash-valid files. Both flat and nested Kaggle mount layouts
+are supported. Failed canary source files now remain under the receipt directory
+in `hispa-v5-storage-canary-<run-id>` and the INVALID JSON names that location.
+
+The operator confirmed `HISPA_KAGGLE_OWNER=sabahatabbas` but did not know which
+account issued the token. Check the signed-in profile is `sabahatabbas` when
+generating the API token at https://www.kaggle.com/settings/api, then save that
+token only in Kaggle Secrets. Successful blob upload alone does not prove
+permission to create a Dataset under the requested owner. Reimport the updated
+notebook to obtain the new input preflight and version diagnostics. No scientific
+cycle was started by the reported canary failure.

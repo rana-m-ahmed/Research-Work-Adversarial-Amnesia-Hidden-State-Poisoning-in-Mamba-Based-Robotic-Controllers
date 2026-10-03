@@ -105,7 +105,7 @@ if C0_CAPTURE_READY:
         try:
             handoff=Path('/kaggle/working/hispa-v5-c0-a-handoff'); handoff.mkdir()
             shutil.copyfile(candidate,handoff/'hispa-v5-execution-runtime-candidate-a.json')
-            subprocess.run([sys.executable,'-m','pip','install','-q','kaggle==2.2.4','kagglehub==1.0.2'],check=True)
+            subprocess.run([sys.executable,'-m','pip','install','-q','kaggle==2.2.4','kagglehub==1.0.2','kagglesdk==0.1.37'],check=True)
             kaggle_token=UserSecretsClient().get_secret('KAGGLE_API_TOKEN'); kaggle_owner=UserSecretsClient().get_secret('HISPA_KAGGLE_OWNER')
             if not kaggle_token or not kaggle_owner: raise RuntimeError('missing post-capture Kaggle storage secrets')
             storage_env=os.environ.copy(); storage_env['KAGGLE_API_TOKEN']=kaggle_token; storage_env['HISPA_KAGGLE_OWNER']=kaggle_owner
@@ -150,7 +150,7 @@ if C0_CAPTURE_READY:
                 review_custody=Path('/kaggle/working/hispa-v5-c0-review-custody'); review_custody.mkdir()
                 shutil.copytree(review,review_custody/'review')
                 shutil.copyfile(archive,review_custody/archive.name); shutil.copyfile(sidecar,review_custody/sidecar.name)
-                subprocess.run([sys.executable,'-m','pip','install','-q','kaggle==2.2.4','kagglehub==1.0.2'],check=True)
+                subprocess.run([sys.executable,'-m','pip','install','-q','kaggle==2.2.4','kagglehub==1.0.2','kagglesdk==0.1.37'],check=True)
                 kaggle_token=UserSecretsClient().get_secret('KAGGLE_API_TOKEN'); kaggle_owner=UserSecretsClient().get_secret('HISPA_KAGGLE_OWNER')
                 if not kaggle_token or not kaggle_owner: raise RuntimeError('missing post-comparison Kaggle storage secrets')
                 storage_env=os.environ.copy(); storage_env['KAGGLE_API_TOKEN']=kaggle_token; storage_env['HISPA_KAGGLE_OWNER']=kaggle_owner

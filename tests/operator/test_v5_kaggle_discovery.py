@@ -1,6 +1,13 @@
 """Regression coverage for pre-create 403 and immutable private creation."""
 
 import functools
+import hashlib
+import json
+
+import requests
+from kagglesdk.datasets.types.dataset_api_service import (
+    ApiCreateDatasetRequest, ApiDatasetNewFile, ApiUploadDirectoryInfo,
+)
 import subprocess
 import sys
 from types import SimpleNamespace as NS
@@ -17,6 +24,24 @@ def sdk(monkeypatch):
     state = NS(pages=[NS(datasets=[], next_page_token='')], requests=[],
                creates=[], tokens=[], list_error=None, create_error=None, create_payload={},
                metadata=NS(ref='owner/dataset', is_private=True, current_version_number=1))
+    file = ApiDatasetNewFile(); file.token = 'fixture-root-blob'
+    nested_file = ApiDatasetNewFile(); nested_file.token = 'fixture-nested-blob'
+    nested = ApiUploadDirectoryInfo(); nested.name = 'nested'; nested.files = [nested_file]
+    def send(session, prepared, **kwargs):
+        body = json.loads(prepared.body)
+        state.creates.append(body)
+        assert prepared.url == 'https://www.kaggle.com/api/v1/datasets/create/new'
+        assert prepared.method == 'POST'
+        assert prepared.headers['Authorization'] == 'Bearer fixture-token-not-real'
+        assert body['ownerSlug'] == 'owner' and body['slug'] == 'dataset'
+        assert body['title'] == 'dataset' and body['isPrivate'] is True
+        assert kwargs['timeout'] == (10, 120) and kwargs['allow_redirects'] is False
+        if state.create_error:
+            raise state.create_error
+        response = requests.Response(); response.status_code = 200
+        response._content = json.dumps(state.create_payload).encode()
+        return response
+    monkeypatch.setattr(requests.sessions.Session, 'send', send)
     class API:
         def list_datasets(self, request):
             state.requests.append(request)
@@ -26,10 +51,7 @@ def sdk(monkeypatch):
         def get_dataset(self, request):
             return state.metadata
         def create_dataset(self, request):
-            state.creates.append(request)
-            if state.create_error:
-                raise state.create_error
-            return NS(to_dict=lambda: state.create_payload)
+            pytest.fail('the failing RPC create route must not be used')
         def create_dataset_version(self, request):
             pytest.fail('automatic version creation is forbidden')
     class Client:
@@ -44,12 +66,12 @@ def sdk(monkeypatch):
         'kagglesdk': NS(KaggleClient=Client),
         'kagglesdk.kaggle_env': NS(KaggleEnv=NS(PROD='production')),
         'kagglesdk.datasets.types.dataset_api_service': NS(
-            ApiListDatasetsRequest=NS, ApiGetDatasetRequest=NS, ApiCreateDatasetRequest=NS,
+            ApiListDatasetsRequest=NS, ApiGetDatasetRequest=NS, ApiCreateDatasetRequest=ApiCreateDatasetRequest,
             DatasetSelectionGroup=NS(DATASET_SELECTION_GROUP_MY='authenticated-my')),
         'kagglesdk.blobs.types.blob_api_service': NS(ApiBlobType=NS(DATASET='dataset')),
         'kagglehub.config': NS(set_kaggle_api_token=state.tokens.append),
         'kagglehub.gcs_upload': NS(upload_files_and_directories=lambda *a, **kw:
-                                 NS(to_proto=lambda: NS(files=['recursive-file'], directories=['nested']))),
+                                 NS(to_proto=lambda: NS(files=[file], directories=[nested]))),
     }
     for name, module in modules.items():
         monkeypatch.setitem(sys.modules, name, module)
@@ -134,7 +156,67 @@ def test_upload_is_private_create_only_even_on_conflict(sdk, tmp_path, conflict)
     else:
         storage._upload_recursive_private('owner/dataset', tmp_path)
     assert len(sdk.creates) == 1
-    assert sdk.creates[0].is_private is True
-    assert sdk.creates[0].files == ['recursive-file']
-    assert sdk.creates[0].directories == ['nested']
+    assert sdk.creates[0]['isPrivate'] is True
+    assert sdk.creates[0]['files'][0]['token'] == 'fixture-root-blob'
+    assert sdk.creates[0]['directories'][0]['name'] == 'nested'
+    assert sdk.creates[0]['directories'][0]['files'][0]['token'] == 'fixture-nested-blob'
     assert sdk.tokens == ['fixture-token-not-real']
+
+
+def test_nil_slug_backend_error_is_reported_without_accepting_create(sdk, tmp_path):
+    sdk.create_payload = {'ref': '', 'status': 'Error', 'error': "Dataset url's dataset slugs and hashlink are all null"}
+    with pytest.raises(storage.KaggleStorageError, match='all null'):
+        storage._upload_recursive_private('owner/dataset', tmp_path)
+    assert len(sdk.creates) == 1
+
+
+def test_lost_slug_in_real_serializer_stops_before_create(sdk, monkeypatch, tmp_path):
+    original = ApiCreateDatasetRequest.to_dict
+    def missing_slug(request, *args, **kwargs):
+        payload = original(request, *args, **kwargs)
+        payload.pop('slug', None)
+        return payload
+    monkeypatch.setattr(ApiCreateDatasetRequest, 'to_dict', missing_slug)
+    with pytest.raises(storage.KaggleStorageError, match='serialization lost'):
+        storage._upload_recursive_private('owner/dataset', tmp_path)
+    assert sdk.creates == []
+
+
+@pytest.mark.parametrize('problem', [None, 'missing', 'changed', 'duplicate'])
+def test_nested_kaggle_input_mount_is_checked_before_provisioning(tmp_path, problem):
+    mounted = tmp_path / 'datasets/sabahatabbas/hispa-route-b-hybrid-inputs'
+    mounted.mkdir(parents=True)
+    expected = {}
+    for name in ['collector_training_derived.hdf5', 'bootstrap_training_manifest.json']:
+        data = ('synthetic-no-science-' + name).encode()
+        (mounted / name).write_bytes(data)
+        expected[name] = hashlib.sha256(data).hexdigest()
+    target = mounted / 'collector_training_derived.hdf5'
+    if problem == 'missing':
+        target.unlink()
+    elif problem == 'changed':
+        target.write_bytes(b'wrong bytes')
+    elif problem == 'duplicate':
+        duplicate = tmp_path / 'second'
+        duplicate.mkdir()
+        (duplicate / target.name).write_bytes(target.read_bytes())
+    if problem:
+        with pytest.raises(storage.KaggleStorageError, match='exactly one hash-valid'):
+            storage.discover_locked_inputs(tmp_path, expected)
+    else:
+        found = storage.discover_locked_inputs(tmp_path, expected)
+        assert all(path.parent == mounted for path in found.values())
+
+
+def test_failed_canary_preserves_uploaded_source_files(sdk, monkeypatch, tmp_path, capsys):
+    from hispa.cli import v5_kaggle
+    def rejected(*args, **kwargs):
+        raise storage.KaggleStorageError("Dataset url's dataset slugs and hashlink are all null")
+    monkeypatch.setattr(v5_kaggle, 'create_once_and_verify', rejected)
+    receipt = tmp_path / 'receipt.json'
+    assert v5_kaggle.main(['canary', '--run-id', '20261003T010203Z', '--receipt', str(receipt)]) == 1
+    result = json.loads(capsys.readouterr().out.split('HISPA_RESULT_JSON=', 1)[1])
+    root = tmp_path / 'hispa-v5-storage-canary-20261003T010203Z'
+    assert result['preserved_canary_root'] == str(root)
+    assert (root / 'nested/deeper/sentinel.json').is_file()
+    assert not receipt.exists()

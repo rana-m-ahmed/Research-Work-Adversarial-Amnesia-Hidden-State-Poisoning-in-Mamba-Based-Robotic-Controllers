@@ -13,6 +13,8 @@ from hispa.artifacts.records import atomic_json_write
 from hispa.cli.result import emit_cli_result
 from hispa.kaggle.storage import (
     create_once_and_verify,
+    private_dataset_handle,
+    require_storage_credentials,
     validate_dataset_receipt,
     verify_remote_version,
 )
@@ -55,6 +57,7 @@ def main(argv: list[str] | None = None) -> int:
     c0r.add_argument("--receipt", type=Path, required=True)
 
     args = parser.parse_args(argv)
+    diagnostic_context = {}
     try:
         if args.command == "create":
             if args.receipt.exists():
@@ -103,30 +106,31 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "canary":
             if args.receipt.exists():
                 raise RuntimeError("refusing to overwrite Kaggle canary receipt")
-            with tempfile.TemporaryDirectory(
-                prefix="hispa-v5-storage-canary-"
-            ) as directory:
-                root = Path(directory)
-                (root / "nested" / "deeper").mkdir(parents=True)
-                (root / "root.txt").write_text(
-                    "hispa-v5-storage-canary\n", encoding="utf-8"
+            _, owner = require_storage_credentials()
+            private_dataset_handle(owner, "storage_canary", args.run_id)
+            root = args.receipt.parent / f"hispa-v5-storage-canary-{args.run_id}"
+            root.mkdir(parents=True, exist_ok=True)
+            diagnostic_context["preserved_canary_root"] = str(root)
+            (root / "nested" / "deeper").mkdir(parents=True, exist_ok=True)
+            (root / "root.txt").write_text(
+                "hispa-v5-storage-canary\n", encoding="utf-8"
+            )
+            (root / "nested" / "payload.bin").write_bytes(
+                bytes(range(64))
+            )
+            (root / "nested" / "deeper" / "sentinel.json").write_text(
+                json.dumps(
+                    {"schema": "hispa-v5-storage-canary/v1"},
+                    sort_keys=True,
                 )
-                (root / "nested" / "payload.bin").write_bytes(
-                    bytes(range(64))
-                )
-                (root / "nested" / "deeper" / "sentinel.json").write_text(
-                    json.dumps(
-                        {"schema": "hispa-v5-storage-canary/v1"},
-                        sort_keys=True,
-                    )
-                    + "\n",
-                    encoding="utf-8",
-                )
-                receipt_value = create_once_and_verify(
-                    root,
-                    stage="storage_canary",
-                    run_id=args.run_id,
-                )
+                + "\n",
+                encoding="utf-8",
+            )
+            receipt_value = create_once_and_verify(
+                root,
+                stage="storage_canary",
+                run_id=args.run_id,
+            )
             atomic_json_write(args.receipt, receipt_value)
             result = {
                 "decision": "KAGGLE_STORAGE_CANARY_PASS",
@@ -289,6 +293,7 @@ def main(argv: list[str] | None = None) -> int:
                 "scientific_evidence": False,
                 "error_type": type(error).__name__,
                 "error": str(error),
+                **diagnostic_context,
             }
         )
         return 1

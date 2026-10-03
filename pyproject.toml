@@ -11,9 +11,9 @@ dependencies = ["numpy>=1.26", "packaging>=23"]
 
 [project.optional-dependencies]
 kaggle = ["h5py==3.16.0"]
-custody = ["kaggle==2.2.4", "kagglehub==1.0.2"]
+custody = ["kaggle==2.2.4", "kagglehub==1.0.2", "kagglesdk==0.1.37"]
 phase2 = ["mujoco==3.2.3"]
-dev = ["pytest>=8.0", "ruff==0.16.8"]
+dev = ["pytest>=8.0", "ruff==0.16.8", "kagglesdk==0.1.37"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
