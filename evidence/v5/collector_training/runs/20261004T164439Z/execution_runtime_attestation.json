@@ -1,0 +1,459 @@
+{
+  "approved_from_candidate_sha256": "03e6028613105dce48f64ec29e86c266ff32b7b3ee94a1382a42038b8ee0d88a",
+  "cuda_runtime": "12.8",
+  "cudnn_version": 91002,
+  "decision": "EXECUTION_RUNTIME_APPROVED",
+  "execution_attestation_result": {
+    "decision": "EXECUTION_RUNTIME_ATTESTED",
+    "execution_baseline_repository_commit": "26d67c04227d15789bd4a4e7e507dbe473009002",
+    "execution_repository_commit": "0fb70ca686889da866ef6cb6ac716dd9730f7ccb",
+    "payload_hash": "876943b7c9525fb68ff418ab84c0aaa865ac4896ec8950eed5160b806058b31a",
+    "scientific_evidence": false
+  },
+  "execution_repository_commit": "26d67c04227d15789bd4a4e7e507dbe473009002",
+  "gpu_driver_inventory": [
+    "0, Tesla T4, 580.178.04",
+    "1, Tesla T4, 580.178.04"
+  ],
+  "gpu_model": [
+    "Tesla T4",
+    "Tesla T4"
+  ],
+  "immutable_runtime_manifest_sha256": "d7cb48faf8433f22d23a2dbaad0ade934a9699587ac4aaa47aa768fc85c9bda3",
+  "independent_candidate_sha256": "2ac911dfaeb1ed2798241f6ad6ac9dc24418c70e8473e896f781619b73845d77",
+  "locked_runtime_hash": "733a438048b94cd90b2247332f1a8fdbd9fbaeeb8f1eb64f7094f5b8240f05bb",
+  "os": "Linux-6.18.48+-x86_64-with-glibc2.39",
+  "package_inventory_scope": "resolved_transitive_closure_of_runtime_roots",
+  "package_payload_hashes": {
+    "absl-py": "7ee8a8106cbc48363f3a02f39dfc67a0355e45fb3ea9fa968a4d4372a69cb624",
+    "certifi": "548a00ab0ca38d713b294d86ca2eeaa66a169267e2f292650106e63a9c47e0f7",
+    "charset-normalizer": "f911a13edd2454be6c28cacefaa6a2be774bcea95734608064757241a34aa06f",
+    "contourpy": "323cf0dc1dec3ef74189d90869a759c024770d943fea82a94a24f0e963e6cf3d",
+    "cuda-bindings": "a23c3b7b9795b283f6592f7c221ed923ee82b6a4fc5ad1d15e4d759a1372eb55",
+    "cuda-pathfinder": "50a777e09d229ee7dfa96d72e038378763d9d2a8df3e87fe4ad1637eeac1cef2",
+    "cycler": "092871a5793aa4e0cb0a682325113f28fdeefa1215879977c9480614d7bbd196",
+    "egl-probe": "45a92e6999307d4b8cc9fd5e6a9d9a678d975a803a032c155935b9aca359af0a",
+    "etils": "b2e7fd3fb8614af0b106f3d9a5db5ca9bcdcda814be716d408761921f0296908",
+    "evdev": "418f184986ed887e1f192a6ac4e2a137eba8fd2f8b6a9d8cdea64819fc8f6332",
+    "filelock": "31683b503498546b8bada75a3751fdae7a1425fa38d5795850859245a6ca7bfd",
+    "fonttools": "b9bb9e860601dc5c7c8b500b5fdb0b93a6ce6a7d0f819af95119cfeda14a557b",
+    "fsspec": "a02aa023ef56fae83628716a583098ccb83dec532d7a8ac7bd60f92e21ffb1ef",
+    "glfw": "76ead822661daee30e5bde474b7999ced790e24be0f45caa0d50709a5b1f0391",
+    "grpcio": "0d7b24bb30f3155d1fc65bdf9b61dd2e62fc7b8e6319dbcd5505ac86852889c4",
+    "h5py": "28cc48424e4b001e4fc9a31c146941e2c96c8f69791e1a46197c5580fb0f3693",
+    "hf-xet": "66f533e38758f762b3d66ae5a25199a225a75e1fe43ef027eab765f7b315e822",
+    "huggingface-hub": "37053fca0c2b8a8d53a59859e6f1ad489720044dd852114ed754c81764ad184c",
+    "idna": "3830ce6c2e641c7ae66f93d097ffa4853084d3887f26b77dba2f203cad3b248b",
+    "imageio": "ecaa9a676fd75ceec5cddc50bdeddde86dfb5e3b7a4af3f312dbdf8ed3c71fa7",
+    "imageio-ffmpeg": "ba4397a5378c615fb8e9d9b126bf418796e88349fe4df6954a4ecc6c370a6f47",
+    "iniconfig": "f6c6098307c4439ae9c5a80a66f1570ec5657ffe910f2433fdfb3d8b2f29cf36",
+    "jinja2": "f836fc9cc835f67a933e2829301b6ae9f7381995def0919888ace5f49db9efb7",
+    "kiwisolver": "7b056233b9647ddc787fc7f09601c27b9efb29d4c89dc633616caeadf652130d",
+    "llvmlite": "73e7c80815c00607aea26ef2df4d224326a69b20a5afbd6e69c099985bab0265",
+    "markdown": "c6aeea431adde31268d579e09c14194912fa0b1f7c777de16ef67263545d0d45",
+    "markupsafe": "67e71213a843cb17e9f2184d1485c89d03b449d81cfd4f584c5b0540eef14d7f",
+    "matplotlib": "0d9bb468cd9410405e331f96f5114b168a6618ff45e1dad090cc4a78bdeda850",
+    "mink": "886b62712f7d0ee11d2c5b524c2f7b0421a504a39806983d4f2f676e78caa286",
+    "mpmath": "86b1046dce857661c75948a89650feaca3db7320e99bcf527b8a79abe15c7d2f",
+    "mujoco": "4efc704a88238bd663f842d4acb13b09aefb5084e888b1d1e3bbe44f799e343c",
+    "networkx": "f84c2db938739ddc10d0da7be063e0709418b21dde64eb88da88786654275599",
+    "numba": "430bda3cbb127939e13da875c836885f83c80ac11747aa333e32ed9cad793609",
+    "numpy": "302b4581c9e2349a197f5b8828403879a31d96a8a65e7f0dd826bce18f8e3ae8",
+    "nvidia-cublas-cu12": "b919e7ab96277fd22bba0d8822d67504f00825faee8e6c6377f51f1ef02e7b27",
+    "nvidia-cuda-cupti-cu12": "2d436c0ac5e540beeb95c5baf71f8ab9945c959fb78becd3f3243c9d0a5bcc7f",
+    "nvidia-cuda-nvrtc-cu12": "f1610e5b0085bb9f9f1453efcc18525ca46f1fccc48e3de59eef7528b53931ae",
+    "nvidia-cuda-runtime-cu12": "e9cf452cba24ad269dbc85ea4dd68efe2f7f27629bfa51866b13402e9fcc8209",
+    "nvidia-cudnn-cu12": "af649a1ea959e66e63aed92ae5273e57182874059080b4cc06de20fffbc43300",
+    "nvidia-cufft-cu12": "4ca2faaf97f01d879d822951f93a907d5d30749d5bf8449e04d2e21bc15d7c2c",
+    "nvidia-cufile-cu12": "8a97016265573ec3658c3358c9ebb20e412ddef2759897a6173f51d1b2530726",
+    "nvidia-curand-cu12": "5f844635a91cdad984c531c964555530b116fccf688a9b4435b664a9c7679d25",
+    "nvidia-cusolver-cu12": "51dfdd61e5e59666e6a064754ba9fb4dc96033f28fc619c0f037a642ca7cdae2",
+    "nvidia-cusparse-cu12": "71e2175a6ed1529d9c0058077a2de7931083610c4af6f6e785c10b558152ca92",
+    "nvidia-cusparselt-cu12": "ed39c01c938a685a8fc7fe60b655893e685ded49c047688890d81742e347befa",
+    "nvidia-nccl-cu12": "b4f220cfade2dc692c87dfaba407f6cced1dacb4e42eb2138ae8d1d23330fef9",
+    "nvidia-nvjitlink-cu12": "8175935bd6d586e59bf3826ed59a375e9ac76ef133f9366b471a3069e6df6e45",
+    "nvidia-nvshmem-cu12": "0d99a14d53fb33aa199512d704f67b1efba8330df274d6e20c7c56e90ab3aaf0",
+    "nvidia-nvtx-cu12": "da7f95ebb1bc2bd57b48deaebcbf9b1f9a6507442de4be1dc0e31c396598e48d",
+    "opencv-python": "446be73015f3916716d6b8c351ed300ee8deb797b9ca40d0a9984d9855c1a1d0",
+    "packaging": "62a0adc7deaa0020096f1c530e35b585550c29f11578592dedf9a2946f5c3b4c",
+    "pillow": "c27d52b9a8b52dc9555824025e7d94bd0cb951428119adbcf2907d42f4f8a4f3",
+    "pluggy": "4951c07dbb791d3d790286d1574f5513f007e9445c432b28f9967c5ed7d78cac",
+    "protobuf": "00f63056cec7f6fe11bdcdddf6f990c0a2acf9c5f393b88e93e2ee8a245b4349",
+    "psutil": "73caf9485550f7aa821a77677cd15ead80ac62cb84c0af1be3071ab5fef2a9c7",
+    "pygments": "36e562267c68cd2eeff85d3fb726b283876fdf38c431a4c7dd21d074b2f9b921",
+    "pynput": "d549e0bb2269c855e403232b63fe259a6bb60c508b3ec4de9a6f3a7636c88f9f",
+    "pyopengl": "8cb836daaa2bef279b2d73581012226d77a043f8d875f4efb7b5bbff8c94de96",
+    "pyparsing": "874f07e20a849763de3ec49ae0ecc07c54565b5862c4c8f149beb47bd6a77fba",
+    "pytest": "a431d51e7f3401df86267345c50e2481e298750fc92597e0be6bfa6201747771",
+    "python-dateutil": "3ed8c78fb0c68a40feeac7b188be27c12627c12aafeb4b76614c43928384b8e8",
+    "python-xlib": "defdcf7b77571676376d71d6f2628c8a888538c95e1a7de0b45fb69b9230af77",
+    "pyyaml": "8ea36021fde13ff9442d58720d5a6ca2c4524970e50bb00c51bd60f0a6d823f9",
+    "qpsolvers": "ae5dd3a909477b4ee20e646360cbe048b8ba9030c32d0147ab2a8038d1166a0f",
+    "requests": "8ea1e7628de90f000238aeb4e4786cf385df2cd2ffb13c92e9af5678d62d0c35",
+    "robomimic": "136a4d2ff44f120e4d6c51675b52b45e645632a1fe24692c630c3611e1e64353",
+    "robosuite": "69eb54015c2ee1a6cdbc146c85cd01e2b2738e6efee969e6eba5f14d4d20c5a6",
+    "scipy": "7d6b05e1b7fade3f7c57758ad96832128d01ab5d9fda1c51cfc054657a2418d5",
+    "setuptools": "5da0700c534dae8ae6ef7d45853025066586b7aecfd75f840914de1d683fc3b3",
+    "six": "e5193f9ba7b95f7b712ee54818791b0f47f4a2e1d8a328d47ee274d69ac9a367",
+    "sympy": "b2607a2f38f5f9cab334ac934da8994aff92af58d655c4ddef7b74c113290575",
+    "tensorboard": "d3587687259ffdb1fb9dd737b9ca1acca0507422aa687e89982951307204af0b",
+    "tensorboard-data-server": "0d816d2268ab353accefdaf499ad94d0d1d1d2a713eb06a1bf9053770b7d77bf",
+    "tensorboardx": "2a870ef31ee4aef23eb8e9a5f4c424c7ed834d4d1581970ca8775e261b4d64aa",
+    "termcolor": "b6a89e143ad0082e4e258a87094067bb110d3be68e86d72593a268a92653c1c9",
+    "torch": "ee55836fa72682e1fdd5705e30f81615f549d408d6aca9b396ead446674e1956",
+    "torchvision": "25cfa688830a83ca1b85f2b86b6c76138ff6d5cea17ea14789ac1cde6f70f86e",
+    "tqdm": "02479939e1c11fa6ccfcdb0b1865b5119b6b0dc85a61c8264ec1c40445c221a6",
+    "triton": "065d985279dc90d2299145f56ce7e7694ccc7da45829511148cd8164b14e023d",
+    "typing-extensions": "3fe268c1b356fd345ef840589a14ed0cef3d8e3730586eaba038927754b52120",
+    "urllib3": "84d8c042f09913da81e4fe68c4069d02ad52e772daa9b2b4fd549362a5b732cf",
+    "werkzeug": "07c50c955d9f3e73e4301c4427a9fc1d887d0dc73631a0da420f3653949fb9e5"
+  },
+  "packages": [
+    {
+      "name": "absl-py",
+      "version": "1.4.0"
+    },
+    {
+      "name": "certifi",
+      "version": "2026.4.22"
+    },
+    {
+      "name": "charset-normalizer",
+      "version": "3.4.4"
+    },
+    {
+      "name": "contourpy",
+      "version": "1.3.3"
+    },
+    {
+      "name": "cuda-bindings",
+      "version": "12.9.4"
+    },
+    {
+      "name": "cuda-pathfinder",
+      "version": "1.5.3"
+    },
+    {
+      "name": "cycler",
+      "version": "0.12.1"
+    },
+    {
+      "name": "egl-probe",
+      "version": "1.0.2"
+    },
+    {
+      "name": "etils",
+      "version": "1.14.0"
+    },
+    {
+      "name": "evdev",
+      "version": "2.0.0"
+    },
+    {
+      "name": "filelock",
+      "version": "3.29.0"
+    },
+    {
+      "name": "fonttools",
+      "version": "4.62.1"
+    },
+    {
+      "name": "fsspec",
+      "version": "2025.3.0"
+    },
+    {
+      "name": "glfw",
+      "version": "2.10.2"
+    },
+    {
+      "name": "grpcio",
+      "version": "1.81.1"
+    },
+    {
+      "name": "h5py",
+      "version": "3.16.0"
+    },
+    {
+      "name": "hf-xet",
+      "version": "1.4.3"
+    },
+    {
+      "name": "huggingface-hub",
+      "version": "0.36.0"
+    },
+    {
+      "name": "idna",
+      "version": "3.13"
+    },
+    {
+      "name": "imageio",
+      "version": "2.37.3"
+    },
+    {
+      "name": "imageio-ffmpeg",
+      "version": "0.6.0"
+    },
+    {
+      "name": "iniconfig",
+      "version": "2.3.0"
+    },
+    {
+      "name": "jinja2",
+      "version": "3.1.6"
+    },
+    {
+      "name": "kiwisolver",
+      "version": "1.5.0"
+    },
+    {
+      "name": "llvmlite",
+      "version": "0.43.0"
+    },
+    {
+      "name": "markdown",
+      "version": "3.10.2"
+    },
+    {
+      "name": "markupsafe",
+      "version": "3.0.3"
+    },
+    {
+      "name": "matplotlib",
+      "version": "3.10.0"
+    },
+    {
+      "name": "mink",
+      "version": "0.0.13"
+    },
+    {
+      "name": "mpmath",
+      "version": "1.3.0"
+    },
+    {
+      "name": "mujoco",
+      "version": "3.2.3"
+    },
+    {
+      "name": "networkx",
+      "version": "3.6.1"
+    },
+    {
+      "name": "numba",
+      "version": "0.60.0"
+    },
+    {
+      "name": "numpy",
+      "version": "2.0.2"
+    },
+    {
+      "name": "nvidia-cublas-cu12",
+      "version": "12.8.4.1"
+    },
+    {
+      "name": "nvidia-cuda-cupti-cu12",
+      "version": "12.8.90"
+    },
+    {
+      "name": "nvidia-cuda-nvrtc-cu12",
+      "version": "12.8.93"
+    },
+    {
+      "name": "nvidia-cuda-runtime-cu12",
+      "version": "12.8.90"
+    },
+    {
+      "name": "nvidia-cudnn-cu12",
+      "version": "9.10.2.21"
+    },
+    {
+      "name": "nvidia-cufft-cu12",
+      "version": "11.3.3.83"
+    },
+    {
+      "name": "nvidia-cufile-cu12",
+      "version": "1.13.1.3"
+    },
+    {
+      "name": "nvidia-curand-cu12",
+      "version": "10.3.9.90"
+    },
+    {
+      "name": "nvidia-cusolver-cu12",
+      "version": "11.7.3.90"
+    },
+    {
+      "name": "nvidia-cusparse-cu12",
+      "version": "12.5.8.93"
+    },
+    {
+      "name": "nvidia-cusparselt-cu12",
+      "version": "0.7.1"
+    },
+    {
+      "name": "nvidia-nccl-cu12",
+      "version": "2.27.5"
+    },
+    {
+      "name": "nvidia-nvjitlink-cu12",
+      "version": "12.8.93"
+    },
+    {
+      "name": "nvidia-nvshmem-cu12",
+      "version": "3.4.5"
+    },
+    {
+      "name": "nvidia-nvtx-cu12",
+      "version": "12.8.90"
+    },
+    {
+      "name": "opencv-python",
+      "version": "4.13.0.92"
+    },
+    {
+      "name": "packaging",
+      "version": "26.1"
+    },
+    {
+      "name": "pillow",
+      "version": "11.3.0"
+    },
+    {
+      "name": "pluggy",
+      "version": "1.6.0"
+    },
+    {
+      "name": "protobuf",
+      "version": "5.29.5"
+    },
+    {
+      "name": "psutil",
+      "version": "5.9.5"
+    },
+    {
+      "name": "pygments",
+      "version": "2.20.0"
+    },
+    {
+      "name": "pynput",
+      "version": "1.8.2"
+    },
+    {
+      "name": "pyopengl",
+      "version": "3.1.10"
+    },
+    {
+      "name": "pyparsing",
+      "version": "3.3.2"
+    },
+    {
+      "name": "pytest",
+      "version": "8.4.2"
+    },
+    {
+      "name": "python-dateutil",
+      "version": "2.9.0.post0"
+    },
+    {
+      "name": "python-xlib",
+      "version": "0.33"
+    },
+    {
+      "name": "pyyaml",
+      "version": "6.0.3"
+    },
+    {
+      "name": "qpsolvers",
+      "version": "4.13.0"
+    },
+    {
+      "name": "requests",
+      "version": "2.32.5"
+    },
+    {
+      "name": "robomimic",
+      "version": "0.4.0"
+    },
+    {
+      "name": "robosuite",
+      "version": "1.5.1"
+    },
+    {
+      "name": "scipy",
+      "version": "1.16.3"
+    },
+    {
+      "name": "setuptools",
+      "version": "80.9.0"
+    },
+    {
+      "name": "six",
+      "version": "1.17.0"
+    },
+    {
+      "name": "sympy",
+      "version": "1.14.0"
+    },
+    {
+      "name": "tensorboard",
+      "version": "2.20.0"
+    },
+    {
+      "name": "tensorboard-data-server",
+      "version": "0.7.2"
+    },
+    {
+      "name": "tensorboardx",
+      "version": "2.6.5"
+    },
+    {
+      "name": "termcolor",
+      "version": "3.3.0"
+    },
+    {
+      "name": "torch",
+      "version": "2.10.0+cu128"
+    },
+    {
+      "name": "torchvision",
+      "version": "0.25.0+cu128"
+    },
+    {
+      "name": "tqdm",
+      "version": "4.67.3"
+    },
+    {
+      "name": "triton",
+      "version": "3.6.0"
+    },
+    {
+      "name": "typing-extensions",
+      "version": "4.15.0"
+    },
+    {
+      "name": "urllib3",
+      "version": "2.5.0"
+    },
+    {
+      "name": "werkzeug",
+      "version": "3.1.8"
+    }
+  ],
+  "payload_hash": "876943b7c9525fb68ff418ab84c0aaa865ac4896ec8950eed5160b806058b31a",
+  "protocol_lock_audit_sha256": "754f2d6f5b32398f235ad8a8df6d584aac41bb2a7faa06a31285cf270b442552",
+  "python_version": "3.12.13 (main, Mar 20 2026, 00:33:26) [Clang 22.1.1 ]",
+  "pytorch_version": "2.10.0+cu128",
+  "runtime_root_distributions": [
+    "robosuite",
+    "robomimic",
+    "mujoco",
+    "torch",
+    "numpy",
+    "h5py"
+  ],
+  "schema_version": "route-b-v5-execution-runtime-attestation/v2",
+  "scientific_evidence": false,
+  "source_revisions": {
+    "robomimic": "7c66e7a41b5d9dcc905b1a68346bfee1b49b79c9",
+    "robosuite": "51cc01785bab80ffeed20da15e67d7dd4140e76a"
+  }
+}
