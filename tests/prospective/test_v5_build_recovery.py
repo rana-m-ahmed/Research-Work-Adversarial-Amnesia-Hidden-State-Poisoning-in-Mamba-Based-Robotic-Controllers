@@ -97,17 +97,25 @@ def test_setup_recovery_reuses_cuda_and_cannot_prepare_stage(tmp_path,monkeypatc
     globals_=runtime['recover_setup'].__globals__
     root=tmp_path/'repo';root.mkdir();home=tmp_path/'managed';home.mkdir()
     calls=[]
+    def native_fixture(*args, **kwargs):
+        calls.append('native')
+        attempt=home/'native'/str(calls.count('native'))
+        attempt.mkdir(parents=True)
+        (attempt/'native-payload-files.json').write_text(json.dumps({'packages':{
+            'fixture':{'version':'1','payload_sha256':'a'*64,'files':{'payload':{'sha256':'a'*64,'size_bytes':1,'is_elf':False}}}}}))
+        return attempt
     for name,replacement in {
         'digest':lambda *a:runtime['PYTHON_SHA256'],
         'hardware':lambda:None,'require_space':lambda *a:None,
         'verify_cuda_installation':lambda *a:{'torch':'verified'},
-        'native_preflight':lambda *a,**kw:calls.append('native'),
+        'native_preflight':native_fixture,
         'install_dependencies':lambda *a,**kw:calls.append('dependencies') if kw['reuse_cuda'] else pytest.fail('Recovery must plan CUDA reuse'),
         'command':lambda home,name,args:calls.append(name),
     }.items():monkeypatch.setitem(globals_,name,replacement)
     monkeypatch.setattr(runtime['subprocess'],'check_output',lambda *a,**kw:'a'*40)
     runtime['recover_setup'](root,home)
-    assert calls==['recovery-python','native','dependencies','recovery-gpu']
+    assert calls==['recovery-python','native','native','dependencies','recovery-gpu']
+    assert json.loads((home/'native-reproducibility-001.json').read_text())['decision']=='NATIVE_PAYLOAD_REPRODUCIBLE'
     assert not (home/'prepared.json').exists()
     record=json.loads((home/'recovery-001.json').read_text())
     assert record['decision']=='SETUP_RECOVERY_PASS' and not record['release_certification_approved']

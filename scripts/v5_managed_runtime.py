@@ -17,9 +17,11 @@ import tarfile
 import urllib.request
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'src'))
 from hispa.runtime.v5_build import build_environment, compile_probe, require_space, run_logged
 from hispa.runtime.v5_native_wheel import normalize_egl_wheel
+from hispa.runtime.v5_native_fingerprint import compare as compare_native_payloads
 
 BUILD_ENVS: dict[str, dict[str,str]] = {}
 NATIVE_SOURCES = {
@@ -84,7 +86,26 @@ def native_preflight(home: Path, python: Path, *, cuda: bool) -> Path:
     (attempt/'wheel-normalization.json').write_text(json.dumps(receipt,indent=2)+'\n',encoding='utf-8')
     command(home, 'native-install', [str(python),'-m','pip','install','--no-deps','--force-reinstall',str(normalized),*[str(p) for p in sorted(wheelhouse.glob('evdev-*.whl'))]])
     command(home, 'native-imports', [str(python),'-c','import evdev,evdev._input,evdev._uinput,evdev._ecodes,egl_probe;import importlib.metadata as m;assert m.version("evdev")=="2.0.0";assert m.version("egl-probe")=="1.0.2";print("NATIVE_IMPORTS_PASS")'])
+    payload_record = attempt/'native-payload-files.json'
+    program = 'import sys,runpy;sys.path.insert(0,'+repr(str(ROOT/'src'))+');runpy.run_module("hispa.runtime.v5_native_fingerprint",run_name="__main__")'
+    command(home, 'native-payload-files', [str(python),'-B','-c',program,'--output',str(payload_record)])
     return attempt
+
+
+def verify_native_reproducibility(home: Path, python: Path, *, cuda: bool) -> None:
+    # Exercise independent builds before committing time/space to CUDA downloads.
+    first = native_preflight(home, python, cuda=cuda)
+    second = native_preflight(home, python, cuda=cuda)
+    comparison = compare_native_payloads(
+        json.loads((first/'native-payload-files.json').read_text(encoding='utf-8')),
+        json.loads((second/'native-payload-files.json').read_text(encoding='utf-8')))
+    number = 1
+    while (home/f'native-reproducibility-{number:03d}.json').exists(): number += 1
+    comparison.update(first_manifest=str(first/'native-payload-files.json'),
+                      second_manifest=str(second/'native-payload-files.json'))
+    (home/f'native-reproducibility-{number:03d}.json').write_text(json.dumps(comparison,indent=2)+'\n',encoding='utf-8')
+    if comparison['decision'] != 'NATIVE_PAYLOAD_REPRODUCIBLE':
+        raise RuntimeError('Native builds differ before CUDA downloads; preserve native-reproducibility and per-file manifests')
 
 
 def cuda_pins(root: Path) -> list[str]:
@@ -156,7 +177,7 @@ def recover_setup(root: Path, home: Path) -> Path:
     # Verification happens before any repair; never fix/reinstall an unverified CUDA stack.
     before=verify_cuda_installation(python,root)
     require_space(home, 2)
-    native_preflight(home,python,cuda=True)
+    verify_native_reproducibility(home,python,cuda=True)
     install_dependencies(root,home,python,reuse_cuda=True)
     if verify_cuda_installation(python,root)!=before:
         raise RuntimeError('Recovery changed the verified CUDA payload')
@@ -222,7 +243,7 @@ def prepare(root: Path, home: Path, mode: str = 'full') -> Path:
     if mode == 'resolve-only':
         command(home, 'dependency-plan', args + ['--dry-run', '--report', str(home / 'dependency-plan.json')])
         return python
-    native_preflight(home,python,cuda=(mode=='full'))
+    verify_native_reproducibility(home,python,cuda=(mode=='full'))
     if mode=='native-only':return python
     require_space(home, 12)
     # Install heavy wheels separately so pip does not retain the entire CUDA
@@ -262,6 +283,17 @@ def main() -> int:
             'scientific_evidence': False, 'error_type': type(error).__name__, 'error': str(error),
             'preserved_runtime_root': str(args.home)}))
         return 1
+    finally:
+        if args.home.is_dir():
+            from hispa.runtime.v5_stage_progress import native_support_archive
+            number=1
+            while (args.home.parent/f'hispa-v5-native-support-{number:03d}.zip').exists():number+=1
+            destination=args.home.parent/f'hispa-v5-native-support-{number:03d}.zip'
+            try:
+                native_support_archive(args.home,destination)
+                print('HISPA_MANAGED_SUPPORT_JSON='+json.dumps({'decision':'NATIVE_SUPPORT_SAVED','scientific_evidence':False,'path':str(destination)}),flush=True)
+            except Exception as error:
+                print('HISPA_MANAGED_SUPPORT_JSON='+json.dumps({'decision':'SUPPORT_ARCHIVE_INCOMPLETE','scientific_evidence':False,'error_type':type(error).__name__,'preserved_home':str(args.home)}),flush=True)
 
 
 if __name__ == '__main__':

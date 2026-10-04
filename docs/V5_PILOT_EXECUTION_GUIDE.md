@@ -10,6 +10,40 @@ receipt committed at `governance/v5/c1_input_dataset_receipt.json`.
 
 Active branch: `main`
 
+## Current B capture review (2026-10-04)
+
+The submitted B notebook completed its Python cells but emitted
+`INVALID_EXECUTION_BASELINE`. It does not authorize C1. The differing package
+was EGL-probe: modern CMake includes random build identifiers in its installed
+`CMakeConfigureLog.yaml`. Those diagnostic identifiers are normalized while
+all executable bytes and full payload hashing remain intact. Old A/B files
+remain historical evidence; the unavailable original A build prevents proving
+its binary equivalence retrospectively.
+
+Managed setup now builds and imports evdev/EGL-probe twice and compares every
+installed payload file before downloading CUDA. A mismatch fails early and
+saves file-level differences. This is a setup check, not C0 approval. All twelve
+managed workers report a separate `HISPA_MANAGED_STAGE_JSON` outcome; INVALID
+or a missing terminal result returns a nonzero exit code. Completed scientific
+PASS/FAIL with custody pending remains distinct from execution failure. A
+scientific FAIL remains final and must not be retried.
+
+Native wheels and build diagnostics are automatically bundled outside Git in
+`/kaggle/working/hispa-v5-native-support-NNN.zip`. Cell progress, redacted logs,
+terminal results and a native support archive are kept under
+`/kaggle/working/hispa-v5-progress/<stage>/<session>/`. These diagnostic files do
+not replace scientific artifacts or custody receipts. Download through Kaggle's
+Output files panel if a notebook link fails. Save Version with outputs before
+the session ends; files in an ended unsaved session cannot be reconstructed.
+
+The wider reliability audit remains open. Exact interrupted-training resume,
+immutable runtime reuse, measured stage resource limits and full-route
+integration have not been established by these component repairs. Do not infer
+whole-pilot readiness from a test count. The next eventual cloud step is fresh
+no-data release certification of the delivered source, followed by independent
+release approval and fresh C0 A/B comparison. C1 stays blocked until those
+reviews succeed.
+
 ## Current Kaggle image mitigation (2026-10-03)
 
 The current repair explicitly selects GCC/G++, supplies the relocated managed

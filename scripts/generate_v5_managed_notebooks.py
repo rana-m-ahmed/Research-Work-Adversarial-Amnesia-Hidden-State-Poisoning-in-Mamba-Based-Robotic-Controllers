@@ -69,8 +69,13 @@ try:
                 item=json.loads(line.split('=',1)[1])
                 if item['type']=='file':
                     path=Path(item['path']).resolve()
-                    if Path('/kaggle/working') in path.parents and path.is_file(): display(FileLink(str(path)))
-                elif item['type']=='html': display(HTML(item['data']))
+                    if Path('/kaggle/working') in path.parents and path.is_file():
+                        print('OUTPUT_FILE='+str(path),flush=True)
+                        try: display(FileLink(str(path.relative_to('/kaggle/working'))))
+                        except Exception as error: print('DISPLAY_DIAGNOSTIC='+type(error).__name__,flush=True)
+                elif item['type']=='html':
+                    try: display(HTML(item['data']))
+                    except Exception as error: print('DISPLAY_DIAGNOSTIC='+type(error).__name__,flush=True)
             else:
                 print(line,end='',flush=True)
         worker.wait()
@@ -88,8 +93,8 @@ print('Managed process ended. Preserve the executed notebook with Save Version a
                 'Runs the canonical tracked notebook inside isolated Python 3.12.13/PyTorch 2.10 CUDA 12.8, '
                 'even when the notebook kernel is Python 3.13. Existing stage inputs, secrets, '
                 'authorization gates, evidence delivery and custody rules still apply. '
-                'GCC/G++ and actual Python headers are verified and evdev/EGL-probe built before CUDA downloads. '
-                'Run the two cells once, in order. Preserve the managed setup logs on failure.\n']},
+                'GCC/G++ and actual Python headers are verified and two independent evdev/EGL-probe builds compared before CUDA downloads. '
+                'Run the two cells once, in order. INVALID exits with an error; a finished measurement with delivery pending does not authorize a successor. Native build archives and cell progress are saved outside Git. Preserve outputs through Save Version and download them from the Output files panel if a link fails.\n']},
             cell(bootstrap), cell(execute)],
             'metadata': {'kernelspec': {'display_name': 'Python 3', 'language': 'python', 'name': 'python3'}},
             'nbformat': 4, 'nbformat_minor': 5}
