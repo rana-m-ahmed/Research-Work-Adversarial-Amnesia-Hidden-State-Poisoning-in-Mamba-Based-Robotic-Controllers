@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from hispa.artifacts.v5 import require_stage_not_failed
+
 import copy
 import hashlib
 import json
@@ -238,6 +240,7 @@ def run_d1(
     *,
     run_id: str | None = None,
 ) -> dict[str, Any]:
+    require_stage_not_failed(root, 'phase1')
     root = root.resolve()
     state = validate_v5_authorization(root)
     if (

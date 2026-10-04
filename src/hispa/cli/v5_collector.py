@@ -36,6 +36,8 @@ def build_parser() -> argparse.ArgumentParser:
     train.add_argument("--private-output", type=_path, required=True)
     train.add_argument("--run-id")
     train.add_argument("--device", default="cuda")
+    train.add_argument("--resume",action="store_true",help="Continue the exact preserved IN_PROGRESS run; requires --run-id")
+    train.add_argument("--finalize-only", action="store_true", help="Verify completed original attempts and finish evidence only; requires --resume")
     audit_training = commands.add_parser("audit-training")
     audit_training.add_argument("run_directory", type=_path)
     qualify = commands.add_parser("qualify")
@@ -72,6 +74,8 @@ def _execute(args: argparse.Namespace) -> dict[str, Any]:
             args.private_output,
             run_id=args.run_id,
             device=args.device,
+            resume=args.resume,
+            finalize_only=args.finalize_only,
         )
     if args.command == "audit-training":
         return audit_training_run(root, args.run_directory.resolve(strict=True))

@@ -71,6 +71,8 @@ def train_bounded_collector(
     validation_ids: Iterable[str],
     locked_test_ids: Iterable[str],
     device: str = "cuda",
+    continuation: Any | None = None,
+    resume: bool = False,
 ) -> dict[str, Any]:
     if not training_authorized:
         raise PermissionError("prospective collector training is not authorized")
@@ -97,9 +99,17 @@ def train_bounded_collector(
         raise ValueError(
             "a validation loader exposes a trajectory outside its declared key"
         )
-    if output_directory.exists():
-        raise FileExistsError("collector training attempt output already exists")
-    output_directory.mkdir(parents=True)
+    if continuation is not None:
+        continuation.preflight(stage='collector_training',seed=seed,device=device,resume=resume)
+    if resume:
+        if continuation is None or not output_directory.is_dir():
+            raise ValueError("same-run continuation requires existing private output and sealed state")
+        if (output_directory / "training_attempt.json").exists() or (output_directory / "failed_training_attempt.json").exists():
+            raise ValueError("a terminal or infrastructure-classified attempt requires separate review; it cannot resume here")
+    else:
+        if output_directory.exists():
+            raise FileExistsError("collector training attempt output already exists")
+        output_directory.mkdir(parents=True)
     require_scientific_process_environment(device)
     import torch
 
@@ -119,8 +129,26 @@ def train_bounded_collector(
     model = build_bounded_heterogeneous_bc_rnn().to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=1.0e-4, weight_decay=1.0e-4)
     candidates = []
+    completed_epoch = 0
+    loader_roles = {"train": train_loader, **{"validation:" + key: value for key, value in validation_loaders.items()}}
+    if resume:
+        restored = continuation.restore(model, optimizer, loader_roles)
+        completed_epoch = restored["epoch"]
+        candidates = restored["selection"]["candidates"]
+        if not 0 <= completed_epoch <= 500:
+            raise ValueError("continuation epoch is outside the locked training budget")
+        if [row["epoch"] for row in candidates] != list(range(25, completed_epoch + 1, 25)):
+            raise ValueError("retained validation candidates do not cover every locked selection epoch")
+        for candidate in candidates:
+            if not np.isfinite(candidate["trajectory_validation_loss"]):
+                raise ValueError("retained validation loss is non-finite")
+            path = output_directory / candidate["checkpoint"]
+            if path.name != f"epoch_{candidate['epoch']:03d}.pth" or path.parent != output_directory or sha256_file(path) != candidate["sha256"]:
+                raise ValueError("retained validation-selected checkpoint changed since interruption")
     try:
-        for epoch in range(1, 501):
+        if continuation is not None and not resume:
+            continuation.save(0, model, optimizer, loader_roles, {"candidates": candidates})
+        for epoch in range(completed_epoch + 1, 501):
             model.train()
             training_batch_count = 0
             for item in train_loader:
@@ -216,6 +244,8 @@ def train_bounded_collector(
                     f"V5_TRAINING_PROGRESS seed={seed} epoch={epoch}/500 validation_loss={value:.12g}",
                     flush=True,
                 )
+            if continuation is not None:
+                continuation.save(epoch, model, optimizer, loader_roles, {"candidates": candidates})
         minimum = min(item["trajectory_validation_loss"] for item in candidates)
         selected = min(
             (
@@ -242,6 +272,8 @@ def train_bounded_collector(
         }
         atomic_json_write(output_directory / "training_attempt.json", result)
         write_hash_ledger(output_directory)
+        if continuation is not None:
+            continuation.finish("PASS")
         return result
     except Exception as error:
         atomic_json_write(

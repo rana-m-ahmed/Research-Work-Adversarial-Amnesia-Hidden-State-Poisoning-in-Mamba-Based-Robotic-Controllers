@@ -1,6 +1,8 @@
 """V5 G4 validation-only adversarial-amnesia mechanism stage."""
 from __future__ import annotations
 
+from hispa.artifacts.v5 import require_stage_not_failed
+
 import json
 from pathlib import Path
 from typing import Any, Callable
@@ -366,6 +368,7 @@ def run_g4(
     run_id: str | None = None,
     device: str = "cuda",
 ) -> dict[str, Any]:
+    require_stage_not_failed(root, 'g4')
     root=root.resolve()
     require_scientific_process_environment(device)
     clarifications=load_v5_clarifications(root)

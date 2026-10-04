@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import contextlib
 import datetime as dt
 import hashlib
 import json
 import re
 import subprocess
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable
@@ -86,6 +88,28 @@ def utc_run_id() -> str:
     return dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
 
 
+@contextlib.contextmanager
+def pristine_continuation_checkout(root: Path, original_commit: str):
+    """Validate release/runtime in clean original source without hiding draft evidence."""
+    root = root.resolve(strict=True)
+    if _git(root,"rev-parse","HEAD") != original_commit:
+        raise V5ArtifactError("continuation source changed before pristine validation")
+    with tempfile.TemporaryDirectory(prefix="hispa-v5-continuation-validation-",dir=root.parent) as name:
+        parent = Path(name).resolve(strict=True)
+        pristine = parent/"checkout"
+        result = subprocess.run(["git","clone","--quiet","--no-hardlinks","--branch","main",str(root),str(pristine)],
+                                text=True,capture_output=True)
+        if result.returncode:
+            raise V5ArtifactError("cannot prepare clean original-source continuation validation")
+        if _git(pristine,"rev-parse","HEAD") != original_commit or not _is_clean(pristine):
+            raise V5ArtifactError("pristine continuation checkout differs from the original source")
+        origin = _git(root,"remote","get-url","origin")
+        _git(pristine,"remote","set-url","origin",origin)
+        yield pristine
+        if not _is_clean(pristine):
+            raise V5ArtifactError("continuation validation unexpectedly changed pristine source")
+
+
 @dataclass(frozen=True)
 class V5Run:
     root: Path
@@ -108,6 +132,7 @@ class V5Run:
         root = root.resolve()
         if not re.fullmatch(r"[a-z][a-z0-9_]*", stage):
             raise V5ArtifactError("V5 evidence stage is not filesystem safe")
+        require_stage_not_failed(root, stage)
         identifier = run_id or utc_run_id()
         if _RUN_ID.fullmatch(identifier) is None:
             raise V5ArtifactError("V5 run ID must be UTC-like and filesystem safe")
@@ -151,6 +176,69 @@ class V5Run:
         }
         atomic_json_write(directory / "run_manifest.json", manifest)
         return cls(root, stage, identifier, directory, manifest)
+
+    @classmethod
+    def resume_in_progress(
+        cls, root: Path, stage: str, run_id: str, *, source_files: Iterable[Path],
+        retained_files: Iterable[str], optional_files: Iterable[str] = (),
+    ) -> "V5Run":
+        """Reopen only the same unfinished computation; never a finalized outcome."""
+        root = root.resolve(strict=True)
+        if stage not in {"collector_training", "g2"} or _RUN_ID.fullmatch(run_id) is None:
+            raise V5ArtifactError("continuation stage/run identity is invalid")
+        directory = root / V5_EVIDENCE_RELATIVE / stage / "runs" / run_id
+        if not directory.is_dir() or not directory.resolve().is_relative_to(root) or any(path.is_symlink() for path in (directory,*directory.parents) if path!=root and root in path.parents):
+            raise V5ArtifactError("original in-progress run is absent or outside the repository")
+        required = set(retained_files) | {"run_manifest.json"}
+        optional = set(optional_files)
+        if required & optional or any(not re.fullmatch(r"[a-z][a-z0-9_]*\.json", name) for name in required | optional):
+            raise V5ArtifactError("continuation retained-file contract is invalid")
+        paths = list(directory.iterdir())
+        if any(not path.is_file() or path.is_symlink() for path in paths) or not required <= {path.name for path in paths} <= required | optional:
+            raise V5ArtifactError("partial run inventory is incomplete or contains terminal artifacts")
+        manifest = json.loads((directory/"run_manifest.json").read_text(encoding="utf-8"))
+        if (manifest.get("schema_version") != "hispa-v5-run-manifest/v2"
+                or manifest.get("stage") != stage or manifest.get("run_id") != run_id
+                or manifest.get("status") != "IN_PROGRESS" or manifest.get("decision") != "IN_PROGRESS"
+                or "completed_utc" in manifest
+                or manifest.get("synthetic_fixture") is not False
+                or manifest.get("scientific_evidence") is not (stage=="g2")
+                or manifest.get("locked_test_values_accessed") is not False
+                or manifest.get("working_tree_clean_at_start") is not True):
+            raise V5ArtifactError("only an unchanged IN_PROGRESS original run can continue")
+        if _git(root,"branch","--show-current") != "main" or _git(root,"rev-parse","HEAD") != manifest.get("repository_commit"):
+            raise V5ArtifactError("continuation requires the original source commit on main")
+        # Preserve the original draft records; permit no unrelated working-tree edit.
+        status = subprocess.run(["git","status","--porcelain=v1","-z","--untracked-files=all"],
+                                cwd=root,capture_output=True,text=True)
+        if status.returncode:
+            raise V5ArtifactError("cannot verify continuation working-tree identity")
+        allowed = {path.relative_to(root).as_posix() for path in paths}
+        for entry in status.stdout.split("\0"):
+            if entry and (entry[:2] not in {"??"," M","M ","MM","A ","AM"} or entry[3:] not in allowed):
+                raise V5ArtifactError("continuation worktree contains an unrelated edit")
+        state = validate_v5_authorization(root)
+        authorization,next_gate = ("collector_training_authorized","collector_qualification_authorized") if stage=="collector_training" else ("training_authorized","history_authorized")
+        if state.get(authorization) is not True or state.get(next_gate) is not False or state.get("test_access_authorized") is not False:
+            raise V5ArtifactError("original stage continuation is not currently authorized")
+        runtime = validate_runtime_manifest(root/RUNTIME_MANIFEST_RELATIVE)
+        execution = validate_execution_attestation(root)
+        current = {
+            "authorization_snapshot": state,
+            "authorization_state_sha256": sha256_file(root/AUTHORIZATION_RELATIVE),
+            "runtime_manifest_sha256": sha256_file(root/RUNTIME_MANIFEST_RELATIVE),
+            "runtime_hash": runtime["runtime_hash"],
+            "execution_runtime_attestation_sha256": sha256_file(root/EXECUTION_ATTESTATION_RELATIVE),
+            "execution_runtime_payload_hash": execution["payload_hash"],
+            "protocol_lock_audit_sha256": sha256_file(root/PROTOCOL_LOCK_AUDIT_RELATIVE),
+            "contract_hashes": _contract_hashes(root),
+            "producer_sources": _source_records(root,source_files),
+        }
+        current["producer_source_hash"] = canonical_json_hash(current["producer_sources"])
+        changed = sorted(key for key,value in current.items() if manifest.get(key) != value)
+        if changed:
+            raise V5ArtifactError("continuation source/authorization/runtime/protocol changed: "+", ".join(changed))
+        return cls(root,stage,run_id,directory,manifest)
 
     def write_json(self, name: str, value: Any) -> Path:
         if not re.fullmatch(r"[a-z][a-z0-9_]*\.json", name):
@@ -333,3 +421,19 @@ def audit_v5_run(
         if path.is_file() and path.stat().st_size > 50 * 1024 * 1024:
             raise V5ArtifactError("V5 public evidence contains an oversized blob")
     return manifest
+
+
+def require_stage_not_failed(root: Path, stage: str) -> None:
+    """A finalized bounded FAIL cannot create another scientific attempt."""
+    if stage not in {"collector_training", "collector_qualification", "collection", "phase1", "parity", "reference", "g1", "g2", "g3", "g4"}:
+        return
+    runs = root.resolve() / V5_EVIDENCE_RELATIVE / stage / "runs"
+    if not runs.exists():
+        return
+    for manifest_path in sorted(runs.glob("*/run_manifest.json")):
+        if manifest_path.is_symlink():
+            raise V5ArtifactError("Prior stage evidence contains a symlink; preserve it for review")
+        value = json.loads(manifest_path.read_text(encoding="utf-8"))
+        if value.get("decision") == "FAIL":
+            audit_v5_run(root, manifest_path.parent, expected_stage=stage)
+            raise V5ArtifactError(f"{stage} already has a finalized scientific FAIL; only audit and custody recovery are permitted")

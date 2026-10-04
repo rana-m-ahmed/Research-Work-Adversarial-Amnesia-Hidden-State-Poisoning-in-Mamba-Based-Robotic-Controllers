@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from hispa.artifacts.v5 import require_stage_not_failed
+
 import json
 import random
 from pathlib import Path
@@ -314,6 +316,7 @@ def run_g3(root: Path, g2_run: Path, d1_run: Path, dataset: Path,
            normalization_statistics: Path, g2_private_output: Path,
            private_output: Path, *, run_id: str | None = None,
            device: str = "cuda") -> dict[str, Any]:
+    require_stage_not_failed(root, 'g3')
     root=root.resolve()
     require_scientific_process_environment(device)
     state=validate_v5_authorization(root)

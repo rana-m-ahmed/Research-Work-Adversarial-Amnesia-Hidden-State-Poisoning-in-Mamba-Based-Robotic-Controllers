@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from hispa.artifacts.v5 import require_stage_not_failed
+
 import json
 from pathlib import Path
 from typing import Any
@@ -84,6 +86,7 @@ def run_g0a(
     *,
     run_id: str | None = None,
 ) -> dict[str, Any]:
+    require_stage_not_failed(root, 'parity')
     root = root.resolve()
     state = validate_v5_authorization(root)
     if (

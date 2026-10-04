@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from hispa.artifacts.v5 import require_stage_not_failed
+
 import hashlib
 import json
 import random
@@ -257,6 +259,7 @@ def _evaluate(checkpoint: Path, environment: dict[str, Any], keys: tuple[str, ..
 def run_g0b(root: Path, g0a_run: Path, d1_run: Path, dataset: Path,
             normalization_statistics: Path, private_output: Path, *,
             run_id: str | None = None, device: str = "cuda") -> dict[str, Any]:
+    require_stage_not_failed(root, 'reference')
     root = root.resolve()
     state = validate_v5_authorization(root)
     if (

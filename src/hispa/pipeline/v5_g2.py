@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from hispa.artifacts.v5 import require_stage_not_failed
+
 import dataclasses
 import json
 from pathlib import Path
@@ -20,6 +22,7 @@ from hispa.pipeline.v5_g1 import audit_g1_run
 from hispa.pipeline.v5_g0b import audit_g0b_run
 from hispa.pipeline.v5_preprocessing import Normalizer, require_d1_normalization
 from hispa.training.mamba import train_mamba_seed
+from hispa.training.v5_continuation import EpochContinuation
 
 
 STAGE = "g2"
@@ -335,6 +338,7 @@ def run_g2(root: Path, g1_run: Path, reference_run: Path, d1_run: Path,
            dataset: Path, normalization_statistics: Path, reference_states: Path,
            private_output: Path, *, run_id: str | None = None,
            device: str = "cuda") -> dict[str, Any]:
+    require_stage_not_failed(root, 'g2')
     root=root.resolve()
     state=validate_v5_authorization(root)
     if (
@@ -378,6 +382,25 @@ def run_g2(root: Path, g1_run: Path, reference_run: Path, d1_run: Path,
     if private==root or root in private.parents or (private.exists() and any(private.iterdir())):
         raise V5G2Error("G2 private output must be empty and outside Git")
     private.mkdir(parents=True,exist_ok=True)
+    run=V5Run.create(root,STAGE,producer_command="python -m hispa.cli.v5_pipeline run-g2",
+                     scientific_evidence=True,source_files=(Path(__file__),
+                     root/"src/hispa/training/mamba.py",
+                     root/"src/hispa/training/v5_continuation.py",
+                     root/"src/hispa/models/mamba_policy.py",
+                     root/"src/hispa/evaluation/research_gates.py"),run_id=run_id)
+    run.write_json("input_binding.json",{
+        "schema_version":"hispa-v5-g2-input/v1",
+        "g1_decision_sha256":sha256_file(g1_run/"g1_decision.json"),
+        "reference_decision_sha256":sha256_file(reference_run/"reference_decision.json"),
+        "dataset_sha256":sha256_file(dataset),
+        "normalization_statistics_sha256":sha256_file(normalization_statistics),
+        "reference_states_sha256":sha256_file(reference_states),
+        "schema_hash":schema["schema_hash"],
+        "training_sampler":"nonoverlapping_41_step_chunks_with_postpadded_tail",
+        "validation_estimand":"complete_trajectory_continuous_recurrence_each_timestep_once",
+        "normalization":"D1_train_only_zscore",
+        "test_values_accessed":False,"confirmatory_seed_opened":False,
+    })
     train_mean,train_std=_action_statistics(dataset,split)
     training_summaries=[]; competence=[]
     contract=G2TrainingContract()
@@ -385,11 +408,21 @@ def run_g2(root: Path, g1_run: Path, reference_run: Path, d1_run: Path,
     for seed in contract.seeds:
         train_loader,val_loaders=make_loaders(dataset,split,keys,normalizer,seed)
         seed_dir=private/f"seed_{seed}"
+        continuation=EpochContinuation(root,private/"continuation"/str(seed),{
+            "stage":STAGE,"run_id":run.run_id,"repository_commit":run.manifest["repository_commit"],
+            "runtime_payload_hash":run.manifest["execution_runtime_payload_hash"],
+            "protocol_hash":canonical_json_hash(run.manifest["contract_hashes"]),
+            "input_hashes":{"dataset":sha256_file(dataset),"normalization":sha256_file(normalization_statistics),
+                            "states":sha256_file(reference_states),"split":canonical_json_hash(split)},
+            "seed":seed,"device":device,
+            "training_contract":{"contract_hash":contract_hash,"producer_source_hash":run.manifest["producer_source_hash"]},
+        })
         training=train_mamba_seed(
             train_loader=train_loader,validation_loaders=val_loaders,seed=seed,
             output_directory=seed_dir,training_authorized=True,
             training_ids=split["splits"]["train"],validation_ids=split["splits"]["validation"],
             locked_test_ids=split["splits"]["test_locked"],device=device,
+            continuation=continuation,
         )
         checkpoint=seed_dir/"best.pth"
         if sha256_file(checkpoint)!=training["best_checkpoint_sha256"]:
@@ -430,24 +463,6 @@ def run_g2(root: Path, g1_run: Path, reference_run: Path, d1_run: Path,
     if decision_name not in {"PASS","FAIL"}:
         raise V5G2Error(f"G2 evaluator returned {decision_name}")
 
-    run=V5Run.create(root,STAGE,producer_command="python -m hispa.cli.v5_pipeline run-g2",
-                     scientific_evidence=True,source_files=(Path(__file__),
-                     root/"src/hispa/training/mamba.py",
-                     root/"src/hispa/models/mamba_policy.py",
-                     root/"src/hispa/evaluation/research_gates.py"),run_id=run_id)
-    run.write_json("input_binding.json",{
-        "schema_version":"hispa-v5-g2-input/v1",
-        "g1_decision_sha256":sha256_file(g1_run/"g1_decision.json"),
-        "reference_decision_sha256":sha256_file(reference_run/"reference_decision.json"),
-        "dataset_sha256":sha256_file(dataset),
-        "normalization_statistics_sha256":sha256_file(normalization_statistics),
-        "reference_states_sha256":sha256_file(reference_states),
-        "schema_hash":schema["schema_hash"],
-        "training_sampler":"nonoverlapping_41_step_chunks_with_postpadded_tail",
-        "validation_estimand":"complete_trajectory_continuous_recurrence_each_timestep_once",
-        "normalization":"D1_train_only_zscore",
-        "test_values_accessed":False,"confirmatory_seed_opened":False,
-    })
     run.write_json("training_summary.json",{"contract_hash":contract_hash,"seeds":training_summaries})
     run.write_json("competence_records.json",{
         "reference_success_rate":reference_success,"records":competence,

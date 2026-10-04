@@ -26,7 +26,7 @@ saves file-level differences. This is a setup check, not C0 approval. All twelve
 managed workers report a separate `HISPA_MANAGED_STAGE_JSON` outcome; INVALID
 or a missing terminal result returns a nonzero exit code. Completed scientific
 PASS/FAIL with custody pending remains distinct from execution failure. A
-scientific FAIL remains final and must not be retried.
+scientific FAIL remains final and must not be retried. All ten scientific producer entry points reject a new attempt before private input access when a finalized FAIL is present; read-only audits and custody recovery remain available.
 
 Native wheels and build diagnostics are automatically bundled outside Git in
 `/kaggle/working/hispa-v5-native-support-NNN.zip`. Cell progress, redacted logs,
@@ -36,9 +36,18 @@ not replace scientific artifacts or custody receipts. Download through Kaggle's
 Output files panel if a notebook link fails. Save Version with outputs before
 the session ends; files in an ended unsaved session cannot be reconstructed.
 
-The wider reliability audit remains open. Exact interrupted-training resume,
-immutable runtime reuse, measured stage resource limits and full-route
-integration have not been established by these component repairs. Do not infer
+The wider reliability audit remains open. C1 same-run training continuation and
+finalization-only recovery now pass isolated CPU fault tests using the real
+stage writers and audits, with a surrogate policy and authority. The recovery
+flags are explicit: `--resume` continues only the original unfinished run;
+`--resume --finalize-only` requires both completed sealed attempts, verifies
+existing outputs without overwriting them, and performs no training. Both
+require the original run ID, unchanged source/runtime/protocol/inputs and the
+complete original private payload. Finalized PASS/FAIL/INVALID runs cannot
+reopen. This implementation awaits pinned Kaggle qualification and is not cleared for scientific execution.
+G2/G0B stage recovery, recovery after final manifest/ledger interruption,
+immutable runtime reuse, measured resource limits and full-route integration
+remain pending. Local files still require durable output export. Do not infer
 whole-pilot readiness from a test count. The next eventual cloud step is fresh
 no-data release certification of the delivered source, followed by independent
 release approval and fresh C0 A/B comparison. C1 stays blocked until those

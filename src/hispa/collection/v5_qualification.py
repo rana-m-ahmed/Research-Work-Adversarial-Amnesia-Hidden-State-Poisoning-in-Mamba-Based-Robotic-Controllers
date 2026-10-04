@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from hispa.artifacts.v5 import require_stage_not_failed
+
 import hashlib
 import json
 from pathlib import Path
@@ -275,6 +277,7 @@ def qualify_v5_collector(
     *,
     run_id: str | None = None,
 ) -> dict[str, Any]:
+    require_stage_not_failed(root, 'collector_qualification')
     root = root.resolve()
     state = validate_v5_authorization(root)
     if state.get("collector_qualification_authorized") is not True:

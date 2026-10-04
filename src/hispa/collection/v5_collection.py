@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from hispa.artifacts.v5 import require_stage_not_failed
+
 import datetime as dt
 import hashlib
 import json
@@ -77,6 +79,7 @@ def collect_v5_dataset(
     *,
     run_id: str | None = None,
 ) -> dict[str, Any]:
+    require_stage_not_failed(root, 'collection')
     root = root.resolve()
     state = validate_v5_authorization(root)
     if state.get("collection_authorized") is not True:

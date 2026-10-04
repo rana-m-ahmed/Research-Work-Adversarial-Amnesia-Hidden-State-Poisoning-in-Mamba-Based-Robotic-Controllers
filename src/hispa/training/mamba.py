@@ -24,7 +24,8 @@ def train_mamba_seed(*, train_loader: Any, validation_loaders: Mapping[str, Any]
                      output_directory: Path, training_authorized: bool,
                      training_ids: Iterable[str], validation_ids: Iterable[str],
                      locked_test_ids: Iterable[str], contract: G2TrainingContract = G2TrainingContract(),
-                     device: str = "cuda") -> dict[str, Any]:
+                     device: str = "cuda", continuation: Any | None = None,
+                     resume: bool = False) -> dict[str, Any]:
     if not training_authorized: raise PermissionError("G2 training is not authorized by G0")
     if seed not in contract.seeds or seed == contract.confirmatory_seed:
         raise ValueError("G2 seed is not one of the two locked primary seeds")
@@ -38,8 +39,16 @@ def train_mamba_seed(*, train_loader: Any, validation_loaders: Mapping[str, Any]
         raise ValueError("G2 validation loaders expose the wrong trajectory set")
     if any(_loader_ids(loader) != {trajectory_id} for trajectory_id, loader in validation_loaders.items()):
         raise ValueError("a G2 validation loader exposes a trajectory outside its declared key")
-    if output_directory.exists(): raise FileExistsError("G2 output directory already exists")
-    output_directory.mkdir(parents=True)
+    if continuation is not None:
+        continuation.preflight(stage='g2',seed=seed,device=device,resume=resume)
+    if resume:
+        if continuation is None or not output_directory.is_dir():
+            raise ValueError("G2 same-run continuation requires sealed state and existing output")
+        if (output_directory/"training_manifest.json").exists() or (output_directory/"failed_training_manifest.json").exists():
+            raise ValueError("a completed or infrastructure-classified G2 attempt cannot resume here")
+    else:
+        if output_directory.exists(): raise FileExistsError("G2 output directory already exists")
+        output_directory.mkdir(parents=True)
     require_scientific_process_environment(device)
     import torch
 
@@ -53,8 +62,31 @@ def train_mamba_seed(*, train_loader: Any, validation_loaders: Mapping[str, Any]
     model = G2MambaPolicy(contract).to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=contract.learning_rate, weight_decay=contract.weight_decay)
     curve = []; best = None; best_epoch = None; patience = 0; nonfinite = 0
+    completed_epoch = 0
+    loader_roles = {"train": train_loader, **{"validation:"+key: value for key,value in validation_loaders.items()}}
+    if resume:
+        restored = continuation.restore(model,optimizer,loader_roles)
+        completed_epoch = restored["epoch"]; selection = restored["selection"]
+        curve = selection["curve"]; best = selection["best"]; best_epoch = selection["best_epoch"]
+        patience = selection["patience"]; nonfinite = selection["nonfinite"]
+        if not 0 <= completed_epoch <= contract.maximum_epochs or [row["epoch"] for row in curve] != list(range(1,completed_epoch+1)):
+            raise ValueError("G2 continuation curve/epoch changed")
+        if completed_epoch:
+            if best_epoch != min(curve,key=lambda row:(row["trajectory_validation_loss"],row["epoch"]))["epoch"] or best != min(row["trajectory_validation_loss"] for row in curve) or patience != completed_epoch-best_epoch:
+                raise ValueError("G2 retained selection/patience differs from its locked curve")
+            candidate = output_directory/f"best_epoch_{best_epoch:03d}.pth"
+            if sha256_file(candidate) != selection["best_checkpoint_sha256"]:
+                raise ValueError("G2 retained best checkpoint changed since interruption")
+        elif curve or best is not None or best_epoch is not None or patience or nonfinite:
+            raise ValueError("G2 initial checkpoint is not an unstarted training state")
+    epoch = completed_epoch
     try:
-        for epoch in range(1, contract.maximum_epochs + 1):
+        if continuation is not None and not resume:
+            continuation.save(0,model,optimizer,loader_roles,{
+                "curve":[],"best":None,"best_epoch":None,"patience":0,
+                "nonfinite":0,"best_checkpoint_sha256":None})
+        epochs = range(completed_epoch+1,contract.maximum_epochs+1) if patience < contract.early_stopping_patience else ()
+        for epoch in epochs:
             model.train(); training_losses = []
             for item in train_loader:
                 observations, actions, mask = _batch(item); optimizer.zero_grad(set_to_none=True)
@@ -100,6 +132,9 @@ def train_mamba_seed(*, train_loader: Any, validation_loaders: Mapping[str, Any]
                             "G2 validation requires one complete [1,time,55] trajectory"
                         )
                     parts = heterogeneous_policy_loss(model(observations), actions)
+                    if any(not torch.isfinite(parts[name]) for name in ("loss","arm_huber","gripper_cross_entropy")):
+                        nonfinite += 1
+                        raise RuntimeError("G2 complete-trajectory validation loss is non-finite")
                     trajectory_losses.append(float(parts["loss"]))
                     arm_losses.append(float(parts["arm_huber"]))
                     gripper_losses.append(float(parts["gripper_cross_entropy"]))
@@ -112,12 +147,28 @@ def train_mamba_seed(*, train_loader: Any, validation_loaders: Mapping[str, Any]
                 import os, tempfile
                 with tempfile.NamedTemporaryFile("wb", delete=False, dir=output_directory) as handle:
                     temporary = Path(handle.name)
-                torch.save({"state_dict": model.state_dict(), "seed": seed, "epoch": epoch,
-                            "trajectory_validation_loss": validation}, temporary)
-                os.replace(temporary, output_directory / "best.pth")
+                candidate=output_directory/f"best_epoch_{epoch:03d}.pth"
+                if candidate.exists():
+                    raise ValueError("G2 refuses to overwrite a retained selection checkpoint")
+                with temporary.open("wb") as stream:
+                    torch.save({"state_dict": model.state_dict(), "seed": seed, "epoch": epoch,
+                                "trajectory_validation_loss": validation}, stream)
+                    stream.flush(); os.fsync(stream.fileno())
+                os.replace(temporary,candidate)
             else:
                 patience += 1
+            if continuation is not None:
+                continuation.save(epoch,model,optimizer,loader_roles,{
+                    "curve":curve,"best":best,"best_epoch":best_epoch,"patience":patience,
+                    "nonfinite":nonfinite,"best_checkpoint_sha256":sha256_file(output_directory/f"best_epoch_{best_epoch:03d}.pth")})
             if patience >= contract.early_stopping_patience: break
+        import os, shutil, tempfile
+        selected=output_directory/f"best_epoch_{best_epoch:03d}.pth"
+        with tempfile.NamedTemporaryFile("wb",delete=False,dir=output_directory) as handle:
+            preserved=Path(handle.name)
+            with selected.open("rb") as source:shutil.copyfileobj(source,handle)
+            handle.flush();os.fsync(handle.fileno())
+        os.replace(preserved,output_directory/"best.pth")
         torch.save({"state_dict": model.state_dict(), "seed": seed, "epoch": epoch}, output_directory / "final.pth")
         result = {"decision": "PASS", "scientific_evidence": True, "seed": seed,
                   "best_epoch": best_epoch, "best_trajectory_validation_loss": best,
@@ -130,6 +181,7 @@ def train_mamba_seed(*, train_loader: Any, validation_loaders: Mapping[str, Any]
                   "deterministic_algorithms": True}
         atomic_json_write(output_directory / "training_manifest.json", result)
         write_hash_ledger(output_directory)
+        if continuation is not None:continuation.finish("PASS")
         return result
     except Exception as error:
         atomic_json_write(output_directory / "failed_training_manifest.json", {
