@@ -15,7 +15,7 @@ def normalize_egl_wheel(source: Path, destination: Path, build_root: Path) -> di
     for name,(info,raw) in list(items.items()):
         if not name.startswith('egl_probe/build/') or raw.startswith(b'\x7fELF'):
             continue
-        if not (Path(name).suffix in ('.txt','.cmake','.log','.make','.d') or Path(name).name in ('Makefile','Makefile2')):
+        if not (Path(name).suffix in ('.txt','.cmake','.log','.make','.d') or Path(name).name in ('Makefile','Makefile2','CMakeConfigureLog.yaml')):
             continue
         text=raw.decode('utf-8')
         text=text.replace(str(build_root.resolve()),'/hispa-build')

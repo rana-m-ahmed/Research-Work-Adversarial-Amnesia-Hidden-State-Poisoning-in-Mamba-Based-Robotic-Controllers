@@ -20,7 +20,7 @@ def main():
     runtime=runpy.run_path(str(ROOT/'scripts/v5_managed_runtime.py'))
     python=runtime['prepare'](ROOT,home,'interpreter-only')
     command=runtime['command']
-    command(home,'audit-build-tools',[str(python),'-m','pip','install','pip==25.3','setuptools==80.9.0','wheel==0.48.0','packaging==26.1'])
+    command(home,'audit-build-tools',[str(python),'-m','pip','install','pip==25.3','setuptools==80.9.0','wheel==0.48.0','packaging==26.1','cmake==3.31.10'])
     command(home,'audit-fingerprint-prerequisites',[str(python),'-m','pip','install','numpy==2.0.2'])
     # Original setuptools command fails on the interpreter's configured Clang.
     fixture=home/'original';fixture.mkdir()
@@ -35,7 +35,9 @@ def main():
     (home/'stale-header-failure.log').write_text(stale.stderr,encoding='utf-8')
     snapshots=[]
     for index in range(2):
-        runtime['native_preflight'](home,python,cuda=False)
+        attempt=runtime['native_preflight'](home,python,cuda=False)
+        if not list(attempt.rglob('CMakeConfigureLog.yaml')):
+            raise RuntimeError('Modern CMake YAML diagnostic regression was not exercised')
         # Use the scientific payload algorithm unchanged, including native executables.
         probe='import sys;sys.path.insert(0,'+repr(str(ROOT/'src'))+');from hispa.governance.v5_protocol import _runtime_payload_fingerprint;import importlib.metadata as m,json;print(json.dumps({n:_runtime_payload_fingerprint(m.distribution(n),n) for n in ("evdev","egl-probe")}))'
         snapshots.append(json.loads(subprocess.check_output([str(python),'-c',probe],text=True)))
