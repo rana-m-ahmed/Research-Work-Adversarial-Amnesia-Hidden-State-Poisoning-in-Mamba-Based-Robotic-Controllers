@@ -1,0 +1,24 @@
+{
+  "approved_base_commit": "588f0781bd54846e28dfd812c9e1fc72f1d672e7",
+  "approved_utc": "2026-10-05T13:47:14.492412+00:00",
+  "certification_sha256": "723b0816fc62e7431819a42a9a8576a62263b995e989ad34ff1c2f5f970b4b85",
+  "data_accessed": false,
+  "decision": "RELEASE_CERTIFICATION_APPROVED",
+  "locked_test_access_authorized": false,
+  "mamba_dependency_versions": {
+    "einops": "0.8.2",
+    "ninja": "1.13.2",
+    "packaging": "26.1",
+    "torch": "2.10.0+cu128",
+    "transformers": "4.57.6",
+    "triton": "3.6.0",
+    "wheel": "0.48.0"
+  },
+  "mamba_install_record_sha256": "70479f6859092a0d175f7afbbb4a85a3db9a72f096cf9f1be24d5b05c1b6cada",
+  "mamba_nvcc_version": "12.8",
+  "mamba_source_tree": "56b6c49520ce576920671aaced2c11b0b6fce53b",
+  "official_mamba_commit": "a07faffa36a7b89e754b5de972418475bcdd77b6",
+  "runtime_payload_hash": "1bffedee29fb366c204c2ab6a3fce8cea50f67e85daed5eea8271c681fde33b9",
+  "schema_version": "hispa-v5-release-certification-attestation/v1",
+  "scientific_evidence": false
+}
