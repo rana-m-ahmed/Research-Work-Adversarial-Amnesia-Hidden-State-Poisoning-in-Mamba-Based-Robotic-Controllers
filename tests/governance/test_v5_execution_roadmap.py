@@ -1,9 +1,9 @@
 from __future__ import annotations
 
 import json
-import subprocess
-import sys
 from pathlib import Path
+
+import pytest
 
 from hispa.cli.qa_v5 import full_route_readiness, missing_stage_prerequisites
 from hispa.governance.v5_protocol import EXECUTION_ATTESTATION_RELATIVE
@@ -19,16 +19,28 @@ def test_pytest_temp_ignore_is_exact_and_does_not_hide_other_untracked_paths(tmp
     assert ".pytest_temp*" not in ignore and "*pytest_temp*" not in ignore
 
 
-def test_downstream_route_is_implemented_but_d1_remains_execution_blocked() -> None:
+def test_downstream_route_is_implemented_and_unauthorized_d1_is_blocked(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import hispa.cli.qa_v5 as qa
+    import hispa.governance.v5_protocol as protocol
+
     ready, missing = full_route_readiness(ROOT)
     assert ready is True and missing == []
-    completed = subprocess.run(
-        [sys.executable, "-m", "hispa.cli.qa_v5", "--stage", "d1"],
-        cwd=ROOT, text=True, capture_output=True,
-    )
-    assert completed.returncode == 1
-    assert '"decision":"INVALID_AUTHORIZATION"' in completed.stdout
-    assert '"implemented":true' in completed.stdout
+    # Use an explicitly unauthorized fixture, independent of pilot progress.
+    # Calling real D1 QA from this common test after D1 authorization would
+    # recursively invoke the same test selection.
+    state = json.loads((ROOT / "config/route_b/v5_authorization_state.json").read_text())
+    for key in state:
+        if key.endswith("_authorized"):
+            state[key] = False
+    state["collector_training_authorized"] = True
+    monkeypatch.setattr(protocol, "validate_v5_authorization", lambda _: state)
+    monkeypatch.setattr(qa, "_run", lambda *args: pytest.fail("unauthorized D1 started a QA child"))
+    assert qa.main(["--root", str(ROOT), "--stage", "d1"]) == 1
+    output = capsys.readouterr().out
+    assert '"decision":"INVALID_AUTHORIZATION"' in output
+    assert '"implemented":true' in output
 
 
 def test_c0_and_c1_through_c3_require_their_reviewed_attestations(tmp_path: Path) -> None:
@@ -149,10 +161,14 @@ def test_antigravity_handoff_and_agent_contract_are_execution_fail_closed() -> N
         (ROOT / "config/route_b/v5_authorization_state.json").read_text(encoding="utf-8")
     )
 
+    # Validate the hash-bound stage chain instead of assuming a C1-only snapshot.
+    # The canonical validator rejects unsupported flags, missing prerequisite
+    # evidence/custody and any locked-test authorization at every stage.
+    from hispa.governance.v5_protocol import validate_v5_authorization
+
+    assert validate_v5_authorization(ROOT) == authorization
     assert authorization["collector_training_authorized"] is True
-    for key, value in authorization.items():
-        if key.endswith("_authorized") and key != "collector_training_authorized":
-            assert value is False
+    assert authorization["test_access_authorized"] is False
     for required in (
         "hispa-robotics-v3",
         "Research-Work-Adversarial-Amnesia-Hidden-State-Poisoning-in-Mamba-Based-Robotic-Controllers.git",
