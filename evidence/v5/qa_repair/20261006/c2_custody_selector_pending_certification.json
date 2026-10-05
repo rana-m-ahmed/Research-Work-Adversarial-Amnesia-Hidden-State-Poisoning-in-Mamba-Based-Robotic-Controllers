@@ -1,0 +1,21 @@
+{
+  "actual_preserved_c2_input_preflight": "PASS",
+  "approved_c1_run_id": "20261004T164439Z",
+  "base_commit": "bf629d8b533657aba7c25970580bca23554d4ef0",
+  "c0_approval_sha256": "2fafebac612179253cfa2f5beb6e475a8fd6afe2875dde6094a060cf91343002",
+  "c1_science_rerun": false,
+  "cascaded_stages": [
+    "C2",
+    "C3",
+    "D1"
+  ],
+  "certification_archive_sha256": "38821bd10e31e366b8db286f1c44d86eb85bc2f35eb9d6addcc3196560b6ce63",
+  "decision": "C2_SELECTOR_REPAIR_PENDING_RELEASE_CERTIFICATION",
+  "full_suite_passed": 710,
+  "historical_c1_runs_preserved": true,
+  "new_source_gpu_certification": "PENDING",
+  "root_cause": "Two preserved C1 runs have identical decision bytes; select by both authorized decision and custody receipt hashes",
+  "scientific_evidence": false,
+  "targeted_pipeline_tests_passed": 128,
+  "thresholds_and_checkpoint_unchanged": true
+}

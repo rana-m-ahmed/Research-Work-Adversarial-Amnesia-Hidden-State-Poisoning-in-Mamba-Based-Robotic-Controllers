@@ -337,3 +337,89 @@ def test_notebook_regeneration_preserves_exact_lf_bytes(tmp_path):
         "KAGGLE_V5_CUSTODY_COMPLETION.ipynb", "KAGGLE_V5_RELEASE_CERTIFICATION.ipynb",
     }
     assert all(b"\r\n" not in after[name] for name in generated)
+
+
+@pytest.fixture
+def equal_decision_runs(tmp_path, monkeypatch):
+    from hispa.artifacts import v5_custody as custody
+    from hispa.artifacts.records import sha256_file
+    stage='collector_training'
+    paths=[]
+    for run in ('20261004T160509Z','20261004T164439Z'):
+        path=tmp_path/'evidence/v5'/stage/'runs'/run/'training_decision.json'
+        path.parent.mkdir(parents=True);path.write_bytes(b'{"decision":"PASS"}\n');paths.append(path)
+    receipt=custody.custody_receipt_path(tmp_path,stage,paths[1].parent.name)
+    receipt.parent.mkdir(parents=True);receipt.write_bytes(b'{"sealed":"approved receipt"}\n')
+    calls=[]
+    def validate(root,**kwargs):
+        calls.append(kwargs)
+        return {'public_decision_path':paths[1].relative_to(root).as_posix()}
+    monkeypatch.setattr(custody,'validate_public_custody_receipt',validate)
+    kwargs={'stage':stage,'decision_filename':'training_decision.json','decision_sha256':sha256_file(paths[1]),'custody_sha256':sha256_file(receipt)}
+    return custody,tmp_path,paths,receipt,kwargs,calls
+
+
+def test_equal_decisions_resolve_only_by_authorized_custody(equal_decision_runs):
+    custody,root,paths,receipt,kwargs,calls=equal_decision_runs
+    assert custody.resolve_custody_bound_decision(root,**kwargs)==paths[1]
+    assert calls==[{'stage':'collector_training','run_id':paths[1].parent.name,'decision_sha256':kwargs['decision_sha256']}]
+
+
+def test_equal_decisions_without_matching_custody_fail(equal_decision_runs):
+    custody,root,paths,receipt,kwargs,calls=equal_decision_runs
+    receipt.unlink()
+    with pytest.raises(custody.V5CustodyError,match='missing or ambiguous'):
+        custody.resolve_custody_bound_decision(root,**kwargs)
+    assert not calls
+
+
+def test_equal_custody_hashes_remain_ambiguous(equal_decision_runs):
+    custody,root,paths,receipt,kwargs,calls=equal_decision_runs
+    second=custody.custody_receipt_path(root,'collector_training',paths[0].parent.name)
+    second.parent.mkdir(parents=True);second.write_bytes(receipt.read_bytes())
+    with pytest.raises(custody.V5CustodyError,match='ambiguous'):
+        custody.resolve_custody_bound_decision(root,**kwargs)
+    assert not calls
+
+
+def test_modified_custody_receipt_cannot_select_a_run(equal_decision_runs):
+    custody,root,paths,receipt,kwargs,calls=equal_decision_runs
+    receipt.write_bytes(b'changed')
+    with pytest.raises(custody.V5CustodyError,match='missing or ambiguous'):
+        custody.resolve_custody_bound_decision(root,**kwargs)
+    assert not calls
+
+
+def test_modified_decision_cannot_select_the_other_identical_run(equal_decision_runs):
+    custody,root,paths,receipt,kwargs,calls=equal_decision_runs
+    paths[1].write_bytes(b'changed')
+    with pytest.raises(custody.V5CustodyError,match='missing or ambiguous'):
+        custody.resolve_custody_bound_decision(root,**kwargs)
+    assert not calls
+
+
+def test_custody_path_must_name_the_selected_decision(equal_decision_runs,monkeypatch):
+    custody,root,paths,receipt,kwargs,calls=equal_decision_runs
+    monkeypatch.setattr(custody,'validate_public_custody_receipt',lambda *a,**k:{'public_decision_path':paths[0].relative_to(root).as_posix()})
+    with pytest.raises(custody.V5CustodyError,match='different predecessor'):
+        custody.resolve_custody_bound_decision(root,**kwargs)
+
+
+def test_actual_preserved_c1_collision_resolves_to_approved_run():
+    from hispa.artifacts.v5_custody import resolve_custody_bound_decision
+    state=json.loads((ROOT/'config/route_b/v5_authorization_state.json').read_text())
+    path=resolve_custody_bound_decision(ROOT,stage='collector_training',decision_filename='training_decision.json',decision_sha256=state['collector_qualification_evidence_sha256'],custody_sha256=state['collector_training_custody_sha256'])
+    assert path.parent.name=='20261004T164439Z'
+
+
+def test_c2_c3_and_d1_select_predecessors_by_both_authorized_hashes():
+    for name in ('COLLECTOR_QUALIFICATION','DATASET_COLLECTION','D1_PHASE1'):
+        notebook=json.loads((ROOT/f'notebooks/prospective/KAGGLE_V5_{name}.ipynb').read_text())
+        inputs=''.join(notebook['cells'][2]['source'])
+        assert 'resolve_custody_bound_decision' in inputs
+        if name=='D1_PHASE1':
+            assert "custody_sha256=state['collection_custody_sha256']" in inputs
+        else:
+            assert "custody_sha256=state['collector_training_custody_sha256']" in inputs
+        if name=='DATASET_COLLECTION':
+            assert "custody_sha256=state['collector_qualification_custody_sha256']" in inputs

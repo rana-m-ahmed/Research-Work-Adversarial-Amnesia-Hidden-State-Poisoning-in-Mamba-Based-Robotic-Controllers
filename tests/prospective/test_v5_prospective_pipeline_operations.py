@@ -119,6 +119,14 @@ def test_c3_private_handoff_ambiguity_is_not_silently_overwritten(tmp_path,monke
     if duplicate:
         folder=inputs/'duplicate';folder.mkdir();(folder/'private_handoff.json').write_bytes((inputs/'collector_training/private_handoff.json').read_bytes())
     state={'collection_authorized':True,'phase1_authorized':False,'test_access_authorized':False,'collector_qualification_evidence_sha256':sha256_file(decisions['collector_training']),'collection_evidence_sha256':sha256_file(decisions['collector_qualification'])}
+    for stage,decision in decisions.items():
+        receipt=v5_custody.custody_receipt_path(root,stage,decision.parent.name)
+        receipt.parent.mkdir(parents=True,exist_ok=True)
+        receipt.write_text(json.dumps({'public_decision_path':decision.relative_to(root).as_posix()}))
+        state[stage+'_custody_sha256']=sha256_file(receipt)
+    # This fixture tests mounted handoff ambiguity; the real hash/run resolver
+    # still runs, while the unrelated Git publication audit is isolated.
+    monkeypatch.setattr(v5_custody,'validate_public_custody_receipt',lambda root,**kwargs:{'public_decision_path':decisions[kwargs['stage']].relative_to(root).as_posix()})
     monkeypatch.setattr(validator,'main',lambda:0)
     monkeypatch.setattr(v5_protocol,'validate_v5_authorization',lambda root:state)
     monkeypatch.setattr(v5_protocol,'attest_execution_runtime',lambda root:{})

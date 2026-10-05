@@ -327,6 +327,50 @@ def validate_public_custody_receipt(root: Path, *, stage: str, run_id: str, deci
     return value
 
 
+def resolve_custody_bound_decision(
+    root: Path, *, stage: str, decision_filename: str,
+    decision_sha256: str, custody_sha256: str,
+) -> Path:
+    """Resolve a predecessor by both authorized hashes, retaining historical runs.
+
+    Decision records can be byte-identical across historical run directories.
+    The separately approved custody receipt binds the unique run identity.
+    Never choose a directory by timestamp or take the first matching decision.
+    """
+    if (
+        _STAGE.fullmatch(stage) is None
+        or Path(decision_filename).name != decision_filename
+        or not decision_filename.endswith("_decision.json")
+        or _SHA256.fullmatch(str(decision_sha256)) is None
+        or _SHA256.fullmatch(str(custody_sha256)) is None
+    ):
+        raise V5CustodyError("predecessor selector requires exact decision and custody identities")
+    root = root.resolve(strict=True)
+    matches = []
+    for path in sorted((root / "evidence/v5" / stage / "runs").glob("*/" + decision_filename)):
+        if path.is_symlink() or path.parent.is_symlink() or not path.is_file():
+            raise V5CustodyError("predecessor evidence must be a regular contained file")
+        if sha256_file(path) != decision_sha256:
+            continue
+        receipt = custody_receipt_path(root, stage, path.parent.name)
+        if receipt.is_symlink():
+            raise V5CustodyError("predecessor custody receipt must not be a symlink")
+        if receipt.is_file() and sha256_file(receipt) == custody_sha256:
+            matches.append(path)
+    if len(matches) != 1:
+        raise V5CustodyError(
+            "authorized predecessor decision/custody pair is missing or ambiguous: "
+            f"stage={stage}; matching_runs={[p.parent.name for p in matches]}"
+        )
+    path = matches[0]
+    receipt = validate_public_custody_receipt(
+        root, stage=stage, run_id=path.parent.name, decision_sha256=decision_sha256
+    )
+    if receipt["public_decision_path"] != path.relative_to(root).as_posix():
+        raise V5CustodyError("custody receipt names a different predecessor decision path")
+    return path
+
+
 def validate_successor_private_input(
     root: Path, *, stage: str, run_id: str, decision_sha256: str,
     private_dataset_root: Path, required_relative_path: str | None = None,

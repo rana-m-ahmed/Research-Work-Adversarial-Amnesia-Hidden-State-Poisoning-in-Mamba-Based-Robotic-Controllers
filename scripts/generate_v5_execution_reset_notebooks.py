@@ -634,3 +634,18 @@ for suffix in ('DATASET_COLLECTION','G3_HISTORY'):
         code=code.replace(old,new)
     inputs['source']=[line+'\n' for line in code.splitlines()]
     path.write_text(json.dumps(existing,indent=1)+'\n',encoding='utf-8',newline='\n')
+
+# Resolve historical equal decisions through the authorized custody/run identity.
+_CUSTODY_SELECTOR_REPAIRS={'COLLECTOR_QUALIFICATION': ("training_decisions=sorted((ROOT/'evidence/v5/collector_training/runs').glob('*/training_decision.json'))\nmatches=[path for path in training_decisions if sha256_file(path)==state['collector_qualification_evidence_sha256']]\nif len(matches)!=1: raise RuntimeError('authorized collector-training evidence is missing or ambiguous')\n", "from hispa.artifacts.v5_custody import resolve_custody_bound_decision\nmatches=[resolve_custody_bound_decision(ROOT,stage='collector_training',decision_filename='training_decision.json',decision_sha256=state['collector_qualification_evidence_sha256'],custody_sha256=state['collector_training_custody_sha256'])]\nprint('C1_CUSTODY_BOUND_RUN='+matches[0].parent.name)\n"), 'DATASET_COLLECTION': ("training_paths=sorted((ROOT/'evidence/v5/collector_training/runs').glob('*/training_decision.json')); training_matches=[path for path in training_paths if sha256_file(path)==state['collector_qualification_evidence_sha256']]\nqualification_paths=sorted((ROOT/'evidence/v5/collector_qualification/runs').glob('*/qualification_decision.json')); qualification_matches=[path for path in qualification_paths if sha256_file(path)==state['collection_evidence_sha256']]\nif len(training_matches)!=1 or len(qualification_matches)!=1: raise RuntimeError('authorized training or qualification evidence is missing or ambiguous')\n", "from hispa.artifacts.v5_custody import resolve_custody_bound_decision\ntraining_matches=[resolve_custody_bound_decision(ROOT,stage='collector_training',decision_filename='training_decision.json',decision_sha256=state['collector_qualification_evidence_sha256'],custody_sha256=state['collector_training_custody_sha256'])]\nqualification_matches=[resolve_custody_bound_decision(ROOT,stage='collector_qualification',decision_filename='qualification_decision.json',decision_sha256=state['collection_evidence_sha256'],custody_sha256=state['collector_qualification_custody_sha256'])]\n")}
+_CUSTODY_SELECTOR_REPAIRS['D1_PHASE1']=("paths=sorted((ROOT/'evidence/v5/collection/runs').glob('*/collection_decision.json'))\nmatches=[p for p in paths if sha256_file(p)==state['phase1_evidence_sha256']]\nif len(matches)!=1: raise RuntimeError('authorized C3 collection evidence is missing or ambiguous')\n", "from hispa.artifacts.v5_custody import resolve_custody_bound_decision\nmatches=[resolve_custody_bound_decision(ROOT,stage='collection',decision_filename='collection_decision.json',decision_sha256=state['phase1_evidence_sha256'],custody_sha256=state['collection_custody_sha256'])]\n")
+for suffix,(old,new) in _CUSTODY_SELECTOR_REPAIRS.items():
+    path=ROOT/'notebooks/prospective'/f'KAGGLE_V5_{suffix}.ipynb'
+    existing=json.loads(path.read_text(encoding='utf-8'))
+    inputs=existing['cells'][2]
+    code=''.join(inputs['source'])
+    if old in code:
+        code=code.replace(old,new,1)
+    elif new not in code:
+        raise RuntimeError('Predecessor selector generator contract changed: '+suffix)
+    inputs['source']=[line+'\n' for line in code.splitlines()]
+    path.write_text(json.dumps(existing,indent=1)+'\n',encoding='utf-8',newline='\n')
