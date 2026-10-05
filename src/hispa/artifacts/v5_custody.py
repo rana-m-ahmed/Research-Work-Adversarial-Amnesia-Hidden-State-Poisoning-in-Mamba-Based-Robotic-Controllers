@@ -327,6 +327,26 @@ def validate_public_custody_receipt(root: Path, *, stage: str, run_id: str, deci
     return value
 
 
+def committed_custody_receipt_sha256(root: Path, stage: str, run_id: str) -> str:
+    """Hash the exact published receipt, independent of workstation CRLF checkout.
+
+    Only the Git text line-ending conversion is permitted locally. Changed
+    receipt contents and unpublished receipts remain invalid. Private files and
+    executable payloads are never normalized.
+    """
+    root = root.resolve(strict=True)
+    path = custody_receipt_path(root, stage, run_id)
+    if path.is_symlink() or not path.is_file():
+        raise V5CustodyError("public custody receipt is absent or a symlink")
+    relative = path.relative_to(root).as_posix()
+    blob = subprocess.run(["git", "show", "HEAD:" + relative], cwd=root, capture_output=True)
+    if blob.returncode:
+        raise V5CustodyError("public custody receipt is not committed")
+    if path.read_bytes().replace(b"\r\n", b"\n") != blob.stdout:
+        raise V5CustodyError("public custody receipt differs from committed bytes")
+    return hashlib.sha256(blob.stdout).hexdigest()
+
+
 def resolve_custody_bound_decision(
     root: Path, *, stage: str, decision_filename: str,
     decision_sha256: str, custody_sha256: str,
@@ -355,7 +375,7 @@ def resolve_custody_bound_decision(
         receipt = custody_receipt_path(root, stage, path.parent.name)
         if receipt.is_symlink():
             raise V5CustodyError("predecessor custody receipt must not be a symlink")
-        if receipt.is_file() and sha256_file(receipt) == custody_sha256:
+        if receipt.is_file() and committed_custody_receipt_sha256(root, stage, path.parent.name) == custody_sha256:
             matches.append(path)
     if len(matches) != 1:
         raise V5CustodyError(

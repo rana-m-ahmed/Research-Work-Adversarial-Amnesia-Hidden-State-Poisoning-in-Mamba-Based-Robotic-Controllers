@@ -127,6 +127,7 @@ def test_c3_private_handoff_ambiguity_is_not_silently_overwritten(tmp_path,monke
     # This fixture tests mounted handoff ambiguity; the real hash/run resolver
     # still runs, while the unrelated Git publication audit is isolated.
     monkeypatch.setattr(v5_custody,'validate_public_custody_receipt',lambda root,**kwargs:{'public_decision_path':decisions[kwargs['stage']].relative_to(root).as_posix()})
+    monkeypatch.setattr(v5_custody,'committed_custody_receipt_sha256',lambda root,stage,run_id:sha256_file(v5_custody.custody_receipt_path(root,stage,run_id)))
     monkeypatch.setattr(validator,'main',lambda:0)
     monkeypatch.setattr(v5_protocol,'validate_v5_authorization',lambda root:state)
     monkeypatch.setattr(v5_protocol,'attest_execution_runtime',lambda root:{})

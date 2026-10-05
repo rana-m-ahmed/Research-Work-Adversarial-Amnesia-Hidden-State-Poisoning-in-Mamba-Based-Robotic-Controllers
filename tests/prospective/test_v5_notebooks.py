@@ -355,6 +355,7 @@ def equal_decision_runs(tmp_path, monkeypatch):
         calls.append(kwargs)
         return {'public_decision_path':paths[1].relative_to(root).as_posix()}
     monkeypatch.setattr(custody,'validate_public_custody_receipt',validate)
+    monkeypatch.setattr(custody,'committed_custody_receipt_sha256',lambda root,stage,run_id:sha256_file(custody.custody_receipt_path(root,stage,run_id)))
     kwargs={'stage':stage,'decision_filename':'training_decision.json','decision_sha256':sha256_file(paths[1]),'custody_sha256':sha256_file(receipt)}
     return custody,tmp_path,paths,receipt,kwargs,calls
 

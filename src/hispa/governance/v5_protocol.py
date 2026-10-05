@@ -17,7 +17,9 @@ from packaging.requirements import Requirement
 from packaging.utils import canonicalize_name
 
 from hispa.artifacts.records import atomic_json_write, canonical_json_hash, sha256_file
-from hispa.artifacts.v5_custody import V5CustodyError, validate_public_custody_receipt
+from hispa.artifacts.v5_custody import (
+    V5CustodyError, validate_public_custody_receipt, committed_custody_receipt_sha256,
+)
 from hispa.forensics.firewall import ForensicError, audit_hash_ledger
 from hispa.forensics.prospective import validate_v5_draft
 from hispa.governance.v5_review import review_disposition
@@ -1255,13 +1257,12 @@ def _require_upstream_custody(
         receipt = validate_public_custody_receipt(
             root, stage=upstream_stage, run_id=run_id, decision_sha256=decision_sha256
         )
+        custody_hash = committed_custody_receipt_sha256(root, upstream_stage, run_id)
     except V5CustodyError as error:
         raise V5ProtocolError(
             f"{upstream_stage} private custody is absent or invalid"
         ) from error
-    return receipt, sha256_file(
-        root / "evidence" / "v5" / "custody" / upstream_stage / "runs" / run_id / "custody_receipt.json"
-    )
+    return receipt, custody_hash
 
 
 def _require_protocol_lock_evidence(
