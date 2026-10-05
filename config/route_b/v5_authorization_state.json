@@ -4,7 +4,7 @@
   "collector_qualification_authorized": true,
   "collector_qualification_evidence_sha256": "5476c34b988a45e62636afe15ea5dd75efcb93118d203f9048d0564bbe3b45ed",
   "collector_training_authorized": true,
-  "collector_training_custody_sha256": "526ac8299aea19cc65c14b0a66bc73416672acfc8fe21ce6c96b9ebdf7bd91ba",
+  "collector_training_custody_sha256": "9a1d4222632fa8d3635a4c6bb5003b6fbb4561ed76d1d7fd965d8b2876a2eb0f",
   "collector_training_evidence_sha256": "754f2d6f5b32398f235ad8a8df6d584aac41bb2a7faa06a31285cf270b442552",
   "forensics_complete": true,
   "g0_authorized": false,
