@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from copy import deepcopy
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable
@@ -24,6 +25,26 @@ SEQUENCE_LENGTH = 10
 
 class V5DataError(RuntimeError):
     """Raised when candidate data identity, schema, or role isolation fails."""
+
+
+def prospective_environment_metadata(source: dict[str, Any]) -> dict[str, Any]:
+    """Configure the V5 simulator separately from immutable training provenance.
+
+    Historical bootstrap trajectories declare lite_physics=False. V5 fresh
+    simulation uses the same True setting as the release replay canary and
+    the existing adapter lock. Never rewrite the HDF5 or its source metadata.
+    """
+    if (not isinstance(source, dict)
+            or not isinstance(source.get("env_name"), str)
+            or not source["env_name"]
+            or not isinstance(source.get("env_kwargs"), dict)):
+        raise V5DataError("prospective environment metadata is malformed")
+    kwargs = source["env_kwargs"]
+    if "lite_physics" in kwargs and type(kwargs["lite_physics"]) is not bool:
+        raise V5DataError("source lite_physics must be an explicit boolean")
+    environment = deepcopy(source)
+    environment["env_kwargs"]["lite_physics"] = True
+    return environment
 
 
 def streaming_sha256_twice(path: Path) -> str:

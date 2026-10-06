@@ -178,15 +178,14 @@ def _determinism_canary(root: Path) -> dict[str, Any]:
 
 
 def _mujoco_replay_canary(root: Path) -> dict[str, Any]:
-    from copy import deepcopy
+    from hispa.training.v5_data import prospective_environment_metadata
 
     from hispa.collection.collector import concatenate_observation
     from hispa.environment.phase2 import RobosuiteAdapter
 
     source = json.loads((root / HISTORICAL_PHASE2_SOURCE).read_text(encoding="utf-8"))
     schema = json.loads((root / HISTORICAL_PHASE1_SCHEMA).read_text(encoding="utf-8"))
-    environment = deepcopy(source["environment_metadata"])
-    environment["env_kwargs"]["lite_physics"] = True
+    environment = prospective_environment_metadata(source["environment_metadata"])
     keys = tuple(schema["ordered_keys"])
     if int(schema.get("final_dimension", -1)) != 55:
         raise ReleaseCertificationError("public canary schema is not 55-D")

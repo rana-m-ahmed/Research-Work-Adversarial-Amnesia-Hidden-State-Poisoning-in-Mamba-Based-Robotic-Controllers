@@ -32,7 +32,7 @@ def _candidate_fixture(
     h5py = pytest.importorskip("h5py")
     dataset = tmp_path / "collector_training_derived.hdf5"
     with h5py.File(dataset, "w", libver="earliest", track_order=True) as handle:
-        handle.attrs["env_args"] = json.dumps({"env_name": "Lift", "env_kwargs": {}})
+        handle.attrs["env_args"] = json.dumps({"env_name": "Lift", "env_kwargs": {"lite_physics": False}})
         data = handle.create_group("data", track_order=True)
         for index in range(200):
             demo = data.create_group(f"demo_{index}", track_order=True)
@@ -489,3 +489,47 @@ def test_custody_commit_recovery_accepts_lost_push_acknowledgement(
         header="AUTHORIZATION: basic fixture",
     )
     assert recovered == head
+
+
+@pytest.mark.parametrize("declared", [False, True, "absent"])
+def test_prospective_simulator_metadata_preserves_training_provenance(declared):
+    source = {"env_name": "Lift", "env_kwargs": {"controller_configs": {"nested": [1, 2]}}}
+    if declared != "absent":
+        source["env_kwargs"]["lite_physics"] = declared
+    original = json.dumps(source, sort_keys=True)
+    simulator = v5_data.prospective_environment_metadata(source)
+    assert simulator["env_kwargs"]["lite_physics"] is True
+    assert json.dumps(source, sort_keys=True) == original
+    simulator["env_kwargs"]["controller_configs"]["nested"].append(3)
+    assert json.dumps(source, sort_keys=True) == original
+
+
+@pytest.mark.parametrize("declared", [None, 0, 1, "false", [], {}])
+def test_prospective_simulator_rejects_malformed_source_physics(declared):
+    with pytest.raises(v5_data.V5DataError, match="boolean"):
+        v5_data.prospective_environment_metadata({"env_name": "Lift", "env_kwargs": {"lite_physics": declared}})
+
+
+def test_candidate_inspection_retains_original_physics(tmp_path, monkeypatch):
+    dataset, manifest = _candidate_fixture(tmp_path, monkeypatch)
+    contract = v5_data.inspect_candidate_dataset(dataset, manifest)
+    assert contract.environment_metadata["env_kwargs"]["lite_physics"] is False
+    configured = v5_data.prospective_environment_metadata(contract.environment_metadata)
+    assert configured["env_kwargs"]["lite_physics"] is True
+    assert contract.environment_metadata["env_kwargs"]["lite_physics"] is False
+
+
+def test_prospective_metadata_survives_dataset_export_and_downstream_load(tmp_path):
+    from hispa.collection.dataset_finalizer import _write_dataset
+    from hispa.pipeline.v5_g0a import _environment_metadata
+    source = {"env_name": "Lift", "env_kwargs": {"lite_physics": False, "control_freq": 20}}
+    configured = v5_data.prospective_environment_metadata(source)
+    destination = tmp_path / "metadata-roundtrip.hdf5"
+    # Empty local serialization fixture; never produced as gate evidence.
+    _write_dataset(destination, (), dataset_name="metadata-regression",
+                   runtime_hash="a" * 64, controller_hash="b" * 64,
+                   selection="serialization-test", environment_metadata=configured)
+    loaded = _environment_metadata(destination)
+    assert loaded == configured
+    assert loaded["env_kwargs"]["lite_physics"] is True
+    assert source["env_kwargs"]["lite_physics"] is False

@@ -36,7 +36,7 @@ from hispa.governance.v5_protocol import (
     validate_v5_authorization,
 )
 from hispa.training.v5_collector import audit_training_run
-from hispa.training.v5_data import inspect_candidate_dataset
+from hispa.training.v5_data import inspect_candidate_dataset, prospective_environment_metadata
 
 
 COLLECTION_STAGE = "collection"
@@ -135,6 +135,7 @@ def collect_v5_dataset(
     policy = _load_policy(
         checkpoint, contract.observation_keys, selected["checkpoint_sha256"]
     )
+    environment = prospective_environment_metadata(contract.environment_metadata)
     private_output = private_output.resolve()
     if private_output == root or root in private_output.parents:
         raise V5CollectionError("private collection output must stay outside Git")
@@ -159,6 +160,7 @@ def collect_v5_dataset(
             Path(__file__).with_name("prospective_policy.py"),
             Path(__file__).with_name("v5_qualification.py"),
             root / "src/hispa/environment/phase2.py",
+            root / "src/hispa/training/v5_data.py",
             root / "src/hispa/forensics/mitigation.py",
             root / "src/hispa/forensics/validator.py",
             root / "src/hispa/artifacts/v5.py",
@@ -167,7 +169,7 @@ def collect_v5_dataset(
     )
     ledger = AttemptLedger(run.directory / "collection_attempt_ledger.csv")
     adapter = RobosuiteAdapter.build(
-        contract.environment_metadata,
+        environment,
         observation_keys=contract.observation_keys,
         expected_lite_physics=True,
     )
@@ -305,7 +307,7 @@ def collect_v5_dataset(
             },
             runtime_hash=runtime["runtime_hash"],
             controller_hash=controller_hash,
-            environment_metadata=contract.environment_metadata,
+            environment_metadata=environment,
         )
         dataset_manifest.update(
             {

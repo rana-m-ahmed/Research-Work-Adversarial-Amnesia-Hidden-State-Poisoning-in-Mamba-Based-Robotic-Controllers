@@ -23,7 +23,7 @@ from hispa.governance.v5_protocol import (
     validate_v5_authorization,
 )
 from hispa.training.v5_collector import audit_training_run
-from hispa.training.v5_data import inspect_candidate_dataset
+from hispa.training.v5_data import inspect_candidate_dataset, prospective_environment_metadata
 
 
 QUALIFICATION_STAGE = "collector_qualification"
@@ -328,6 +328,7 @@ def qualify_v5_collector(
     policy = _load_policy(
         checkpoint, data_contract.observation_keys, selected["checkpoint_sha256"]
     )
+    environment = prospective_environment_metadata(data_contract.environment_metadata)
     private_output = private_output.resolve()
     if private_output == root or root in private_output.parents:
         raise V5QualificationError("private qualification output must stay outside Git")
@@ -335,7 +336,7 @@ def qualify_v5_collector(
     private_states_path = private_output / "qualification_states.json"
     private_states, public_states = _fresh_states(
         root,
-        data_contract.environment_metadata,
+        environment,
         data_contract.observation_keys,
         private_states_path,
     )
@@ -360,7 +361,7 @@ def qualify_v5_collector(
     records: list[dict[str, Any]] = []
     telemetry: list[dict[str, Any]] = []
     adapter = RobosuiteAdapter.build(
-        data_contract.environment_metadata,
+        environment,
         observation_keys=data_contract.observation_keys,
         expected_lite_physics=True,
     )

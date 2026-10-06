@@ -220,11 +220,14 @@ def test_v5_adapter_explicitly_locks_lite_physics(
         "hispa.environment.phase2.importlib.import_module",
         lambda _: SimpleNamespace(EnvRobosuite=PinnedWrapper),
     )
+    from hispa.training.v5_data import prospective_environment_metadata
+    source = {"env_name": "Lift", "env_kwargs": {"control_freq": 20, "lite_physics": False}}
     adapter = RobosuiteAdapter.build(
-        {"env_name": "Lift", "env_kwargs": {"control_freq": 20}},
+        prospective_environment_metadata(source),
         observation_keys=("robot0_joint_pos",),
         expected_lite_physics=True,
     )
+    assert source["env_kwargs"]["lite_physics"] is False
     assert captured["lite_physics"] is True
     assert adapter.environment.env.lite_physics is True
 
