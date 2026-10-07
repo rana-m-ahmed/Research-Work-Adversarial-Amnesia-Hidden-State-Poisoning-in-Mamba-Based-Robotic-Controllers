@@ -1,0 +1,25 @@
+{
+  "arm_head": "tanh",
+  "checkpoint_sha256": "bc048e6a654288e01f73444cc2674fc9d7e3ec3946e92778acbbdb40b9ebc045",
+  "deterministic_inference": true,
+  "evaluator_clipping": false,
+  "explicit_zero_recurrent_reset": true,
+  "gripper_head": "argmax_to_exact_sign",
+  "observation_keys": [
+    "object",
+    "robot0_eef_pos",
+    "robot0_eef_quat",
+    "robot0_eef_vel_ang",
+    "robot0_eef_vel_lin",
+    "robot0_gripper_qpos",
+    "robot0_gripper_qvel",
+    "robot0_joint_pos",
+    "robot0_joint_pos_cos",
+    "robot0_joint_pos_sin",
+    "robot0_joint_vel"
+  ],
+  "schema_hash": "d188d4687e87febee1b121c374b9eccc27b3578255a3c655b3b88d6e7286c7d1",
+  "schema_version": "hispa-v5-qualified-collector/v1",
+  "strict_raw_action_validation": true,
+  "training_decision_sha256": "5476c34b988a45e62636afe15ea5dd75efcb93118d203f9048d0564bbe3b45ed"
+}

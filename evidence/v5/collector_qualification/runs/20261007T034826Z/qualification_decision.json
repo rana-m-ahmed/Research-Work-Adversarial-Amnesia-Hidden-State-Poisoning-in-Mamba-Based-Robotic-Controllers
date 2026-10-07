@@ -1,0 +1,41 @@
+{
+  "authorization_transition": "collection",
+  "canary_trace_mismatches": 0,
+  "checkpoint_sha256": "bc048e6a654288e01f73444cc2674fc9d7e3ec3946e92778acbbdb40b9ebc045",
+  "decision": "FAIL",
+  "evaluator_clipping": false,
+  "locked_test_values_accessed": false,
+  "passed": false,
+  "qualification_state_manifest_sha256": "26affdc5ab47f5e398a99ae57b5ef187489c5e9f163dfd401fda9bf0eb23feca",
+  "repeat_summaries": [
+    {
+      "evaluator_clipping": 0,
+      "exact_gripper_commands": true,
+      "finite_recurrent_state": true,
+      "invalid_action_rollouts": 0,
+      "invalid_timesteps": 0,
+      "maximum_arm_exceedance": 0.0,
+      "numerical_failures": 0,
+      "passed": false,
+      "repetition": 0,
+      "success_count": 20
+    },
+    {
+      "evaluator_clipping": 0,
+      "exact_gripper_commands": true,
+      "finite_recurrent_state": true,
+      "invalid_action_rollouts": 0,
+      "invalid_timesteps": 0,
+      "maximum_arm_exceedance": 0.0,
+      "numerical_failures": 0,
+      "passed": false,
+      "repetition": 1,
+      "success_count": 20
+    }
+  ],
+  "schema_version": "hispa-v5-collector-qualification-decision/v1",
+  "scientific_evidence": true,
+  "success_label_disagreements": 0,
+  "telemetry_complete": true,
+  "training_decision_sha256": "5476c34b988a45e62636afe15ea5dd75efcb93118d203f9048d0564bbe3b45ed"
+}
