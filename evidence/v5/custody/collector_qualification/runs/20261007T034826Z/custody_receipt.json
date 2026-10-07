@@ -1,0 +1,75 @@
+{
+  "archive_relative": "hispa-v5-prospective-collector-qualification.zip.bin",
+  "archive_sha256": "bee9916b6ce22c090b88baf22351217b42d9da7841aeda6b50e15d1fe894060e",
+  "archive_sidecar_relative": "hispa-v5-prospective-collector-qualification.zip.bin.sha256",
+  "archive_sidecar_sha256": "aad0d74f56d8a561e93e7cbe74011c09e278fae005313cf51fce697f8474915f",
+  "dataset_inventory": {
+    "executed_notebook.ipynb": {
+      "sha256": "faed283274b422b3accda9b2925e058c1d7a884df6eb44ab4dd660910ee8385d",
+      "size_bytes": 57937
+    },
+    "hispa-v5-prospective-collector-qualification.zip.bin": {
+      "sha256": "bee9916b6ce22c090b88baf22351217b42d9da7841aeda6b50e15d1fe894060e",
+      "size_bytes": 4753597
+    },
+    "hispa-v5-prospective-collector-qualification.zip.bin.sha256": {
+      "sha256": "aad0d74f56d8a561e93e7cbe74011c09e278fae005313cf51fce697f8474915f",
+      "size_bytes": 119
+    },
+    "hispa-v5-prospective-collector-qualification.zip.sha256": {
+      "sha256": "e644a340e894c65cf79a7172bb28cc24b121fb7a418450e6225ba790d0a6edc9",
+      "size_bytes": 115
+    },
+    "operator_result.json": {
+      "sha256": "0c2a5819e0b352910e6fd9c36f2c96761bf32f1fb260db5a5484817e101a7f92",
+      "size_bytes": 1869
+    },
+    "payload/qualification_states.json": {
+      "sha256": "51965a4f60b52a15235427613c0493d5397257947752e3f5e413a4fa7f0210ee",
+      "size_bytes": 2406229
+    },
+    "payload/qualification_timestep_telemetry.json": {
+      "sha256": "a06bc73505f96f15ba1b57b6d7076b80e98881e234416c7453d35ae8ca13c3ad",
+      "size_bytes": 14480179
+    },
+    "payload_inventory.json": {
+      "sha256": "016dc20a882d5d517200be55aede405fd060c3ddc5ca101c229f31070c3c1bed",
+      "size_bytes": 308
+    },
+    "private_handoff.json": {
+      "sha256": "001ec943b94fb2d605fd85d5a2bf54fef9294c8e9081f6951c4bf1eefc8780e8",
+      "size_bytes": 961
+    },
+    "transport_proof.json": {
+      "sha256": "bf273a6fa645b1e748c1a7eef72c0420e28cc999655841c3aa0db70412c4990c",
+      "size_bytes": 1059
+    }
+  },
+  "dataset_inventory_hash": "327e09be9253bb175ea772567b5a9b9eb61d855b4c2f1b7c25ac16322473eb30",
+  "decision": "CUSTODY_RECORDED",
+  "executed_notebook_relative": "executed_notebook.ipynb",
+  "executed_notebook_sha256": "faed283274b422b3accda9b2925e058c1d7a884df6eb44ab4dd660910ee8385d",
+  "payload_inventory": {
+    "qualification_states.json": {
+      "sha256": "51965a4f60b52a15235427613c0493d5397257947752e3f5e413a4fa7f0210ee",
+      "size_bytes": 2406229
+    },
+    "qualification_timestep_telemetry.json": {
+      "sha256": "a06bc73505f96f15ba1b57b6d7076b80e98881e234416c7453d35ae8ca13c3ad",
+      "size_bytes": 14480179
+    }
+  },
+  "payload_inventory_hash": "e0c740698b66c3ffad09847ddff954869fa2e75ca61cd8dfdcbc9d97caeb38f4",
+  "private_dataset_slug": "sabahatabbas/hispa-v5-collector-qualific-2588e536e3",
+  "private_dataset_version": "1",
+  "private_handoff_relative": "private_handoff.json",
+  "private_payload_relative": "payload",
+  "public_decision_path": "evidence/v5/collector_qualification/runs/20261007T034826Z/qualification_decision.json",
+  "public_evidence_commit": "318cd19df252ffd49982987345d0b60c35c1ee48",
+  "public_evidence_decision_sha256": "956ef04eebae20c775d2c6b1c81a43fdbb5be7e62d67d9115c632bdfe086f607",
+  "recorded_utc": "2026-10-07T04:55:57.047933+00:00",
+  "run_id": "20261007T034826Z",
+  "schema_version": "hispa-v5-private-custody-receipt/v2",
+  "scientific_evidence": false,
+  "stage": "collector_qualification"
+}
