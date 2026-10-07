@@ -27,6 +27,15 @@ from hispa.environment.legacy_assets import (
 )
 
 
+def _close_environment(environment: Any) -> None:
+    """Robomimic has no close method; release its underlying Robosuite env."""
+    close = getattr(environment, "close", None)
+    if not callable(close):
+        close = getattr(getattr(environment, "env", None), "close", None)
+    if callable(close):
+        close()
+
+
 class Phase2RuntimeError(RuntimeError):
     """Raised when a pinned real simulator invariant is not met."""
 
@@ -386,7 +395,7 @@ class RobosuiteAdapter:
             and bool(getattr(base, "lite_physics", not expected_lite_physics))
             is not expected_lite_physics
         ):
-            environment.close()
+            _close_environment(environment)
             raise Phase2RuntimeError(
                 "constructed environment violates the V5 lite_physics lock"
             )
@@ -402,7 +411,7 @@ class RobosuiteAdapter:
             try:
                 compatibility = provision_legacy_panda_visual_assets(legacy_root)
             except LegacyAssetError as error:
-                environment.close()
+                _close_environment(environment)
                 raise Phase2RuntimeError(f"legacy Panda XML compatibility provisioning failed: {error}") from error
         return cls(
             environment=environment,
@@ -684,9 +693,7 @@ class RobosuiteAdapter:
         return bool(value)
 
     def close(self) -> None:
-        close = getattr(self.environment, "close", None)
-        if callable(close):
-            close()
+        _close_environment(self.environment)
 
 
 def capture_controller_contract(adapter: RobosuiteAdapter) -> dict[str, Any]:

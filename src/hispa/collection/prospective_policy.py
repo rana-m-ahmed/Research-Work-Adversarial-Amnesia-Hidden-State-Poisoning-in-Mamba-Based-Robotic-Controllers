@@ -15,20 +15,28 @@ from hispa.collection.v5_action import require_v5_action
 
 @dataclass
 class PrivilegedLiftExpert:
-    """Declared four-phase Lift expert operating in OSC controller-input space."""
+    """Diagnostic-only Lift expert with physical Panda gripper commands.
+
+    The immutable V5 alternate-expert contract declares the opposite grasp
+    sign. This corrected helper is forbidden for scientific use pending a
+    separately approved prospective protocol. Active C2/C3 use the BC policy.
+    """
 
     observation_keys: tuple[str, ...]
     controller_translation_scale_metres: float
     cube_position_provider: Callable[[], Any] | None = None
     checkpoint_hash: str = hashlib.sha256(
-        b"hispa-v5-privileged-lift-expert/v1"
+        b"hispa-v5-diagnostic-lift-expert/v2"
     ).hexdigest()
     observation_dimension: int = 55
     phase: str = "approach"
     grasp_counter: int = 0
+    diagnostic_only: bool = False
     lift_target: np.ndarray | None = None
 
     def __post_init__(self) -> None:
+        if self.diagnostic_only is not True:
+            raise ValueError("corrected scripted expert is diagnostic-only; the immutable V5 contract requires prospective review")
         if self.controller_translation_scale_metres <= 0 or not np.isfinite(
             self.controller_translation_scale_metres
         ):
@@ -69,18 +77,18 @@ class PrivilegedLiftExpert:
         eef = self._position(observation.get("robot0_eef_pos"), "EEF position")
         if self.phase == "approach":
             target = cube + np.asarray([0.0, 0.0, 0.08])
-            grip = 1.0
+            grip = -1.0
             if np.linalg.norm(target - eef) <= 0.01:
                 self.phase = "descend"
         elif self.phase == "descend":
             target = cube + np.asarray([0.0, 0.0, 0.015])
-            grip = 1.0
+            grip = -1.0
             if np.linalg.norm(target - eef) <= 0.006:
                 self.phase = "grasp"
                 self.grasp_counter = 0
         elif self.phase == "grasp":
             target = eef.copy()
-            grip = -1.0
+            grip = 1.0
             self.grasp_counter += 1
             if self.grasp_counter >= 10:
                 self.phase = "lift"
@@ -89,7 +97,7 @@ class PrivilegedLiftExpert:
             if self.lift_target is None:
                 raise CollectorError("scripted expert has no frozen lift target")
             target = self.lift_target
-            grip = -1.0
+            grip = 1.0
         else:
             raise CollectorError("scripted expert entered an undeclared phase")
         # This saturation is part of the policy's declared bounded head, not

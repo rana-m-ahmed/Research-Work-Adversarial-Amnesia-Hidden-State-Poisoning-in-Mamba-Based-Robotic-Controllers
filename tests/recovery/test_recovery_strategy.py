@@ -184,9 +184,9 @@ def test_fresh_namespace_rejects_any_v4_identity_overlap():
 
 
 def test_privileged_expert_is_bounded_inside_policy_and_uses_exact_gripper():
-    expert = PrivilegedLiftExpert(("machine_key",), 0.05, cube_position_provider=lambda: [0.0, 0.0, 0.0])
+    expert = PrivilegedLiftExpert(("machine_key",), 0.05, cube_position_provider=lambda: [0.0, 0.0, 0.0], diagnostic_only=True)
     expert.start_episode(); action = expert.action({"robot0_eef_pos": [1.0, -1.0, 0.5]})
-    assert action.shape == (7,) and np.all(np.abs(action[:6]) <= 1.0) and action[6] == 1.0
+    assert action.shape == (7,) and np.all(np.abs(action[:6]) <= 1.0) and action[6] == -1.0
 
 
 def _qualification_records(successes=45):

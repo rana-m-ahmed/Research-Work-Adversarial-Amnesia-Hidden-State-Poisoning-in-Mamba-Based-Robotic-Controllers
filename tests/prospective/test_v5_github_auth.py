@@ -28,7 +28,7 @@ def test_all_v5_notebooks_embed_the_reviewed_helper():
         assert len(helpers) == 1, path.name
         assert ast.dump(helpers[0]) == expected, path.name
         checked.append(path.name)
-    assert len(checked) == 28
+    assert len(checked) == 29
     recovery=json.loads((ROOT/'notebooks/recovery/HISPA_V5_SETUP_RECOVERY.ipynb').read_text())
     helpers=[node for cell in recovery['cells'] if cell['cell_type']=='code'
              for node in ast.parse(''.join(cell['source'])).body

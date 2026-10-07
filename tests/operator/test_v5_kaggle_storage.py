@@ -535,3 +535,32 @@ def test_c0_review_storage_recovery_recomputes_preserved_pass(
     }
     assert "C0_REVIEW_STORAGE_VERIFIED" in capsys.readouterr().out
     assert receipt_path.is_file()
+
+
+@pytest.mark.parametrize("marker_content,marker_handle,accepted", [
+    (b"", "owner/dataset", True),
+    (b"unexpected", "owner/dataset", False),
+    (b"", "owner/other-dataset", False),
+])
+def test_exact_empty_kagglehub_client_marker_only(tmp_path, monkeypatch, marker_content, marker_handle, accepted):
+    import sys
+    from types import SimpleNamespace
+    kagglehub = SimpleNamespace(dataset_download=None)
+    monkeypatch.setitem(sys.modules, "kagglehub", kagglehub)
+    from hispa.kaggle import storage
+    monkeypatch.setenv("KAGGLE_API_TOKEN", "test-token")
+    monkeypatch.setenv("HISPA_KAGGLE_OWNER", "owner")
+    expected = {"evidence.bin": {"size_bytes": 8, "sha256": storage.hashlib.sha256(b"evidence").hexdigest()}}
+    def downloaded(_handle, **kwargs):
+        target = Path(kwargs["output_dir"])
+        (target / "evidence.bin").write_bytes(b"evidence")
+        marker = target / ".complete/datasets" / marker_handle / "1/bundle.complete"
+        marker.parent.mkdir(parents=True)
+        marker.write_bytes(marker_content)
+        return str(target)
+    monkeypatch.setattr(kagglehub, "dataset_download", downloaded)
+    if accepted:
+        assert storage.verify_remote_version("owner/dataset", version=1, expected_inventory=expected)["decision"] == "KAGGLE_REMOTE_VERIFIED"
+    else:
+        with pytest.raises(storage.KaggleStorageError, match="differs"):
+            storage.verify_remote_version("owner/dataset", version=1, expected_inventory=expected)

@@ -794,3 +794,55 @@ Live recovery still must produce its authenticated receipt in Kaggle.
 ## Prospective whole-route QA and recovery
 
 See [V5 prospective pipeline QA and preservation](V5_PROSPECTIVE_PIPELINE_QA_AND_RECOVERY.md) for the complete input/output chain, recovery-only boundaries and verification limits. Every scientific notebook preserves completed decisions independently of packaging and delivery, reports custody failures separately, and saves an operator-result sidecar beside its custody root. Stage QA includes the shared managed-clone and failure-injection tests. Retain earlier private Dataset versions through G4; minor transport failures require recovery, not a restart of science.
+
+
+## Completed C2 failure and forensic diagnostics — 2026-10-07
+
+Run `20261007T034826Z` finished with 20/50 successes in each repeat, below
+45/50. Its public evidence is committed at `318cd19df252ffd49982987345d0b60c35c1ee48`.
+Preserve this FAIL. C3 and all successor science remain prohibited.
+
+The original archive has SHA256
+`bee9916b6ce22c090b88baf22351217b42d9da7841aeda6b50e15d1fe894060e`.
+Custody transports the same ZIP bytes as `.zip.bin`, preventing Kaggle archive
+expansion. A superseded transport with a v1 handoff schema is retained; use
+the corrected v2 handoff transport. The storage-attempt and scientific-run
+identities are explicitly mapped in the private diagnostic records. No Dataset
+is overwritten, no version is incremented and no measurement is repeated.
+
+`python -m hispa.cli.v5_forensics audit` independently binds the archive,
+executed notebook, operator result and public records. `replay` captures private
+observations, logits, controller/contact state and complete MuJoCo integration
+state. It compares all 50 baseline action hashes and success labels first; any
+mismatch blocks every counterfactual. `alignment` reads only the original 30
+validation trajectories and compares reconstructed observations and one-step
+transitions under the two declared physics settings. These commands write no
+scientific evidence, authorization, custody receipts or gate decisions.
+
+The corrected scripted Lift helper requires `diagnostic_only=True`. Its physical
+Panda grasp sign differs from the immutable alternate-expert contract, so it
+cannot be used as a scientific replacement. Any future protocol must explicitly
+resolve that contradiction before expert collection is considered.
+
+The output-free diagnostic launcher is
+`notebooks/prospective/KAGGLE_V5_C2_FORENSIC_DIAGNOSTICS.ipynb`. Before running it,
+freshly certify and independently approve the repaired source. Attach:
+
+1. Corrected C2 custody Dataset version 1:
+   `sabahatabbas/hispa-v5-collector-qualific-2588e536e3`.
+2. Original bootstrap Dataset version 1:
+   `sabahatabbas/hispa-v5-c1-input-20261003t095202z`.
+3. Saved C1 transport output `sabahatabbas/notebook40aae08e3c`, version 4.
+
+Use private T4 x2 with Internet ON and existing `GITHUB_TOKEN` enabled. The
+launcher verifies exact archive/notebook/input/checkpoint hashes and attests the
+approved C0 material execution payload. A portable local run cannot satisfy
+pinned runtime verification and always blocks qualification counterfactuals.
+All diagnostic outputs remain outside Git. Hash and preserve sidecars and logs
+even when reconstruction fails; do not restart earlier successful science.
+
+An independent review must distinguish execution defects, competence failure
+and unresolved hypotheses. The original FAIL is not automatically invalidated.
+If a new prospective study is approved, give it new evaluation states and
+explicit recurrent/physics semantics. Do not tune on these C2 states and then
+reuse them as prospective evidence.

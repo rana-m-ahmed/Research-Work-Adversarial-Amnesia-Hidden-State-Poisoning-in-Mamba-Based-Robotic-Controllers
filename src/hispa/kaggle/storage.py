@@ -402,6 +402,14 @@ def verify_remote_version(
         base = Path(directory)
         downloaded = downloader(f"{handle}/versions/{version}", base)
         actual = inventory(downloaded, ignored=_CLIENT_MARKERS)
+        # Pinned KaggleHub's output_dir cache adds its own empty completion
+        # marker after download. Ignore only that exact version-bound path,
+        # only for the built-in KaggleHub downloader and never if declared
+        # as Dataset evidence. Other .complete files remain unexpected.
+        marker = f".complete/datasets/{handle}/{version}/bundle.complete"
+        empty_marker = {"size_bytes": 0, "sha256": hashlib.sha256(b"").hexdigest()}
+        if downloader is _download_exact_version and marker not in expected and actual.get(marker) == empty_marker:
+            del actual[marker]
         if actual != expected:
             missing = sorted(set(expected) - set(actual))
             unexpected = sorted(set(actual) - set(expected))
