@@ -1,7 +1,7 @@
 {
-  "approved_base_commit": "0b24f82f794c752794f58e40e7181b6a9001f634",
-  "approved_utc": "2026-10-07T03:15:30.766323+00:00",
-  "certification_sha256": "9e3eb8b463d92327f2d53cf6505ef51cd58e817e6f333ba45773afde2163aa5a",
+  "approved_base_commit": "0c3607841f88b8cfe13809a0a6399b894df64971",
+  "approved_utc": "2026-10-07T13:09:40.773578+00:00",
+  "certification_sha256": "786c94f5408f504cf18c4bb7cfa05ef7e2af7d59397ffd3a54b0d70af1901379",
   "data_accessed": false,
   "decision": "RELEASE_CERTIFICATION_APPROVED",
   "locked_test_access_authorized": false,
@@ -18,7 +18,7 @@
   "mamba_nvcc_version": "12.8",
   "mamba_source_tree": "56b6c49520ce576920671aaced2c11b0b6fce53b",
   "official_mamba_commit": "a07faffa36a7b89e754b5de972418475bcdd77b6",
-  "runtime_payload_hash": "9c3dde25142caff6cf7ad0eb1734aab7bab988bfedb7f7a8cd0ab11b219bb611",
+  "runtime_payload_hash": "f32cc45ea512a3d3c3704e6b170ddd4960f770e781dd55fad9c583b70081d5a0",
   "schema_version": "hispa-v5-release-certification-attestation/v1",
   "scientific_evidence": false
 }
