@@ -36,7 +36,8 @@ def export_recurrent(policy) -> dict:
     }
 
 
-def restore_recurrent(policy, record: dict, *, expected_hash: str):
+def prepare_recurrent(policy, record: dict, *, expected_hash: str):
+    """Validate and allocate recurrent history without modifying the policy."""
     import torch
 
     if (
@@ -84,10 +85,20 @@ def restore_recurrent(policy, record: dict, *, expected_hash: str):
         torch.as_tensor(a, device=parameter.device, dtype=parameter.dtype).clone()
         for a in arrays
     )
-    policy._state, policy._reset_count, policy._last_raw_action = (
+    return (
         state,
         record["reset_count"],
         last,
+    )
+
+
+def apply_prepared_recurrent(policy, prepared):
+    policy._state, policy._reset_count, policy._last_raw_action = prepared
+
+
+def restore_recurrent(policy, record: dict, *, expected_hash: str):
+    apply_prepared_recurrent(
+        policy, prepare_recurrent(policy, record, expected_hash=expected_hash)
     )
 
 
@@ -110,9 +121,10 @@ def export_rng(environment_generator: np.random.Generator) -> dict:
     }
 
 
-def restore_rng(
+def prepare_rng(
     environment_generator: np.random.Generator, record: dict, *, expected_hash: str
 ):
+    """Validate all generator histories without changing their live state."""
     import torch
 
     if (
@@ -157,11 +169,25 @@ def restore_rng(
             torch.Generator(device=f"cuda:{index}").set_state(torch.from_numpy(array))
     except (ValueError, TypeError, RuntimeError) as error:
         raise RepairError("generator state cannot be restored") from error
+    return python, numpy, environment, cpu, cuda
+
+
+def apply_prepared_rng(environment_generator, prepared):
+    import torch
+
+    python, numpy, environment, cpu, cuda = prepared
     random.setstate(python)
     np.random.set_state(numpy)
     environment_generator.bit_generator.state = environment
     torch.set_rng_state(torch.from_numpy(cpu))
     torch.cuda.set_rng_state_all([torch.from_numpy(a) for a in cuda])
+
+
+def restore_rng(environment_generator, record: dict, *, expected_hash: str):
+    apply_prepared_rng(
+        environment_generator,
+        prepare_rng(environment_generator, record, expected_hash=expected_hash),
+    )
 
 
 def export_numerical_object(obj, *, references: dict) -> dict:

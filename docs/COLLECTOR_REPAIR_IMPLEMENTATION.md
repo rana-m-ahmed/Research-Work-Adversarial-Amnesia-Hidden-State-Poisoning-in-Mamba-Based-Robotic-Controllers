@@ -201,3 +201,30 @@ outside Git. CPU physics-cache success does not qualify robot controller/buffer,
 observation/RNG/policy/oracle continuation, CUDA, Kaggle or task competence.
 The robot-wide snapshot integration remains required before any execution-ready
 claim, and the original V5 C2 FAIL remains final.
+
+## Prepared robot history components
+
+The numerical graph reader preserves shared arrays, bounded strided views,
+native-array bindings, shared containers and pinned Delta/Ring buffer history.
+It validates complete attribute coverage and declared buffer dimensions into a
+deferred assignment plan. Receiver shared-container topology must match exactly;
+a second incompatible instance cannot hide behind an already decoded alias.
+Only the pinned scalar None buffer sentinel is admitted as an object array.
+Readonly flags and sentinel identity are preserved. Other object arrays, cycles,
+unreferenced payloads and views exceeding the logical byte limit fail closed.
+
+`prepare_recurrent` and `prepare_rng` allocate and validate history without
+changing policy or live generator state. Their apply functions are internal
+commit operations for a caller that has already validated every component.
+Existing restore entry points retain their contracts. Preparation alone is not
+a complete transaction: the caller still must verify its robot profile,
+immutable references, source/runtime identity, oracle and runner state before
+coordinating a commit. Interruption during commit and CUDA application failures
+have not been qualified.
+
+A private render-off no-data diagnostic reproduced25actual Panda controller
+steps in a fresh process, including observation/contact/controller/RNG hashes.
+The diagnostic uses the pinned robotics source with local CPU dependencies;
+it is not certified Kaggle execution, an authenticated study bank or task
+competence evidence. Full robot admission and continuation qualification remain
+required. No study authorization, V5 threshold or original evidence changes.
