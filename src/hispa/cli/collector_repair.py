@@ -13,7 +13,9 @@ from hispa.repair.artifacts import audit_handoff
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("protocol", "banks", "handoff"))
+    parser.add_argument(
+        "command", choices=("protocol", "banks", "handoff", "preflight")
+    )
     parser.add_argument("--protocol", type=Path, required=True)
     parser.add_argument("--input", type=Path)
     parser.add_argument("--forbidden-lineages", type=Path)
@@ -21,6 +23,7 @@ def main(argv=None):
     parser.add_argument("--binding", type=Path)
     parser.add_argument("--predecessor-hash")
     parser.add_argument("--require-frozen", action="store_true")
+    parser.add_argument("--root", type=Path, default=Path.cwd())
     args = parser.parse_args(argv)
     try:
         p = load_protocol(args.protocol, frozen=args.require_frozen)
@@ -50,6 +53,12 @@ def main(argv=None):
                 predecessor=args.predecessor_hash,
             )
             result["verified_stage"] = receipt["stage"]
+        if args.command == "preflight":
+            from hispa.repair.preflight import preflight_stage
+
+            if args.stage is None:
+                parser.error("preflight requires --stage")
+            result = preflight_stage(args.root, args.protocol, args.stage)
         result.update({"scientific_evidence": False, "successor_authorized": False})
     except Exception as error:
         emit_cli_result(

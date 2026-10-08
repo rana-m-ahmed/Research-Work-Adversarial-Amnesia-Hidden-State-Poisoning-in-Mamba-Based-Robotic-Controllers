@@ -25,7 +25,24 @@ study approval. No new dataset or training run has been executed.
   boundary preserves optimizer/RNG for the new corpus phase; ordinary resume
   cannot skip, restart or mutate that boundary. Completed phases are preserved.
 * Complete snapshot coverage checks and declared-tolerance replay comparisons.
-  These validate an exporter contract; they are not a pinned physical exporter.
+  These validate an exporter contract; robot-wide restoration is not qualified.
+* A real MuJoCo3.2.3 integration exporter/reader preserves controls, external
+  forces, mocap, activation, equality state, userdata and solver warmstart.
+  Exact model/data pairing, compiled numerical model/options, source/runtime
+  identities and checksum are checked. Scratch dynamics must be finite and
+  warning-free before the destination is changed. Plugins and custom callbacks
+  are rejected. Forward rebuilds derived quantities, then integration history is
+  reapplied; observations are not updated by this reader.
+* Lossless finite numerical serialization, actual recurrent tensor recovery,
+  complete local RNG recovery and exhaustive numerical-object attribute tools.
+  Objects, interpolators or callbacks without an exporter are rejected. Generic
+  caller-declared references are not a qualified Panda controller profile.
+* A separate actual-motion privileged oracle with pure action proposals.
+  Only ordered executed transitions change phase. It requires measured finger
+  aperture before advancing open/reopen, consecutive physical grasp contact
+  before lift, and a declared close-attempt cap before reopen/re-align. Its
+  geometry, aperture and timing values require prospective physical review;
+  fixture values are not experiment defaults or acceptance evidence.
 * Fixed complete-bank assessments: expert20/20, stress20/24 plus3/4 each stratum,
   confirmation962/1000 and qualification45/50. No synthetic gate approval.
 * Exclusive evaluation claims and immutable exact-predecessor handoff receipts.
@@ -34,6 +51,10 @@ study approval. No new dataset or training run has been executed.
 * Deterministic development-only checkpoint selection, complete A/B result
   coverage, fixed tie breakers and rejection of confirmation scores as inputs.
 * Read-only CLI and reproducible local no-data QA notebook.
+  The new preflight command requires a frozen committed protocol, independently
+  committed stage/release approval, clean source lineage and live pinned runtime
+  payload before any private payload access. It explicitly does not authorize
+  execution: verified predecessor custody and sealed consumption remain required.
 
 Candidate C remains disabled because no exact change/trigger was prospectively
 defined. The draft implements A and B's common training mechanics. This is four
@@ -43,8 +64,9 @@ an explicitly reviewed envelope revision before any study run.
 
 ## Remaining before a governed experiment
 
-1. Implement and qualify the real pinned-runtime snapshot exporter/restore
-   reader, including integration/control/warmstart, controller integrators/goals,
+1. Integrate and qualify the robot-wide pinned-runtime snapshot exporter/restore
+   reader. The integration/control/warmstart and numerical/recurrent/RNG tools
+   are implemented, but the controller adapter still must cover integrators/goals,
    gripper accumulator, observations/cache, RNG, wrapper time, recurrent tensors
    and expert phase/counters/lift target. Fresh-process/device/session traces
    must pass before an execution-ready claim.
@@ -56,7 +78,8 @@ an explicitly reviewed envelope revision before any study run.
    logging, preassigned roles, phase-specific physical quality rules, and the
    shared versioned corpora consumed at the tested B boundary. B training cannot
    silently switch data through the same-phase resume entry point.
-4. Implement governed stage executors, physical telemetry/contact sidecars,
+4. Complete governed stage executors after their implemented read-only preflight,
+   physical telemetry/contact sidecars,
    authenticated development assessment readers and sealed-bank runtime execution.
    No CLI currently launches training, confirmation or qualification.
 5. Benchmark100updates and rollout costs, freeze the typed specification fields
@@ -87,6 +110,19 @@ pending fields and cannot grant study execution or any V5 successor gate.
 All private experiment payloads, checkpoints, raw observations/state/XML and
 credentials remain outside Git. Only allowlisted public summaries and reviewed
 receipts can eventually be committed. Session-local URLs are not durable custody.
+
+## Real MuJoCo mechanical QA
+
+In an isolated environment with `mujoco==3.2.3`, execute
+`python scripts/qa_collector_repair_mujoco.py`. It needs no research data, GPU,
+credentials or approval and writes only temporary mechanical fixture states.
+It checks a50step continuation against a fresh process, all integration fields,
+checksum contradictions, incompatible model/data pairs, changed compiled options,
+hidden callbacks and finite-input/nonfinite-dynamics rejection. This is CPU
+mechanical QA, not Panda, CUDA, cross-session Kaggle or gate qualification.
+`python -m hispa.cli.collector_repair preflight --protocol <committed-frozen-file>
+--root <clean-repository> --stage <stage>` remains blocked by the current draft.
+Do not attach data or launch training to work around that result.
 
 ## Freeze and predecessor ordering
 
