@@ -1,0 +1,106 @@
+# Separate collector repair implementation
+
+Status: IMPLEMENTATION_DRAFT. Original V5 C2 run 20261007T034826Z remains a final
+FAIL. No C3 approval. This directory is a new prospective study envelope, not an
+amendment of V5's locked scientific contracts.
+
+The reviewed Revision 2 plan is being implemented in separate `hispa.repair`
+components. Implementation permission authorizes software work; it does not
+create scientific evidence, release certification or independently committed
+study approval. No new dataset or training run has been executed.
+
+## Implemented components
+
+* Exact protocol envelope, typed freeze validation and independent committed
+  stage-approval bindings. Empty placeholders cannot authorize execution.
+* Explicit generated feature order and train-only episode loading. HDF ancestor
+  external/soft links are rejected. Held-out values are never traversed.
+* Bank population, lineage, seed, state-hash and stress-stratum isolation.
+* Whole-episode BC-RNN updates with valid-timestep masking, component losses,
+  component gradient norms, arm translation/rotation errors and grip errors.
+* Immutable update checkpoints with model, optimizer, all RNG states, sampler,
+  configuration/corpus identities and complete metric/selection input history.
+  Exact-phase continuation rejects changed corpus, stale checkpoints, finalized
+  outputs and incorrect configuration. A separately hash-bound B update3000
+  boundary preserves optimizer/RNG for the new corpus phase; ordinary resume
+  cannot skip, restart or mutate that boundary. Completed phases are preserved.
+* Complete snapshot coverage checks and declared-tolerance replay comparisons.
+  These validate an exporter contract; they are not a pinned physical exporter.
+* Fixed complete-bank assessments: expert20/20, stress20/24 plus3/4 each stratum,
+  confirmation962/1000 and qualification45/50. No synthetic gate approval.
+* Exclusive evaluation claims and immutable exact-predecessor handoff receipts.
+  Read-only remote-byte verification detects ZIP expansion, changed nested
+  predecessor receipts and extra/missing files. No automatic scientific rerun.
+* Deterministic development-only checkpoint selection, complete A/B result
+  coverage, fixed tie breakers and rejection of confirmation scores as inputs.
+* Read-only CLI and reproducible local no-data QA notebook.
+
+Candidate C remains disabled because no exact change/trigger was prospectively
+defined. The draft implements A and B's common training mechanics. This is four
+possible training runs, not six obligatory runs. Proposed selection cap is800
+nominal rollouts (2configs x2seeds x5checkpoints x40states). Enabling C requires
+an explicitly reviewed envelope revision before any study run.
+
+## Remaining before a governed experiment
+
+1. Implement and qualify the real pinned-runtime snapshot exporter/restore
+   reader, including integration/control/warmstart, controller integrators/goals,
+   gripper accumulator, observations/cache, RNG, wrapper time, recurrent tensors
+   and expert phase/counters/lift target. Fresh-process/device/session traces
+   must pass before an execution-ready claim.
+2. Complete effective model/controller audit, sequential historical replay,
+   physical expert20/20 smoke and actual-motion mixed-control oracle checks.
+   Compact qpos/qvel state is insufficient. Physical tolerances and stress
+   ranges need measured justification; null draft fields remain intentional.
+3. Implement bounded physical nominal/DAgger corpus collection, all-attempt
+   logging, preassigned roles, phase-specific physical quality rules, and the
+   shared versioned corpora consumed at the tested B boundary. B training cannot
+   silently switch data through the same-phase resume entry point.
+4. Implement governed stage executors, physical telemetry/contact sidecars,
+   authenticated development assessment readers and sealed-bank runtime execution.
+   No CLI currently launches training, confirmation or qualification.
+5. Benchmark100updates and rollout costs, freeze the typed specification fields
+   and runtime/configuration envelope, independently review, certify required
+   execution source, and commit separate stage authorizations before cloud work.
+6. Qualify cross-session CUDA resume equivalence and cloud custody/transport.
+   CPU fixture success does not establish pinned GPU/runtime equivalence.
+
+The current implementation is deliberately not advertised as a complete pilot
+workflow. Existing V5 launchers, schemas, evidence, approvals and FAIL guards
+remain unchanged. No repair notebook is a substitute for the old C2 result.
+
+## Portable verification
+
+Run from `D:\research-work\hispa-robotics-v3` with the project installed:
+
+```text
+python -m hispa.cli.collector_repair protocol --protocol protocol/collector-repair/repair-20261008-protocol.json
+pytest -q tests/repair --basetemp <new-private-directory>
+python scripts/generate_collector_repair_qa_notebook.py
+python -m hispa.cli.validate_repository
+pytest -q --basetemp <new-private-directory>
+git diff --check
+```
+
+`--require-frozen` must currently fail. An implementation QA result may report
+pending fields and cannot grant study execution or any V5 successor gate.
+All private experiment payloads, checkpoints, raw observations/state/XML and
+credentials remain outside Git. Only allowlisted public summaries and reviewed
+receipts can eventually be committed. Session-local URLs are not durable custody.
+
+## Freeze and predecessor ordering
+
+The frozen protocol contains prospective declarations, not future result hashes.
+Expert acceptance, oracle behavior and the historical fallback are specified
+before diagnostic execution. Their measured validation receipts arrive in the
+stage handoffs and are required by successor readers; they must not be invented
+to freeze the protocol. This avoids a cycle in which expert QA needs a frozen
+protocol that already requires the expert QA result.
+
+The source version's draft is never rewritten with its own Git SHA. After
+implementation review, the frozen protocol copy belongs under
+`governance/repair/<study_id>/protocol.json`, with separate approval files. Its
+source SHA names the independently approved execution commit; the following
+governance-only commits can bind it without a self-referential source hash.
+The authority reader rejects non-governance changes after that execution commit.
+Actual source/runtime attestation remains a prerequisite for governed execution.

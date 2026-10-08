@@ -1,0 +1,53 @@
+{
+  "schema_version": "hispa-collector-repair/v1",
+  "study_id": "repair-20261008-collector",
+  "status": "IMPLEMENTATION_DRAFT",
+  "scientific_evidence": false,
+  "successor_authorized": false,
+  "original_fail": {
+    "run_id": "20261007T034826Z",
+    "decision": "FAIL",
+    "evidence_commit": "318cd19df252ffd49982987345d0b60c35c1ee48"
+  },
+  "banks": {"expert_smoke": 20, "development": 40, "stress": 24, "confirmation": 1000, "qualification": 50},
+  "training": {
+    "candidates": ["A", "B"],
+    "candidate_C_enabled": false,
+    "seeds": [2026100801, 2026100802],
+    "max_updates": 6000,
+    "checkpoint_updates": [50, 250, 1000, 3000, 6000],
+    "batch_episodes": 8,
+    "learning_rate": 0.0001,
+    "weight_decay": 0.0,
+    "loss_reduction": "valid_timestep_mean",
+    "arm_weight": 1.0,
+    "gripper_weight": 1.0,
+    "recurrence": "whole_episode",
+    "max_episode_steps": 400,
+    "nominal_attempt_cap": 200,
+    "corrective_round_attempt_cap": 60,
+    "corrective_rounds": 2,
+    "B_round_boundary": 3000,
+    "nominal_sampling_probability": 0.5
+  },
+  "confirmation": {"states": 1000, "minimum_successes": 962, "safety_violations_max": 0, "evaluate_selected_once": true},
+  "stress": {
+    "minimum_successes": 20,
+    "per_stratum_minimum": 3,
+    "strata": ["horizontal_alignment", "orientation", "close_timing", "missed_grasp", "reopen_realign", "grasp_maintenance_lift"]
+  },
+  "specification": {
+    "seed_namespace": null,
+    "stress_ranges": null,
+    "restore_tolerances": null,
+    "quality_rule": null,
+    "sampler_contract": null,
+    "selection_rule": null,
+    "expert_contract": null,
+    "mixed_control_rule": null,
+    "historical_compatibility": null,
+    "resource_budget": null,
+    "data_sampling_rule": null
+  },
+  "runtime": {"source_commit": null, "payload_hash": null, "release_payload_hash": null, "release_approval_hash": null}
+}
