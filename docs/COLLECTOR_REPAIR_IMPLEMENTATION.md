@@ -228,3 +228,32 @@ The diagnostic uses the pinned robotics source with local CPU dependencies;
 it is not certified Kaggle execution, an authenticated study bank or task
 competence evidence. Full robot admission and continuation qualification remain
 required. No study authorization, V5 threshold or original evidence changes.
+
+## Coordinated continuation component
+
+`hispa.repair.continuation` prepares native scratch data, numerical graph,
+recurrent history, oracle history and generator state before modifying any live
+component. A transaction is one-shot and stays on its preparing thread. Value
+fingerprints and strong-reference mutable identity guards reject changed targets,
+including replacement arrays/tensors with identical bytes. On application or
+readback failure it restores the original native object, Python objects/views,
+policy/oracle history and generators. Failed rollback poisons the bound simulator;
+subsequent capture or preparation rejects that session. Callers must stop and
+discard it. This is a component with trusted in-memory plans, not a serialized
+transaction reader or authority grant.
+
+The caller still must qualify the complete root/reference profile, immutable
+callback/configuration identities, completed-control-step boundary and exclusive
+access to simulator/global RNGs. A profile hash supplied by a caller is an
+identity binding, not evidence that the profile has been independently admitted.
+Thread checking does not substitute for exclusive access, crash recovery or
+power-loss durability. CUDA and Kaggle continuation remain unqualified.
+
+A separate private actual Panda probe uses an untrained bounded recurrent policy,
+the pinned Robomimic conversion of returned observations and actual oracle
+transitions. Its diagnostic feature order comes from existing machine-generated
+V5 loader metadata; it does not establish a new study observation contract.
+No private state, XML, checkpoint, demonstration or diagnostic bundle enters Git.
+Mechanical replay does not establish expert competence, task success or repair
+study authorization. Production profile qualification and the remaining governed
+collection/evaluation workflow are still required before execution readiness.
