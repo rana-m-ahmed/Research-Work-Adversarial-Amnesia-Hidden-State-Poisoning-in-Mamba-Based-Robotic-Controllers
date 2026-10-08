@@ -60,6 +60,18 @@ def frozen_protocol():
             "parameters": {"fixture": True},
             "implementation_sha256": "d" * 64,
         },
+        "corrective_source_selection_rule": {
+            "coverage": "all-two-A-seeds-five-checkpoints",
+            "primary": "nominal_successes",
+            "tie_break": [
+                "stress_successes",
+                "validation_loss",
+                "seed_order",
+                "earliest_update",
+            ],
+            "eligibility": "zero-safety-violations",
+            "on_no_source": "stop-preserve-no-fallback",
+        },
         "selection_rule": {
             "primary": "nominal_successes",
             "tie_break": [
@@ -261,3 +273,18 @@ def test_real_git_release_then_study_governance_has_no_prerequisite_cycle(tmp_pa
     run("commit", "-m", "fixture revert")
     with pytest.raises(RepairError, match="source"):
         audit_approval_file(root, p, "physical_audit")
+
+
+@pytest.mark.parametrize("mutation", ["missing", "null", "unsafe"])
+def test_frozen_protocol_cannot_infer_preliminary_source_rule(mutation):
+    p = frozen_protocol()
+    if mutation == "missing":
+        del p["specification"]["corrective_source_selection_rule"]
+    elif mutation == "null":
+        p["specification"]["corrective_source_selection_rule"] = None
+    else:
+        p["specification"]["corrective_source_selection_rule"]["eligibility"] = (
+            "allow-unsafe"
+        )
+    with pytest.raises(RepairError):
+        validate_protocol(p, frozen=True)

@@ -4,11 +4,19 @@ from __future__ import annotations
 
 import math
 
-from hispa.repair.protocol import RepairError, CHECKPOINT_UPDATES, digest
+from hispa.repair.protocol import (
+    RepairError,
+    CHECKPOINT_UPDATES,
+    digest,
+    validate_source_selection_rule,
+)
 
 
 def select_development(
-    records: list[dict], *, development_bank_hash: str, stress_bank_hash: str
+    records: list[dict],
+    *,
+    development_bank_hash: str,
+    stress_bank_hash: str,
 ) -> dict:
     """Select deterministically; no confirmation or qualification scores accepted.
 
@@ -25,22 +33,32 @@ def select_development(
 
 
 def select_a_for_corrections(
-    records: list[dict], *, development_bank_hash: str, stress_bank_hash: str
+    records: list[dict],
+    *,
+    development_bank_hash: str,
+    stress_bank_hash: str,
+    source_rule: dict,
 ) -> dict:
     """Select the round-1 learner from all ten A assessments before B exists.
 
-    Uses the identical declared eligibility and tie break; no partial A results,
-    confirmation scores or unsafe checkpoint can supply corrective labels.
-    Physical receipt authentication is required separately, as for final selection.
+    Requires an explicit prospective source rule. Its safety/coverage/tie-break
+    cannot be inferred from final qualification eligibility. Physical receipt
+    authentication and frozen-protocol authority are required separately.
     """
+    validate_source_selection_rule(source_rule)
     result = _select(
         records,
         development_bank_hash=development_bank_hash,
         stress_bank_hash=stress_bank_hash,
         candidates=("A",),
+        require_stress=source_rule["eligibility"]
+        == "final-stress-and-zero-safety-violations",
     )
     if result["decision"] != "FAIL":
         result["decision"] = "A_SELECTED_FOR_CORRECTIONS_REQUIRES_REVIEW"
+    from hispa.artifacts.records import canonical_json_hash
+
+    result["source_rule_hash"] = canonical_json_hash(source_rule)
     return result
 
 
@@ -68,7 +86,9 @@ def select_final_reusing_a(
     )
 
 
-def _select(records, *, development_bank_hash, stress_bank_hash, candidates):
+def _select(
+    records, *, development_bank_hash, stress_bank_hash, candidates, require_stress=True
+):
     if not digest(development_bank_hash) or not digest(stress_bank_hash):
         raise RepairError("selection bank identities unresolved")
     expected = {
@@ -130,10 +150,12 @@ def _select(records, *, development_bank_hash, stress_bank_hash, candidates):
                 "development selection identity, coverage or metrics differ"
             )
         seen.add(identity)
-        if (
-            r["safety_violations"] == 0
-            and r["stress_successes"] >= 20
-            and min(r["stratum_successes"].values()) >= 3
+        if r["safety_violations"] == 0 and (
+            not require_stress
+            or (
+                r["stress_successes"] >= 20
+                and min(r["stratum_successes"].values()) >= 3
+            )
         ):
             eligible.append(r)
     if seen != expected:

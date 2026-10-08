@@ -35,6 +35,25 @@ STAGES = (
 CHECKPOINT_UPDATES = [50, 250, 1000, 3000, 6000]
 
 
+def validate_source_selection_rule(rule: dict) -> None:
+    """Preliminary learner selection is distinct from final competence gates."""
+    if (
+        not isinstance(rule, dict)
+        or set(rule)
+        != {"coverage", "primary", "tie_break", "eligibility", "on_no_source"}
+        or (
+            rule["coverage"] != "all-two-A-seeds-five-checkpoints"
+            or rule["primary"] != "nominal_successes"
+            or rule["tie_break"]
+            != ["stress_successes", "validation_loss", "seed_order", "earliest_update"]
+            or rule["eligibility"]
+            not in {"zero-safety-violations", "final-stress-and-zero-safety-violations"}
+            or rule["on_no_source"] != "stop-preserve-no-fallback"
+        )
+    ):
+        raise RepairError("preliminary A source-selection rule is unresolved")
+
+
 def digest(value: str, length: int = 64) -> bool:
     return (
         isinstance(value, str)
@@ -122,6 +141,11 @@ def _complete_specification(spec: dict, strata: list[str]) -> None:
         ],
     }:
         raise RepairError("development selection rule differs")
+    source_selection = exact(
+        "corrective_source_selection_rule",
+        {"coverage", "primary", "tie_break", "eligibility", "on_no_source"},
+    )
+    validate_source_selection_rule(source_selection)
     expert = exact(
         "expert_contract", {"source_hash", "acceptance_rule", "grasp_metrics"}
     )
@@ -272,6 +296,7 @@ def validate_protocol(p: dict, *, frozen: bool = False) -> str:
         "quality_rule",
         "sampler_contract",
         "selection_rule",
+        "corrective_source_selection_rule",
         "expert_contract",
         "mixed_control_rule",
         "historical_compatibility",

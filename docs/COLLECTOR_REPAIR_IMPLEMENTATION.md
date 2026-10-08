@@ -167,7 +167,15 @@ All ten A checkpoints are assessed once:400 nominal and240 stress rollouts.
 All ten B checkpoints consume another400 nominal and240 stress rollouts.
 Final selection reuses the original A assessment payload with its exact hash;
 it does not rerun A or double the declared800/480 development budgets.
-Both precursor and final selection use the same eligibility and tie break.
+Precursor A selection requires a separate typed, prospectively frozen source
+rule; final stress eligibility is not silently applied to the learner whose
+weaknesses DAgger is intended to repair. Both declared choices require all ten
+A assessments, the fixed deterministic ranking and zero safety violations.
+The source rule must explicitly choose whether final stress eligibility also
+applies. No eligible source stops with preserved evidence and no implicit
+fallback. Final selection always retains20/24 and3/4 per stratum. The draft
+`corrective_source_selection_rule` remains null, so no study rule is approved
+by this implementation. Unsafe or incomplete A evidence cannot source labels.
 Authenticated physical assessment readers and governed executors are still
 required; this graph is an explicit input contract, not a ready scientific run.
 

@@ -43,6 +43,7 @@
     "quality_rule": null,
     "sampler_contract": null,
     "selection_rule": null,
+    "corrective_source_selection_rule": null,
     "expert_contract": null,
     "mixed_control_rule": null,
     "historical_compatibility": null,
