@@ -16,11 +16,64 @@ def select_development(
     Every planned run/checkpoint must be present; unsuccessful models cannot be
     silently dropped. One selected policy proceeds to separate confirmation.
     """
+    return _select(
+        records,
+        development_bank_hash=development_bank_hash,
+        stress_bank_hash=stress_bank_hash,
+        candidates=("A", "B"),
+    )
+
+
+def select_a_for_corrections(
+    records: list[dict], *, development_bank_hash: str, stress_bank_hash: str
+) -> dict:
+    """Select the round-1 learner from all ten A assessments before B exists.
+
+    Uses the identical declared eligibility and tie break; no partial A results,
+    confirmation scores or unsafe checkpoint can supply corrective labels.
+    Physical receipt authentication is required separately, as for final selection.
+    """
+    result = _select(
+        records,
+        development_bank_hash=development_bank_hash,
+        stress_bank_hash=stress_bank_hash,
+        candidates=("A",),
+    )
+    if result["decision"] != "FAIL":
+        result["decision"] = "A_SELECTED_FOR_CORRECTIONS_REQUIRES_REVIEW"
+    return result
+
+
+def select_final_reusing_a(
+    a_records: list[dict],
+    b_records: list[dict],
+    *,
+    expected_a_hash: str,
+    development_bank_hash: str,
+    stress_bank_hash: str,
+) -> dict:
+    """Reuse the original A assessments; only B consumes new rollout budget."""
+    from hispa.artifacts.records import canonical_json_hash
+
+    if not digest(expected_a_hash) or canonical_json_hash(a_records) != expected_a_hash:
+        raise RepairError("original A assessment payload differs")
+    if any(r.get("candidate") != "A" for r in a_records) or any(
+        r.get("candidate") != "B" for r in b_records
+    ):
+        raise RepairError("final selection assessment source differs")
+    return select_development(
+        a_records + b_records,
+        development_bank_hash=development_bank_hash,
+        stress_bank_hash=stress_bank_hash,
+    )
+
+
+def _select(records, *, development_bank_hash, stress_bank_hash, candidates):
     if not digest(development_bank_hash) or not digest(stress_bank_hash):
         raise RepairError("selection bank identities unresolved")
     expected = {
         (c, s, u)
-        for c in ("A", "B")
+        for c in candidates
         for s in (2026100801, 2026100802)
         for u in CHECKPOINT_UPDATES
     }

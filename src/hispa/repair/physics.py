@@ -32,6 +32,35 @@ FIELDS = (
 )
 
 
+def inactive_workspace(model):
+    """Pinned mjdata.h solver workspaces not initialized for these options.
+
+    This concerns transient MjData only, never model/package payload hashing.
+    Native state read by the active solver/integrator is always retained.
+    """
+    mj = _mujoco(model)
+    names = set()
+    if model.opt.solver != mj.mjtSolver.mjSOL_PGS:
+        names.update({"efc_AR", "efc_AR_colind", "efc_AR_rowadr", "efc_AR_rownnz"})
+    if not mj.mj_isSparse(model):
+        names.update(
+            {
+                "efc_J_colind",
+                "efc_J_rowadr",
+                "efc_J_rownnz",
+                "efc_J_rowsuper",
+                "efc_JT",
+                "efc_JT_colind",
+                "efc_JT_rowadr",
+                "efc_JT_rownnz",
+                "efc_JT_rowsuper",
+            }
+        )
+    if model.opt.integrator == mj.mjtIntegrator.mjINT_EULER:
+        names.update({"qDeriv", "qLU"})
+    return names
+
+
 def _mujoco(model):
     import mujoco
 
@@ -161,8 +190,9 @@ def restore_integration(
         if encode(getattr(scratch, name)) != snapshot["fields"][name]:
             raise RepairError("named integration field contradicts vector: " + name)
     mj.mj_forward(model, scratch)
+    inactive = inactive_workspace(model)
     for name in dir(scratch):
-        if name.startswith("_"):
+        if name.startswith("_") or name in inactive:
             continue
         value = getattr(scratch, name)
         if (

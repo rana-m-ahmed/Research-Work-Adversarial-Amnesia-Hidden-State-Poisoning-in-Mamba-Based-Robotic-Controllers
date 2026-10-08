@@ -66,7 +66,8 @@ an explicitly reviewed envelope revision before any study run.
 
 1. Integrate and qualify the robot-wide pinned-runtime snapshot exporter/restore
    reader. The integration/control/warmstart and numerical/recurrent/RNG tools
-   are implemented, but the controller adapter still must cover integrators/goals,
+   and the pinned dense Newton/Euler physics-cache reader are implemented, but
+   the controller adapter still must cover integrators/goals,
    gripper accumulator, observations/cache, RNG, wrapper time, recurrent tensors
    and expert phase/counters/lift target. Fresh-process/device/session traces
    must pass before an execution-ready claim.
@@ -140,3 +141,55 @@ source SHA names the independently approved execution commit; the following
 governance-only commits can bind it without a self-referential source hash.
 The authority reader rejects non-governance changes after that execution commit.
 Actual source/runtime attestation remains a prerequisite for governed execution.
+
+## Explicit two-round execution dependencies
+
+`python -m hispa.cli.collector_repair sequence --protocol
+protocol/collector-repair/repair-20261008-protocol.json` audits the draft and prints
+the read-only work-unit graph. It cannot launch or approve any stage.
+The coarse governance-stage names and original V5 authorization are unchanged.
+
+The work-unit order is physical audit → expert smoke → restoration → mixed
+control → nominal data → A training → A development selection → corrective
+round1 → B training through3000 → corrective round2 → B continuation through6000
+→ final development selection → confirmation → qualification.
+
+Round1 consumes the independently authenticated selected A checkpoint. Round2
+consumes update3000 from the first declared B seed. Both B seeds share each
+immutable corpus version and continue their own optimizer/RNG histories.
+The corrective states use fresh training lineages; evaluation banks cannot
+become corrective training examples. The work-unit records bind exact source,
+runtime, protocol, producer-record hashes and artifact hashes. A failed,
+incomplete, changed or cross-study producer cannot supply a successor input.
+Record validation is not private byte verification or custody authorization.
+
+All ten A checkpoints are assessed once:400 nominal and240 stress rollouts.
+All ten B checkpoints consume another400 nominal and240 stress rollouts.
+Final selection reuses the original A assessment payload with its exact hash;
+it does not rerun A or double the declared800/480 development budgets.
+Both precursor and final selection use the same eligibility and tie break.
+Authenticated physical assessment readers and governed executors are still
+required; this graph is an explicit input contract, not a ready scientific run.
+
+## Panda physics cache qualification boundary
+
+`python scripts/qa_collector_repair_cache.py` is a no-data mechanical fixture
+using the pinned Robosuite source and MuJoCo3.2.3. It preserves the evaluation
+seed, integration inputs, active numerical caches and contacts in scratch data,
+then checks50steps against a fresh process. The canonical exact XML exporter
+avoids the compiled XML writer's rounding. No opaque/native object deserialization
+is used. Invalid checksums, shapes, layouts, native indices, unsupported solver
+profiles and hidden callbacks must fail before live mutation.
+
+The reader accepts only dense Newton/Euler with optional state disabled. Inactive
+dual-solver, sparse-Jacobian, implicit-integrator and disabled-island workspaces
+are explicitly identified from the pinned headers; uninitialized allocator bytes
+are not trajectory state. This does not exclude any compiled model array or
+executable file from runtime hashing. The standalone integration finite-dynamics
+check similarly ignores only workspaces inactive under its compiled options.
+
+Local Windows loader accommodation and additional dependencies remain isolated
+outside Git. CPU physics-cache success does not qualify robot controller/buffer,
+observation/RNG/policy/oracle continuation, CUDA, Kaggle or task competence.
+The robot-wide snapshot integration remains required before any execution-ready
+claim, and the original V5 C2 FAIL remains final.

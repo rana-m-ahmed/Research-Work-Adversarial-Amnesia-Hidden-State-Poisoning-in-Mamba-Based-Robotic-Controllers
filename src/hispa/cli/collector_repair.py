@@ -14,7 +14,7 @@ from hispa.repair.artifacts import audit_handoff
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "command", choices=("protocol", "banks", "handoff", "preflight")
+        "command", choices=("protocol", "banks", "handoff", "preflight", "sequence")
     )
     parser.add_argument("--protocol", type=Path, required=True)
     parser.add_argument("--input", type=Path)
@@ -59,6 +59,10 @@ def main(argv=None):
             if args.stage is None:
                 parser.error("preflight requires --stage")
             result = preflight_stage(args.root, args.protocol, args.stage)
+        if args.command == "sequence":
+            from hispa.repair.workflow import execution_sequence
+
+            result["execution_sequence"] = execution_sequence()
         result.update({"scientific_evidence": False, "successor_authorized": False})
     except Exception as error:
         emit_cli_result(
