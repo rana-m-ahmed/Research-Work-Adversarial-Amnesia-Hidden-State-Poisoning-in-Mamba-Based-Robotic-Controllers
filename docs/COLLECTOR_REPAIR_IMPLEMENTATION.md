@@ -329,3 +329,27 @@ and durable telemetry publication remain required before scientific readiness.
 Restoring an earlier boundary does not grant permission to rerun a finalized
 evaluation or reset cumulative attempt budgets. The governed durable executor
 must prevent unauthorized rewind, repeated publication and duplicate bank use.
+
+
+## Bounded live callback semantics descriptor
+
+`hispa.repair.semantics` records Python callback code, source bytes, defaults,
+keyword defaults, annotations, metadata, exact closure values and named root
+links. It resolves direct module/global helper dependencies, including globals
+inside nested code objects. Strong object anchors additionally reject equal-byte
+callback replacement during a live session. Typed numerical constants, container
+cycles, aggregate byte limits, traversal depth and value counts fail closed.
+
+This descriptor is a mechanical building block, not an admission authority.
+Expected descriptors must come from the independent profile review; exporting
+the current process and accepting its own output does not approve that process.
+Named links describe relationships, not the linked object's full configuration
+or effective methods. Native symbols require separately verified runtime payloads.
+Bare modules, unresolved non-module attribute dependencies and unavailable-source
+callbacks are rejected. Numba dependencies are rejected before dispatcher
+inspection methods are invoked: exact dispatcher types do not prevent shadowed
+instance inspection methods from executing injected code. A trusted inspection
+provider remains required before production callbacks using Numba can be admitted.
+Full wrapper/controller methods, assets, XML construction and observation registry
+providers remain pending. These checks neither modify V5 evidence nor authorize
+another scientific evaluation.
