@@ -286,3 +286,46 @@ qualification and independently committed approval. Exact local CPU replay with
 an untrained policy and diagnostic historical loader keys does not establish
 expert competence, study authorization, CUDA equivalence or Kaggle readiness.
 Original V5 evidence and its final collector FAIL remain unchanged.
+
+
+## Owned completed-step runner and explicit stopping
+
+`hispa.repair.runner.EpisodeRunner` cooperatively serializes simulator and
+process-global RNG access across all repair owners. A process-wide active-owner
+check rejects same-thread cross-runner reentry; the creating thread owns all
+operations. Snapshot and restore are exposed only at completed boundaries.
+The runner binds the stop contract, simulator step count, policy history,
+oracle transition count and last transition hash before accepting a restore.
+A declared positive horizon stops execution even when the pinned wrapper forces
+`ignore_done=True`. Success and environment-done stopping are separate explicit
+boolean declarations; this component supplies no scientific defaults.
+
+Each observation advances learner recurrence once, including expert-controlled
+steps. A pure expert proposal labels the pre-action state; only executed motion
+advances oracle history. Transition sidecars retain full returned observations,
+selected learner output, expert label, executed action, physical signals,
+reward, stop reason and a hash chain. The policy still consumes only its exact
+generated 55-D keys. Full observation key order, shapes and dtypes must remain
+stable across a transition. No evaluator clipping or recurrent resets are added.
+
+Value fingerprints, mutable-object identities and native-pointer binding reject
+out-of-owner history changes, including equal-byte replacements. Every profile
+checker invocation must preserve those values and identities. An interrupted or
+failed transition after ownership begins poisons the session; the runner does
+not infer that an action did not execute or automatically retry it. Invalid
+pending restore boundaries fail before live mutation. Publication failures after
+an action still require durable ledger/custody recovery, which is not implemented
+by this in-memory component.
+
+Direct adapter or global RNG access outside the owner remains forbidden under
+the caller's qualified profile. The cooperative lock does not intercept external
+code. Effective immutable configuration, callback/closure identities, global
+observation registry, native clocks/assets, physical-signal semantics and the
+complete root/reference profile still require independent admission. Caller-
+supplied checkers and stop declarations are not approvals. Managed launchers,
+sealed-bank execution, corpus quality/partition rules, authenticated assessment
+and durable telemetry publication remain required before scientific readiness.
+
+Restoring an earlier boundary does not grant permission to rerun a finalized
+evaluation or reset cumulative attempt budgets. The governed durable executor
+must prevent unauthorized rewind, repeated publication and duplicate bank use.
