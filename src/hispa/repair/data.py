@@ -11,13 +11,14 @@ from hispa.repair.protocol import RepairError, digest
 from hispa.repair.training import validate_episodes
 
 
-def load_training_episodes(
+def _load_role_episodes(
     dataset: Path,
     manifest: dict,
     forbidden: set[str],
     *,
     expected_dataset_hash: str,
     expected_feature_schema_hash: str,
+    role: str,
 ) -> list[dict]:
     """Read only explicit approved train IDs, using a generated feature contract.
 
@@ -26,6 +27,10 @@ def load_training_episodes(
     """
     import h5py
 
+    if role not in {"train", "validation"}:
+        raise RepairError("unsupported corpus role")
+    schema_role = "training" if role == "train" else "validation"
+
     if set(manifest) != {
         "schema_version",
         "dataset_hash",
@@ -33,12 +38,11 @@ def load_training_episodes(
         "feature_schema_hash",
         "records",
     } or (
-        manifest["schema_version"] != "hispa-repair-training-data/v1"
+        manifest["schema_version"] != f"hispa-repair-{schema_role}-data/v1"
         or dataset.is_symlink()
         or not digest(manifest["dataset_hash"])
         or manifest["dataset_hash"] != expected_dataset_hash
         or manifest["feature_schema_hash"] != expected_feature_schema_hash
-        or sha256_file(dataset) != manifest["dataset_hash"]
         or sha256_file(dataset) != manifest["dataset_hash"]
         or canonical_json_hash(manifest["features"]) != manifest["feature_schema_hash"]
     ):
@@ -64,7 +68,8 @@ def load_training_episodes(
     paths = set()
     for r in records:
         if set(r) != {"trajectory_id", "lineage_id", "role", "corpus"} or (
-            r["role"] != "train"
+            r["role"] != role
+            or (role == "validation" and r["corpus"] != "nominal")
             or r["lineage_id"] in forbidden
             or r["lineage_id"] in seen
             or r["trajectory_id"] in paths
@@ -117,7 +122,37 @@ def load_training_episodes(
                 {k: r[k] for k in ("lineage_id", "role", "corpus")}
                 | {"observations": np.concatenate(arrays, axis=1), "actions": a}
             )
-    validate_episodes(episodes)
+    # Apply common numerical/support validation without changing returned roles.
+    # Validation trajectories remain isolated and are never returned as train.
+    validate_episodes([{**ep, "role": "train"} for ep in episodes])
     if sha256_file(dataset) != expected_dataset_hash:
         raise RepairError("dataset changed during role-isolated read")
     return episodes
+
+
+def load_training_episodes(
+    dataset, manifest, forbidden, *, expected_dataset_hash, expected_feature_schema_hash
+):
+    """Read only explicitly approved train lineages using trusted schema/bytes."""
+    return _load_role_episodes(
+        dataset,
+        manifest,
+        forbidden,
+        expected_dataset_hash=expected_dataset_hash,
+        expected_feature_schema_hash=expected_feature_schema_hash,
+        role="train",
+    )
+
+
+def load_validation_episodes(
+    dataset, manifest, forbidden, *, expected_dataset_hash, expected_feature_schema_hash
+):
+    """Read preassigned nominal validation only; never relabel as training."""
+    return _load_role_episodes(
+        dataset,
+        manifest,
+        forbidden,
+        expected_dataset_hash=expected_dataset_hash,
+        expected_feature_schema_hash=expected_feature_schema_hash,
+        role="validation",
+    )

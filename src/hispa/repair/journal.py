@@ -173,6 +173,7 @@ class JournalledEpisode:
                 "journal source/runtime/checkpoint/profile differs from live runner"
             )
         self.runner, self.limit = runner, record_limit
+        self.horizon = runner.contract.horizon
         self.owner = threading.get_ident()
         self.closed = False
         self.failed = False
@@ -183,21 +184,9 @@ class JournalledEpisode:
             path.is_symlink() for path in self.root.iterdir()
         ):
             raise RepairError("unsafe journal directory")
-        self.lock = (self.root / "owner.lock").open("a+b")
+        self.lock = (self.root / "owner.lock").open("a+b" if create else "r+b")
         try:
-            if self.lock.seek(0, 2) == 0:
-                self.lock.write(b"0")
-                self.lock.flush()
-                os.fsync(self.lock.fileno())
-            self.lock.seek(0)
-            if os.name == "nt":
-                import msvcrt
-
-                msvcrt.locking(self.lock.fileno(), msvcrt.LK_NBLCK, 1)
-            else:
-                import fcntl
-
-                fcntl.flock(self.lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            lock_file(self.lock, initialize=create)
         except BaseException:
             self.lock.close()
             self.closed = True
@@ -335,7 +324,7 @@ class JournalledEpisode:
             previous = canonical_json_hash(current)
             last = current
             count += 1
-            if count > self.runner.contract.horizon + 1:
+            if count > self.horizon + 1:
                 raise RepairError("journal exceeds declared horizon")
         if last is None:
             raise RepairError("initial boundary missing")
@@ -465,3 +454,92 @@ class JournalledEpisode:
 
     def __exit__(self, *args):
         self.close()
+
+
+def lock_file(handle, *, initialize=False):
+    """Nonblocking cooperative ownership of an existing private file handle."""
+    if handle.seek(0, 2) == 0:
+        if not initialize:
+            raise RepairError("existing ownership file is empty; preserve it")
+        handle.write(b"0")
+        handle.flush()
+        os.fsync(handle.fileno())
+    handle.seek(0)
+    if handle.read() != b"0":
+        raise RepairError("ownership file bytes differ; preserve them")
+    handle.seek(0)
+    if os.name == "nt":
+        import msvcrt
+
+        msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+    else:
+        import fcntl
+
+        fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+
+def audit_closed_episode(
+    root,
+    *,
+    repository,
+    binding,
+    contract,
+    record_limit,
+    expected_header_hash,
+    expected_boundary_hash,
+):
+    """Read-only completed journal audit; no receiver, action or authorization.
+
+    Externally verified header/tip protect the full chain. The cooperative lock
+    excludes a concurrent writer on this directory, not copies or other sessions.
+    Full snapshots are audited one at a time; only transitions are returned.
+    """
+    from hispa.repair.runner import StopContract
+
+    if (
+        type(contract) is not StopContract
+        or type(record_limit) is not int
+        or not 1024 <= record_limit <= MAX_RECORD_BYTES
+    ):
+        raise RepairError("explicit closed-journal stop/record budget required")
+    if not digest(expected_header_hash) or not digest(expected_boundary_hash):
+        raise RepairError("externally verified closed-journal header/tip required")
+    value = object.__new__(JournalledEpisode)
+    value.binding = _binding(binding)
+    if value.binding["stop_contract_hash"] != contract.hash:
+        raise RepairError("closed-journal stop contract differs")
+    value.root = private_root(Path(root), Path(repository))
+    value.limit, value.horizon = record_limit, contract.horizon
+    if (
+        not value.root.is_dir()
+        or value.root.is_symlink()
+        or (value.root / "owner.lock").is_symlink()
+    ):
+        raise RepairError("closed journal directory or owner is unsafe")
+    with (value.root / "owner.lock").open("r+b") as handle:
+        try:
+            lock_file(handle)
+        except BaseException as exc:
+            raise RepairError("closed journal is owned or lock unavailable") from exc
+        value._audit(expected_header_hash)
+        if not value.latest["terminal"] or value.latest_hash != expected_boundary_hash:
+            raise RepairError("completed journal terminal/tip differs")
+        initial = _read(value.root / "boundary-000000.json", record_limit)
+        records = [
+            _read(value.root / f"boundary-{index:06d}.json", record_limit)["transition"]
+            for index in range(1, value.count + 1)
+        ]
+        if value._file_stamps() != value.file_stamps:
+            raise RepairError("completed journal changed during read")
+        return {
+            "header_hash": value.header_hash,
+            "boundary_hash": value.latest_hash,
+            "initial_snapshot_hash": initial["snapshot_hash"],
+            "reset_hash": canonical_json_hash(initial["snapshot"]["cache"]),
+            "initial_oracle": initial["snapshot"]["oracle"],
+            "records": records,
+            "completed_steps": value.count,
+            "terminal": True,
+            "scientific_evidence": False,
+            "successor_authorized": False,
+        }

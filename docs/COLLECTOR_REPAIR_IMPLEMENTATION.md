@@ -393,3 +393,75 @@ qualified production profile must establish the true maximum record size and
 retention/resource budget. The journal does not approve its binding, filesystem,
 private state bank, runtime or scientific stage. Managed production launchers and
 independently approved physical qualification remain pending.
+
+
+## Bounded collection and shared corpus executor
+
+`hispa.repair.collection.CollectionExecutor` executes the exact preassigned
+attempt sequence: up to200 nominal attempts and up to60 in each of two corrective
+rounds. Nominal roles are fixed before outcomes and must support the proposed
+140-train/30-validation target. Inadequate usable counts produce INCOMPLETE;
+they do not enlarge the attempt cap. Each corrective plan declares its minimum
+usable train count and covers the six registered strata. The actual physical
+ranges and sampler still require prospective measured approval.
+
+The plan binds independent prerequisite hashes for physical/expert/restore/mixed
+control, sampler and role partition, plus source/runtime/checkpoint/profile,
+features, explicit horizon, physical height criterion and storage review. These
+fields and the externally verified plan hash are caller obligations, not approvals
+issued by this mechanical component. `binding.run_id` is the logical collection
+run shared across nominal/round1/round2; kind, plan hash, lineage and index distinguish
+attempts and phases. Managed governed launchers must perform authenticated
+preflight, prerequisite custody and production profile admission before private
+factory/reset access. No existing V5 stage authorization is changed.
+
+A write-once attempt claim precedes factory/reset invocation. The owned runner
+and journal preserve every completed step. Nominal actions execute the expert;
+corrective actions execute the fixed learner while recording expert labels at
+those actual learner-visited observations. The learner consumes every observation
+without periodic resets. Observation/action alignment, generated feature widths,
+phase-specific gripper labels and equality of the selected/executed action are
+verified before corpus export. Nominal expert failures are retained and excluded.
+Corrective learner failure is reported separately; finite valid expert supervision
+at those states is not relabelled as a successful expert demonstration.
+
+A policy-independent full physics-cache hash detects repeated native resets;
+the complete continuation hash additionally binds recurrent/controller/RNG state.
+Preassigned seeds, lineages and both state hashes must be disjoint from excluded
+banks and all predecessor attempts, including rejected ones. These exact hashes
+are deduplication mechanics, not proof of statistical independence or equivalence
+to an unavailable historical snapshot. Qualified reset generation and ancestry
+provenance remain necessary.
+
+One cooperative kernel lock owns the local collection. Interrupted motion or
+publication cannot silently repeat or replace an attempt. Exact externally
+verified ledger/header/latest-boundary hashes permit completed-step recovery;
+completed terminal journals can be finalized read-only without another receiver
+or action. A factory failure before a journal exists preserves its claim and
+requires explicit adjudication; this component cannot guess that retrying is safe.
+Corrupted/missing ownership files are preserved and rejected by read-only audit.
+
+Under the separately reviewed sole-writer filesystem contract, prefix file
+identities/metadata and predecessor metadata are checked during ownership. Full
+journal byte-chain audit occurs on collection reopen and export/custody, rather
+than rereading all earlier full snapshots before every new attempt. Metadata
+checks do not protect against adversarial historical rewrites with backdated
+metadata. They do not enforce global bank consumption across directory copies.
+
+Exports use a fresh private destination and preserve partial exports. They emit
+one shared HDF5, role-specific train/validation manifests and a corpus receipt.
+Both successor readers are exercised before the receipt is written. Round1 and
+round2 include the exact accepted predecessor train corpus plus newly accepted
+corrective episodes; both B seeds receive the same version. Preassigned nominal
+validation lineages remain unchanged and cannot enter corrective generation or
+training. HDF5 object timestamps are disabled at every level so a byte-preserving
+re-export does not change phase input identity solely because wall time advanced.
+A valid INCOMPLETE receipt blocks corrective progression; stage executors must
+also verify COMPLETE and independent custody before training. Export retries do
+not repeat physical collection or change attempt budgets.
+
+This component does not supply scientific stage authority, a complete admitted
+production factory, CUDA/Kaggle qualification, global sealed-bank consumption or
+remote storage. The source, measured physical specification, sampler/ranges,
+resource/retention budgets and managed launchers still require completion and
+independent review before a new governed study can run.
