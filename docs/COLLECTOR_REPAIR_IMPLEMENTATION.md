@@ -257,3 +257,32 @@ No private state, XML, checkpoint, demonstration or diagnostic bundle enters Git
 Mechanical replay does not establish expert competence, task success or repair
 study authorization. Production profile qualification and the remaining governed
 collection/evaluation workflow are still required before execution readiness.
+
+## Fresh receiver setup without a warm-up action
+
+`hispa.repair.receiver.prepare_receiver` prepares the fields required by the
+strict numerical reader when a fresh actual Robomimic/Robosuite adapter receives
+a snapshot from a completed action. It supports only the pinned single-Panda
+Lift controller classes at an untouched reset, with fresh recurrent/oracle
+history. It derives the pinned action-scaling arithmetic, initializes overwritten
+arm torque and gripper velocity outputs, materializes the composite action cache
+with the same output-array aliases, and expands the pristine one-element Panda
+gripper accumulator to the broadcast-equivalent two-element zero vector. It
+performs no action, controller invocation, simulator step/forward/reset or random draw.
+
+Preparation leaves live fields untouched. Commit checks thread, original native
+object and mutable identities, numerical history and intended-operation hashes.
+It verifies unchanged physical/cache, RNG, recurrent and oracle state. Partial
+application, interruption or readback failure restores original objects, mapping
+contents and accumulator shape; failed rollback poisons the session. The existing
+strict graph reader is unchanged. Setup must occur under the caller's exclusive
+access, before applying the preserved snapshot. This is neither an episode reset
+nor a way to initialize an already-used receiver.
+
+The component is not an admitted production factory. Effective configuration,
+callback/closure dependencies, assets, observation registry, complete root/reference
+profile, control-step ownership and explicit horizon stopping still require
+qualification and independently committed approval. Exact local CPU replay with
+an untrained policy and diagnostic historical loader keys does not establish
+expert competence, study authorization, CUDA equivalence or Kaggle readiness.
+Original V5 evidence and its final collector FAIL remain unchanged.
