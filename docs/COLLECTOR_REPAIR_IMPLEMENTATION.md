@@ -465,3 +465,41 @@ production factory, CUDA/Kaggle qualification, global sealed-bank consumption or
 remote storage. The source, measured physical specification, sampler/ranges,
 resource/retention budgets and managed launchers still require completion and
 independent review before a new governed study can run.
+
+
+## Shared remote evaluation reservation
+
+`hispa.repair.reservations.RemoteReservations` supplies the remote consumption
+mechanism for development, stress, confirmation and qualification. Before any
+private bank/checkpoint reader or receiver factory, a governed stage must verify
+its frozen study, independent approval, exact runtime/source, predecessor custody
+and admitted profile, then reserve against the preflight's exact remote main head.
+The identity contains public hashes only; private inputs remain outside Git.
+This mechanism does not inspect approvals or authorize a stage on its own.
+
+Confirmation and qualification claim keys bind the study, role and bank regardless
+of checkpoint, run or session. Development/stress also bind the checkpoint, so
+all predeclared candidates can be evaluated. The governed executor must enforce
+candidate coverage and exact bank provenance; arbitrary bank hash substitution
+cannot be prevented by the reservation mechanism alone. Expert/restore/mixed
+control work units require their separate declared execution contracts.
+
+A normal fast-forward push publishes exactly one public claim under the study's
+governance prefix before private access. Git plumbing leaves the local main,
+working tree and normal index untouched. A moved remote or competing claim stops
+execution. Complete reachable main history is required, and a deleted claim
+remains consumed. Remote main must remain the authoritative, protected,
+append-only history; force rewrites or a replacement remote are outside this
+mechanism's trust contract.
+
+A push error has uncertain outcome. Preserve the exact identity and diagnostics;
+use read-only `recover` to check remote bytes. Recovery cannot authorize a new or
+continued evaluation. Claims are never retried automatically, even after a crash
+before private access. After publication, the stage must fast-forward its local
+main and repeat authenticated preflight on the governance-only descendant before
+opening private inputs. Independent adjudication remains necessary for an
+interrupted evaluation. No real repair-study claim has been published by QA.
+
+These mechanics are tested with real isolated Git remotes, concurrent sessions,
+lost push responses, checkpoint changes, deleted claims and dirty checkouts.
+Managed stage integration and target Kaggle qualification remain pending.
