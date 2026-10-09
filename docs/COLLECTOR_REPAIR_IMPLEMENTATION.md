@@ -353,3 +353,43 @@ provider remains required before production callbacks using Numba can be admitte
 Full wrapper/controller methods, assets, XML construction and observation registry
 providers remain pending. These checks neither modify V5 evidence nor authorize
 another scientific evaluation.
+
+
+## Durable completed-step recovery
+
+`hispa.repair.journal.JournalledEpisode` binds a private episode to its live
+source, runtime, policy checkpoint, profile and explicit stop contract. An
+exclusive kernel file lock permits one cooperating writer. The immutable header
+binds the initial snapshot; each completed boundary binds its predecessor,
+action intent, complete transition and full continuation snapshot. Files remain
+outside Git and are published exclusively with file fsync. POSIX directory fsync
+also records entries; Windows power-loss durability is not claimed.
+
+The action intent is persisted before invoking the owned runner. The completed
+snapshot is persisted after the action and telemetry return. Any interrupted
+motion or publication poisons the owner. An unmatched intent prevents automatic
+recovery: the action may have executed and must not be repeated by inference.
+Completed boundaries remain available for independent custody/adjudication.
+Recovery requires a fresh receiver plus externally verified header and latest
+boundary hashes. It audits the complete chain before restoring the latest
+boundary. Finalized episodes cannot resume; an earlier checkpoint cannot reset
+progress or authorize another bank evaluation.
+
+The component requires a separately reviewed sole-writer filesystem contract,
+identified by `storage_review_hash`. During an owned run it checks all file
+identities/metadata, the header and latest boundary; it does not claim protection
+against an adversary rewriting historical bytes and backdating metadata. Full
+chain audit is mandatory on recovery and before custody publication. This avoids
+quadratic reads of every historical full snapshot on each control step. Kernel
+locking does not enforce global bank consumption across copied directories or
+across Kaggle sessions; the governed executor and durable remote custody must
+supply those protections. Loss of an uncommitted Kaggle session is not recoverable
+from local file fsync alone.
+
+An explicit record-size budget, conservative continuation-growth preflight and
+free-space check reject predictable storage failures before action. Unexpected
+layout growth still produces an uncertain outcome requiring adjudication; the
+qualified production profile must establish the true maximum record size and
+retention/resource budget. The journal does not approve its binding, filesystem,
+private state bank, runtime or scientific stage. Managed production launchers and
+independently approved physical qualification remain pending.
