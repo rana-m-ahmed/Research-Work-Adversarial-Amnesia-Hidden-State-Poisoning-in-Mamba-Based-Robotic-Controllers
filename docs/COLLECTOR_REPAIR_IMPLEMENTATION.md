@@ -587,3 +587,34 @@ episodes, and bounded read-only assessment of those remotely retained episodes.
 No private file may be removed on an unverified or uncertain upload. Scientific
 workers cannot receive transport credentials. Full snapshots remain mandatory.
 This draft component grants no scientific or successor authorization.
+
+
+### Closed-episode transport and streamed assessment (draft)
+
+`closed_bundle.pack_closed_episode` accepts only externally bound, terminal,
+full-chain-audited journals. Its `.bin` transport begins with a custom opaque
+prefix, followed by a bounded gzip stream; it does not use ZIP/TAR extraction.
+The manifest inventories every original wire file, including the owner lock,
+initial/full boundaries and intents. Restoration validates the external receipt,
+whole payload hash and metadata before creating a fresh private directory, streams
+bounded file writes, verifies each original SHA256 and reruns the existing closed
+header/tip audit. Existing files and partial publications are never replaced.
+An interrupted extraction is preserved and does not produce a verified result.
+The bundle component neither uploads nor deletes a file.
+
+`assessment.audit_streamed_assessment` validates the full ordered bank and an
+externally authenticated custody catalog before invoking its provider. The
+provider yields exactly one privately restored episode at a time and must bind
+the reviewed bundle receipt, remote receipt and public evidence commit. Existing
+assessment derivation is shared, and complete-bank counts/hashes remain unchanged.
+An invalid catalog, changed delivery or interruption emits no assessment decision.
+The interface cannot make an arbitrary callback trustworthy: the governed
+transport supervisor must independently verify actual remote bytes and the public
+commit before supplying it. Catalog hashes and synthetic provider tests alone are
+not cloud verification or transitive custody completion.
+
+Production integration still requires a measured admission budget before motion,
+one-create/read-only recovery, verified private upload and public-receipt commit
+barriers, then safe release of only the verified closed local episode. No source
+component here releases a journal or authorizes a scientific successor. The
+original V5 C2 record is unchanged.

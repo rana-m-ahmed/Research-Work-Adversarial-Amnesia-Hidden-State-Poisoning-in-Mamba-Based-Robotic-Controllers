@@ -374,29 +374,40 @@ def audit_journal_assessment(
         p.is_symlink() or not p.is_dir() for p in root.iterdir()
     ):
         raise RepairError("assessment has missing, extra or unsafe journal directories")
-    rows = []
-    for entry, registered in zip(plan["episodes"], population, strict=True):
-        binding = {
-            **plan["binding"],
-            "bank_hash": plan["bank_hash"],
-            "lineage_id": entry["lineage_id"],
-            "role": plan["role"],
-            "checkpoint_hash": plan["checkpoint_hash"],
-            "stop_contract_hash": contract.hash,
-            "profile_hash": plan["profile_hash"],
-            "storage_review_hash": plan["storage_review_hash"],
-        }
-        audit = audit_closed_episode(
-            root / entry["lineage_id"],
-            repository=repository,
-            binding=binding,
-            contract=contract,
-            record_limit=plan["record_limit"],
-            record_codec=plan.get("record_codec", JSON_CODEC),
-            expected_header_hash=entry["header_hash"],
-            expected_boundary_hash=entry["boundary_hash"],
+    rows = [
+        _read_row(
+            root / entry["lineage_id"], repository, plan, entry, registered, contract
         )
-        rows.append(_episode_result(plan, entry, registered, audit, contract))
+        for entry, registered in zip(plan["episodes"], population, strict=True)
+    ]
+    return _receipt(plan, expected_plan_hash, population, rows)
+
+
+def _read_row(root, repository, plan, entry, registered, contract):
+    binding = {
+        **plan["binding"],
+        "bank_hash": plan["bank_hash"],
+        "lineage_id": entry["lineage_id"],
+        "role": plan["role"],
+        "checkpoint_hash": plan["checkpoint_hash"],
+        "stop_contract_hash": contract.hash,
+        "profile_hash": plan["profile_hash"],
+        "storage_review_hash": plan["storage_review_hash"],
+    }
+    audit = audit_closed_episode(
+        root,
+        repository=repository,
+        binding=binding,
+        contract=contract,
+        record_limit=plan["record_limit"],
+        record_codec=plan.get("record_codec", JSON_CODEC),
+        expected_header_hash=entry["header_hash"],
+        expected_boundary_hash=entry["boundary_hash"],
+    )
+    return _episode_result(plan, entry, registered, audit, contract)
+
+
+def _receipt(plan, expected_plan_hash, population, rows):
     assessment = assess_bank(
         rows,
         [r["lineage_id"] for r in population],
@@ -417,3 +428,93 @@ def audit_journal_assessment(
         "scientific_evidence": False,
         "successor_authorized": False,
     }
+
+
+def audit_streamed_assessment(
+    *,
+    repository,
+    plan,
+    expected_plan_hash,
+    protocol,
+    banks,
+    forbidden_lineages,
+    custody_catalog,
+    expected_custody_hash,
+    provider,
+):
+    """One closed episode at a time, using an externally authenticated custodian.
+
+    Provider must verify the remote receipt/commit and restore exact bundle bytes
+    before yielding. This interface cannot confer that trust on an arbitrary
+    callback. It invokes no runner, policy, reset or action; it grants no authority.
+    """
+    plan, protocol, banks = deepcopy(plan), deepcopy(protocol), deepcopy(banks)
+    contract, population = validate_assessment_plan(
+        plan,
+        expected_hash=expected_plan_hash,
+        protocol=protocol,
+        banks=banks,
+        forbidden_lineages=set(forbidden_lineages),
+    )
+    catalog = deepcopy(custody_catalog)
+    if (
+        type(catalog) is not dict
+        or set(catalog) != {"schema_version", "assessment_plan_hash", "entries"}
+        or catalog["schema_version"] != "hispa-repair-closed-custody-catalog/v1"
+        or catalog["assessment_plan_hash"] != expected_plan_hash
+        or not digest(expected_custody_hash)
+        or canonical_json_hash(catalog) != expected_custody_hash
+        or not callable(provider)
+    ):
+        raise RepairError("externally authenticated streamed custody catalog differs")
+    entries = catalog["entries"]
+    if type(entries) is not list or len(entries) != len(population):
+        raise RepairError("streamed custody lacks complete bank population")
+    for entry, custody in zip(plan["episodes"], entries, strict=True):
+        if (
+            type(custody) is not dict
+            or set(custody)
+            != {
+                "lineage_id",
+                "bundle_receipt_hash",
+                "remote_receipt_hash",
+                "evidence_commit",
+            }
+            or custody["lineage_id"] != entry["lineage_id"]
+            or not digest(custody["bundle_receipt_hash"])
+            or not digest(custody["remote_receipt_hash"])
+            or not digest(custody["evidence_commit"], 40)
+        ):
+            raise RepairError("streamed custody lineage/receipt/commit binding differs")
+    rows = []
+    for entry, registered, custody in zip(
+        plan["episodes"], population, entries, strict=True
+    ):
+        with provider(deepcopy(entry), deepcopy(custody)) as delivery:
+            if (
+                type(delivery) is not dict
+                or set(delivery)
+                != {
+                    "root",
+                    "bundle_receipt_hash",
+                    "remote_receipt_hash",
+                    "evidence_commit",
+                }
+                or any(
+                    delivery[k] != custody[k]
+                    for k in (
+                        "bundle_receipt_hash",
+                        "remote_receipt_hash",
+                        "evidence_commit",
+                    )
+                )
+            ):
+                raise RepairError(
+                    "streamed provider returned different authenticated custody"
+                )
+            root = private_root(Path(delivery["root"]), Path(repository))
+            rows.append(_read_row(root, repository, plan, entry, registered, contract))
+    receipt = _receipt(plan, expected_plan_hash, population, rows)
+    receipt["schema_version"] = "hispa-repair-streamed-assessment-receipt/v1"
+    receipt["custody_catalog_hash"] = expected_custody_hash
+    return receipt

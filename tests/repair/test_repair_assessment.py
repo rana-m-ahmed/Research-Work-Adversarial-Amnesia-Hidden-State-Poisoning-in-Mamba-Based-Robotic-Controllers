@@ -414,3 +414,109 @@ def test_version2_lossless_fixture_audit_preserves_legacy_source(preserved, tmp_
             banks=banks,
             forbidden_lineages=set(),
         )
+
+
+def test_streamed_assessment_matches_complete_bank_one_episode_at_a_time(preserved):
+    from contextlib import contextmanager
+
+    root, repo, plan, protocol, banks = preserved
+    ph = canonical_json_hash(plan)
+    catalog = {
+        "schema_version": "hispa-repair-closed-custody-catalog/v1",
+        "assessment_plan_hash": ph,
+        "entries": [
+            {
+                "lineage_id": e["lineage_id"],
+                "bundle_receipt_hash": canonical_json_hash([e, "bundle"]),
+                "remote_receipt_hash": canonical_json_hash([e, "remote"]),
+                "evidence_commit": "a" * 40,
+            }
+            for e in plan["episodes"]
+        ],
+    }
+    active = []
+    visited = []
+
+    @contextmanager
+    def provider(entry, custody):
+        assert not active
+        active.append(entry["lineage_id"])
+        visited.append(entry["lineage_id"])
+        try:
+            yield {
+                "root": root / entry["lineage_id"],
+                **{k: v for k, v in custody.items() if k != "lineage_id"},
+            }
+        finally:
+            active.pop()
+
+    receipt = a.audit_streamed_assessment(
+        repository=repo,
+        plan=plan,
+        expected_plan_hash=ph,
+        protocol=protocol,
+        banks=banks,
+        forbidden_lineages=set(),
+        custody_catalog=catalog,
+        expected_custody_hash=canonical_json_hash(catalog),
+        provider=provider,
+    )
+    legacy = read(preserved)
+    assert (
+        receipt["assessment"] == legacy["assessment"]
+        and receipt["derived_records_hash"] == legacy["derived_records_hash"]
+    )
+    assert visited == [e["lineage_id"] for e in plan["episodes"]] and not active
+    assert not receipt["scientific_evidence"] and not receipt["successor_authorized"]
+    # Synthetic catalog proofs exercise binding only; this test is not remote custody.
+
+
+@pytest.mark.parametrize("mutation", ["order", "missing", "commit", "plan", "provider"])
+def test_streamed_custody_rejects_mismatch(preserved, mutation):
+    from contextlib import contextmanager
+
+    root, repo, plan, protocol, banks = preserved
+    ph = canonical_json_hash(plan)
+    catalog = {
+        "schema_version": "hispa-repair-closed-custody-catalog/v1",
+        "assessment_plan_hash": ph,
+        "entries": [
+            {
+                "lineage_id": e["lineage_id"],
+                "bundle_receipt_hash": "b" * 64,
+                "remote_receipt_hash": "c" * 64,
+                "evidence_commit": "a" * 40,
+            }
+            for e in plan["episodes"]
+        ],
+    }
+    calls = []
+
+    @contextmanager
+    def provider(entry, custody):
+        calls.append(entry["lineage_id"])
+        delivered = {k: v for k, v in custody.items() if k != "lineage_id"}
+        delivered["remote_receipt_hash"] = "0" * 64
+        yield {"root": root / entry["lineage_id"], **delivered}
+
+    if mutation == "order":
+        catalog["entries"].reverse()
+    elif mutation == "missing":
+        catalog["entries"].pop()
+    elif mutation == "commit":
+        catalog["entries"][0]["evidence_commit"] = "unresolved"
+    elif mutation == "plan":
+        catalog["assessment_plan_hash"] = "0" * 64
+    with pytest.raises(RepairError):
+        a.audit_streamed_assessment(
+            repository=repo,
+            plan=plan,
+            expected_plan_hash=ph,
+            protocol=protocol,
+            banks=banks,
+            forbidden_lineages=set(),
+            custody_catalog=catalog,
+            expected_custody_hash=canonical_json_hash(catalog),
+            provider=provider,
+        )
+    assert len(calls) == (1 if mutation == "provider" else 0)
