@@ -1,0 +1,42 @@
+{
+  "capacity_qualified": false,
+  "decision": "INTEGRATION_SOURCE_COMPONENT_REVIEWED",
+  "independent_review_sha256": "464325fc662407c74b7e910229696959ccff71aa84be91256ac44ee05f8735f4",
+  "linux_release_lifecycle_qualified": false,
+  "native_binary_qualified": false,
+  "original_c2_decision": "FINAL_FAIL_UNCHANGED",
+  "pinned_runtime_certified": false,
+  "portable_qa": {
+    "expected_duplicate_zip_warning": 1,
+    "failures": 0,
+    "final_focus_passed": 25,
+    "full_suite_log_sha256": "38f57379ae9f8ef9792398cfce7d5214bc08aaf1ffb579419eac50496bdf0fe1",
+    "full_suite_passed": 1197,
+    "notebook_generators_passed": 5,
+    "repository_validator_passed": true,
+    "seconds": 1107.89,
+    "targeted_lint_passed": true
+  },
+  "production_admitted": false,
+  "resolved_review_findings": [
+    "INT1",
+    "INT2",
+    "INT3",
+    "INT4"
+  ],
+  "schema_version": "hispa-repair-source-component-diagnostic/v1",
+  "scientific_evidence": false,
+  "source_files": {
+    "scripts/build_repair_native_admission.py": "5cba6b46dc281bc7aa07d101fa7fdbcaf92abf0c8dcd64956be7327a91a78098",
+    "src/hispa/repair/custody_writer.py": "c7ced9468114e03b563d18b4689f4b7c3d793c4fda601f22553d5dcab1e660f8",
+    "src/hispa/repair/frozen_stdlib.py": "177506dea10520f6d1ab23dcc85b8148ee39eee4dd3eb283c05482a9f9271cad",
+    "src/hispa/repair/journal.py": "4d6b26b60a91360af3708e2ac26e41a2dd20e29d03d37cca0703ab05eeba91aa",
+    "src/hispa/repair/journal_release.py": "ccc45ceb22c5972f96f1c4158e59cbf83808e9b40db919196cd092c022c1d124",
+    "src/hispa/repair/native_admission.c": "3767306bc362366e6f439e9c8aaba3d64942bd915d5b1f9aa0157b4f26052bfe",
+    "src/hispa/repair/native_reader.py": "0e78da43f70263d23f70e7190818a7ae666a38674965ea21217913702f703382",
+    "src/hispa/repair/registered_types.py": "0912f093cad96962112bd6a2aca61c9fd47cf217f57d52b83af41e72e0475a17",
+    "src/hispa/repair/resources.py": "8ecff17d02303255551c791f8ce32c3a620f134ae529e2728765eef578369294",
+    "src/hispa/repair/semantics.py": "60e34ba469c79c4cc5d8de6bdc250cfe2cb3aa98e768a10f6ab5e7692e4bbde8"
+  },
+  "successor_authorized": false
+}

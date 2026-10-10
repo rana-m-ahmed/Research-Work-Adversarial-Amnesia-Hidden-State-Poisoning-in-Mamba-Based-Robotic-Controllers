@@ -73,7 +73,15 @@ class JournalledEpisode:
 
     @classmethod
     def create(
-        cls, root, *, repository, binding, runner, record_limit, record_codec=JSON_CODEC
+        cls,
+        root,
+        *,
+        repository,
+        binding,
+        runner,
+        record_limit,
+        record_codec=JSON_CODEC,
+        resources=None,
     ):
         obj = cls(
             root,
@@ -83,6 +91,7 @@ class JournalledEpisode:
             record_limit,
             create=True,
             record_codec=record_codec,
+            resources=resources,
         )
         try:
             if runner.state.completed_steps != 0 or runner.state.terminal:
@@ -125,6 +134,7 @@ class JournalledEpisode:
         expected_header_hash,
         expected_boundary_hash,
         record_codec=JSON_CODEC,
+        resources=None,
     ):
         if not digest(expected_header_hash) or not digest(expected_boundary_hash):
             raise RepairError("reviewed journal header hash required")
@@ -136,6 +146,7 @@ class JournalledEpisode:
             record_limit,
             create=False,
             record_codec=record_codec,
+            resources=resources,
         )
         try:
             obj._audit(expected_header_hash)
@@ -166,6 +177,7 @@ class JournalledEpisode:
         *,
         create,
         record_codec=JSON_CODEC,
+        resources=None,
     ):
         self.codec = validate_codec(record_codec)
         if (
@@ -189,6 +201,18 @@ class JournalledEpisode:
             raise RepairError(
                 "journal source/runtime/checkpoint/profile differs from live runner"
             )
+        from hispa.repair.resources import ResourceRecorder
+
+        if resources is not None and (
+            type(resources) is not ResourceRecorder
+            or resources.workspace not in self.root.parents
+            or any(
+                resources.binding[k] != self.binding[k]
+                for k in ("source_commit", "runtime_hash", "profile_hash")
+            )
+        ):
+            raise RepairError("journal resource recorder identity or workspace differs")
+        self.resources = resources
         self.runner, self.limit = runner, record_limit
         self.horizon = runner.contract.horizon
         self.owner = threading.get_ident()
@@ -414,6 +438,8 @@ class JournalledEpisode:
             "source": source,
         }
         try:
+            if self.resources is not None:
+                self.resources.sample("before_motion", completed_steps=self.count)
             self._publish(f"intent-{count:06d}.json", intent)
             transition = self.runner.step(source)
             snapshot = self.runner.snapshot()
@@ -435,6 +461,13 @@ class JournalledEpisode:
         self.latest_hash = canonical_json_hash(boundary)
         self.known.update((f"intent-{count:06d}.json", f"boundary-{count:06d}.json"))
         self.file_stamps = self._file_stamps()
+        try:
+            if self.resources is not None:
+                self.resources.sample("after_motion", completed_steps=self.count)
+        except BaseException:
+            self.failed = True
+            self.runner._poison()
+            raise
         return transition
 
     def verify(self):

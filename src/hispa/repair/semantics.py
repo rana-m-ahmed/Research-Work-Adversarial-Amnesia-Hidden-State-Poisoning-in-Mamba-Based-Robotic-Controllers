@@ -32,11 +32,31 @@ def _class(value):
 
 
 class Inspector:
-    def __init__(self, links):
+    def __init__(
+        self, links, *, frozen_registry=None, numpy_reader=None, type_registry=None
+    ):
         if type(links) is not dict or any(
             type(name) is not str or not name for name in links
         ):
             raise RepairError("semantic links require explicit names")
+        from hispa.repair.frozen_stdlib import FrozenSourceRegistry
+
+        if (
+            frozen_registry is not None
+            and type(frozen_registry) is not FrozenSourceRegistry
+        ):
+            raise RepairError("explicit frozen stdlib registry required")
+        from hispa.repair.native_reader import NativeDispatchReader
+
+        if numpy_reader is not None and type(numpy_reader) is not NativeDispatchReader:
+            raise RepairError("explicit admitted NumPy reader required")
+        from hispa.repair.registered_types import RegisteredTypes
+
+        if type_registry is not None and type(type_registry) is not RegisteredTypes:
+            raise RepairError("explicit source-bound type registry required")
+        self.type_registry = type_registry
+        self.frozen_registry = frozen_registry
+        self.numpy_reader = numpy_reader
         self.links = links
         self.link_names = {}
         for name, value in sorted(links.items()):
@@ -199,8 +219,13 @@ class Inspector:
                 self.active.remove(id(value))
         if (
             type(value) in (types.FunctionType, types.MethodType)
+            or (self.registered(value))
             or self.native(value)
             or _class(value) == "numba.core.registry.CPUDispatcher"
+            or (
+                self.numpy_reader is not None
+                and type(value) is self.numpy_reader.dispatcher
+            )
         ):
             return self.callable(value)
         raise RepairError("unresolved semantic value: " + _class(value))
@@ -214,12 +239,19 @@ class Inspector:
         ) or (type(value) is type and value.__module__ in ("builtins", "numpy"))
 
     def _function(self, fn):
+        if type(fn.__module__) is not str or type(fn.__qualname__) is not str:
+            raise RepairError("callback module/name must be exact strings")
         module = sys.modules.get(fn.__module__)
-        if module is None or fn.__globals__ is not vars(module):
+        if type(module) is not types.ModuleType or fn.__globals__ is not vars(module):
             raise RepairError("callback globals are not its loaded module namespace")
         path = Path(fn.__code__.co_filename)
         if not path.is_file():
-            raise RepairError("callback source file unavailable")
+            if self.frozen_registry is None:
+                raise RepairError("callback source file unavailable")
+            from hispa.repair.frozen_stdlib import FrozenSourceRegistry
+
+            path, _ = FrozenSourceRegistry.source_for(self.frozen_registry, fn)
+            self.anchor(self.frozen_registry)
         if path not in self.source_cache:
             if path.stat().st_size > MAX_BYTES:
                 raise RepairError("callback source exceeds bounds")
@@ -294,6 +326,36 @@ class Inspector:
         fields["globals"] = {name: paths[name] for name in sorted(paths)}
         return fields
 
+    def registered(self, value):
+        registry = self.type_registry
+        if registry is None:
+            return False
+        from hispa.repair.registered_types import RegisteredTypes
+
+        if (
+            type(registry) is not RegisteredTypes
+            or type(vars(registry).get("methods")) is not tuple
+            or len(registry.methods) != 3
+            or type(registry.entries) is not dict
+            or any(
+                name in vars(registry) for name in ("contains", "read", "descriptor")
+            )
+            or any(
+                type(pair) is not tuple
+                or len(pair) != 2
+                or type(pair[0]) is not str
+                or vars(RegisteredTypes).get(pair[0]) is not pair[1]
+                for pair in registry.methods
+            )
+            or tuple(pair[0] for pair in registry.methods)
+            != ("contains", "read", "descriptor")
+        ):
+            raise RepairError("registered type inspection methods or namespace changed")
+        self.anchor(registry.methods)
+        for _, method in registry.methods:
+            self.anchor(method)
+        return RegisteredTypes.contains(registry, value)
+
     def callable(self, value):
         if type(value) is types.MethodType:
             self.anchor(value.__self__)
@@ -310,8 +372,79 @@ class Inspector:
         self.seen[id(value)] = token
         self.anchor(value)
         self.nodes[token] = None
-        if type(value) is types.FunctionType:
+        if self.registered(value):
+            from hispa.repair.registered_types import RegisteredTypes
+
+            registry = self.type_registry
+            fields, members = RegisteredTypes.read(registry, value)
+            self.anchor(registry)
+            for item in registry.anchors:
+                self.anchor(item)
+            described = {}
+            for name, item in sorted(members.items()):
+                self.anchor(item)
+                native = RegisteredTypes.descriptor(item, value)
+                if native is not None:
+                    described[name] = native
+                elif type(item) is types.FunctionType:
+                    described[name] = self.callable(item)
+                elif type(item) in (staticmethod, classmethod):
+                    if type(item.__func__) is not types.FunctionType:
+                        raise RepairError(
+                            "registered class wrapper requires Python source"
+                        )
+                    described[name] = {
+                        "kind": type(item).__name__,
+                        "function": self.callable(item.__func__),
+                    }
+                elif type(item) is property:
+                    described[name] = {
+                        "kind": "property",
+                        "doc": self.value(item.__doc__),
+                    }
+                    for slot in ("fget", "fset", "fdel"):
+                        function = getattr(item, slot)
+                        if (
+                            function is not None
+                            and type(function) is not types.FunctionType
+                        ):
+                            raise RepairError(
+                                "registered property requires Python source"
+                            )
+                        described[name][slot] = (
+                            None if function is None else self.callable(function)
+                        )
+                else:
+                    described[name] = self.value(item)
+            fields["members"] = described
+        elif type(value) is types.FunctionType:
             fields = self._function(value)
+        elif (
+            self.numpy_reader is not None
+            and type(value) is self.numpy_reader.dispatcher
+        ):
+            from hispa.repair.native_reader import NativeDispatchReader
+
+            reader = self.numpy_reader
+            raw = NativeDispatchReader.read(reader, value)
+            for item in (
+                reader,
+                reader.module,
+                reader.reader,
+                reader.numpy_module,
+                reader.numpy_native,
+                reader.dispatcher,
+            ):
+                self.anchor(item)
+            fields = {
+                "kind": "numpy_array_function_dispatch",
+                "admission_hash": reader.admission_hash,
+                "implementation": self.callable(raw["implementation"]),
+                "relevant_args": None
+                if raw["relevant_args"] is None
+                else self.callable(raw["relevant_args"]),
+                "metadata": self.value(raw["metadata"]),
+            }
         elif _class(value) == "numba.core.registry.CPUDispatcher":
             # Inspection is executable: canonical dispatcher types can still
             # shadow instance methods and transitive library hooks. No trusted
@@ -344,12 +477,25 @@ class Inspector:
         return {"callable_ref": token}
 
 
-def export_semantics(callables, *, links, constants):
+def export_semantics(
+    callables,
+    *,
+    links,
+    constants,
+    frozen_registry=None,
+    numpy_reader=None,
+    type_registry=None,
+):
     if type(callables) is not dict or not callables or type(constants) is not dict:
         raise RepairError("semantic providers require explicit dictionaries")
     if any(type(name) is not str or not name for name in (*callables, *constants)):
         raise RepairError("semantic provider names must be nonempty strings")
-    inspector = Inspector(links)
+    inspector = Inspector(
+        links,
+        frozen_registry=frozen_registry,
+        numpy_reader=numpy_reader,
+        type_registry=type_registry,
+    )
     roots = {
         name: inspector.callable(value) for name, value in sorted(callables.items())
     }

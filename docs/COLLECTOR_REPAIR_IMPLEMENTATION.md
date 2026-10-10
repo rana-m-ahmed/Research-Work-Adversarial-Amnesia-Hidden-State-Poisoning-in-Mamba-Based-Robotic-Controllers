@@ -149,10 +149,10 @@ protocol/collector-repair/repair-20261008-protocol.json` audits the draft and pr
 the read-only work-unit graph. It cannot launch or approve any stage.
 The coarse governance-stage names and original V5 authorization are unchanged.
 
-The work-unit order is physical audit → expert smoke → restoration → mixed
-control → nominal data → A training → A development selection → corrective
-round1 → B training through3000 → corrective round2 → B continuation through6000
-→ final development selection → confirmation → qualification.
+The work-unit order is physical audit ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ expert smoke ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ restoration ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ mixed
+control ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ nominal data ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ A training ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ A development selection ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ corrective
+round1 ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ B training through3000 ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ corrective round2 ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ B continuation through6000
+ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ final development selection ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ confirmation ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ qualification.
 
 Round1 consumes the independently authenticated selected A checkpoint. Round2
 consumes update3000 from the first declared B seed. Both B seeds share each
@@ -648,3 +648,188 @@ network Git adapter belong to that qualified supervisor; injectable test
 transports do not establish trust. Real local-Git/mechanical-journal tests
 establish these delivery bindings, not Kaggle privacy/quota, bounded transfer
 behavior, complete production admission or scientific execution readiness.
+
+
+### Custody supervisor and resource measurement (integration draft)
+
+`custody_writer.ClosedEpisodeCustodian` now connects completed-journal audit,
+opaque packing, one-create private transport and allowlisted public receipt
+publication. It authenticates a clean current publication base before initial
+private packing/upload. Persistent transfer intent is flushed before the remote
+write; any later attempt uses read-only verification (`allow_create=False`).
+An interrupted pack or partial JSON file is preserved and never overwritten.
+The original journal must still match the closed manifest during recovery.
+
+Public publication uses a separate Git index and a fast-forward push, with a
+persistent publication intent before push. An uncertain acknowledgement permits
+only exact-byte remote recovery. A missing public receipt cannot trigger an
+automatic second push. Published evidence is rechecked through the authenticated
+reader, including source ancestry and exact current remote bytes. This supervisor
+retains the original journal; safe release awaits qualified filesystem ownership
+and its independent admission. No cleanup of preserved diagnostics is implied.
+
+`resources.ResourceRecorder` records workspace file bytes, largest file, free
+storage, elapsed time and Linux cgroup-v2 memory counters at the actual custody
+barriers. Its exact source/runtime/profile/plan identity and measured workspace
+must match the supervisor. Measurements are separate durable private sidecars;
+failures retain prior samples and quarantine that recorder. Boundary storage
+samples are observed lower bounds; they cannot certify unseen transient peaks.
+Cgroup peak covers the entire group, including children and earlier operations.
+Unsupported host RAM telemetry explicitly remains unavailable. All samples say
+`capacity_qualified=false`: full-horizon production measurements, allocation upper
+bounds, whole-session footprint, actual quotas and filesystem qualification still
+have to establish the final resource contract. These draft integrations are not
+fresh runtime certification or scientific approval.
+
+
+### Frozen-helper provenance (production admission draft)
+
+Native traversal now identifies the XML processor's first unresolved dependency
+as `ntpath.split`, reached by `MujocoEnv.edit_model_xml`. The callback source itself
+exists. `frozen_stdlib.FrozenSourceRegistry` registers explicitly named top-level
+path helpers against an externally reviewed stdlib source hash and exact Python
+version. It compiles source for comparison only, never executing it. Every code
+field and exact typed constant must match the registered live frozen function;
+unsupported values cannot invoke custom equality. Function/module/code identities
+and source bytes remain guarded. Unregistered missing-source functions still fail.
+The default semantics export has no frozen-helper exception. The opt-in registry
+does not skip transitive globals, closures, defaults or function attributes.
+
+Marshal interning/reference tags differed for otherwise field-identical code,
+so comparisons use exact typed code fields rather than serialized interning tags.
+No executable fields, constants or line/exception tables are omitted. Native
+construction diagnostics executed zero policy actions and grant no admission.
+With this registry, the XML traversal reaches the next actual requirement:
+ElementTree parser/native class and serializer bindings. The site quaternion
+sensor still requires a separately trusted Numba/NumPy provider. Full production
+profile admission, pinned interpreter/native payload verification, callback scope
+and independent approval remain required; local source hashes used by a diagnostic
+are not externally approved runtime evidence.
+
+
+The draft `native_admission.c` reads the actual NumPy 2.0.2 dispatch implementation
+and relevant-argument function from the pinned native layout under the GIL,
+without invoking callbacks or looking up mutable `__wrapped__` metadata. It
+requires the exact static immutable type, expected struct/dictionary/vectorcall
+layout, release 64-bit CPython 3.12 ABI and bounded metadata population. A qualified
+loader must verify native package and inspector binary identities before using
+this low-level primitive. The C source is uncompiled and unqualified on the host;
+it is not yet a production provider or a substitute for compiled-entry evidence.
+The layout is source-backed by NumPy v2.0.2
+[`arrayfunction_override.c`](https://raw.githubusercontent.com/numpy/numpy/v2.0.2/numpy/_core/src/multiarray/arrayfunction_override.c).
+
+`scripts/build_repair_native_admission.py` provides a setup-only pinned Linux
+Python 3.12.13 / NumPy 2.0.2 build entry point. It requires the externally admitted
+C source SHA256 and a fresh private output directory, uses the shared repaired
+GCC environment and actual Python headers, retains complete numbered logs and
+hashes all binary bytes. Its probe reads dispatch bindings and rejects a foreign
+object without calling a NumPy operation. It performs no dependency installation
+or science and cannot certify the runtime. Actual builds, independent binary
+admission, reproducibility and full provider/managed-launcher integration remain
+pending. Existing dependency pins and the original C2 evidence are unchanged.
+
+
+### Native dispatch reader integration (draft)
+
+`native_reader.NativeDispatchReader` performs frozen-protocol and stage-runtime
+preflight before private binary access, then authenticates current remote main
+and its exact bounded public `native_inspector_admission.json`. This component
+record must match the externally supplied hash, source/runtime/protocol, native
+source and both native binary hashes, exact pins and independent review identity.
+An absent or unfrozen study cannot load the artifact. No admission record has
+been manufactured by this implementation.
+
+The loader holds original module/type/entry-point references and filesystem
+stamps. Only the owner thread can inspect; replaced namespaces, metadata or
+entry points reject. Failed module initialization leaves its namespace occupied
+and does not invite an automatic retry. Full immutable filesystem qualification
+still belongs to the production runtime contract.
+
+`export_semantics(..., numpy_reader=...)` now consumes actual implementation and
+relevant-argument functions from the admitted C reader and recursively describes
+those functions and metadata. The real metadata dictionary identity is retained;
+a fresh metadata copy would incorrectly break same-process identity guards.
+The default exporter still rejects unsupported native wrappers. Numba inspection
+remains separately blocked; this reader does not attest a JIT executable or admit
+ElementTree. Three focused rejection tests passed for unfrozen study access,
+arbitrary backends and metadata subclasses. Native build/ABI behavior, the actual
+admitted positive path, full production profile and consolidated QA remain pending.
+
+
+### Original-journal release integration draft
+
+The delivery supervisor now accepts an optional exact `JournalRelease` capability.
+Its constructor requires frozen protocol/stage/runtime preflight plus a tracked,
+authenticated, independently reviewed filesystem admission before private mount
+access. No admission record is supplied by this implementation. Production remains
+blocked until the actual Linux working mount, sole writer, rename, fsync and flock
+semantics have been qualified.
+
+With explicit admitted release requested, the supervisor first completes private
+byte verification and public receipt publication. Release independently downloads
+and restores the remote version again, compares its fully audited inventory, then
+locks the original journal. It persists a release intent before an atomic same-mount
+move into a separate quarantine. Only the exact flat, regular, single-link manifest
+files are removed using an open directory descriptor. Original path identity,
+quarantine identity and full inventories are checked. Remote data, opaque bundle,
+public receipt and local delivery state survive. Interrupted intent/quarantine
+causes refusal of automatic destructive retry and requires independent recovery.
+The default continues to retain originals. Existing preserved journals were not
+released. Positive Linux qualification and consolidated final QA remain pending.
+
+Resource recording additionally accepts exact declared disk, kernel peak RAM,
+elapsed-time and free-space ceilings bound by an external hash. Exceedances and
+unavailable/invalid RAM counters are durably recorded before poisoning the
+recorder. Connected custody samples therefore stop packing or external writes
+when the preceding boundary fails. These are enforceable diagnostic ceilings;
+the module does not infer production allocation from short samples or certify
+capacity. Full-horizon measurements and independent capacity admission remain
+required.
+
+Journal creation and exact-boundary resumption now accept an optional exact,
+identity-bound resource recorder. Before every action, limits are measured and
+durably recorded before publishing its intent or moving the simulator. A failed
+pre-action sample poisons the session without creating an action intent. After
+action, the complete boundary is durable before resource sampling: a failed
+post-action sample preserves that boundary and poisons further motion. A new
+qualified receiver can use the existing exact-boundary recovery contract; no
+action is automatically repeated. Measurement records remain outside journal
+schemas and semantic execution roots. Production capacity admission is pending.
+
+
+### Source-bound ElementTree types and compiled entry-point reader draft
+
+`registered_types.RegisteredTypes` allows explicit original class slots tied to
+reviewed alias-source and implementation payload bytes plus an exact interpreter
+version. Native classes must carry CPython's immutable-type flag; Python classes
+must own their original source namespace and retain an object-only base. Exact
+class member sets and objects are anchored, including parser constructors and C
+descriptors. Python methods, static/class methods and properties still require
+full transitive code/global inspection. Replaced aliases, metaclass hooks, new
+members, subclasses and undeclared classes remain unsupported. This is semantic
+mechanics, not independent runtime admission. Actual XML parser construction
+semantics exported and guarded twice without invoking XML callbacks on the host.
+Complete serializer/IO/type inheritance admission remains pending.
+
+The native C source additionally reads Numba 0.60.0's actual PyCFunction closure,
+inline method-definition pointer, environment globals/constants and keepalive. It
+requires exact qualified native type objects and validates release CPython and
+Numba layouts before reading fields; it invokes no compiled function. Native
+entry addresses are process-local guard material only. The private pinned Linux
+builder now includes a separately compiled, never-invoked diagnostic identity
+fixture and rejects a foreign native callable. It preserves robosuite's cache
+policy. This source has not yet been compiled or qualified. It does not prove the
+Numba C++ dispatcher table, cached artifact/engine mapping or full site-sensor
+transitive dependencies: the production CPUDispatcher guard still fails closed.
+
+
+Native initialization now requires explicit private load state under an existing
+qualified nonsymlink parent. A source/runtime/admission-bound intent and occupied
+module namespace precede extension create-module initialization. Linux directory
+fsync covers both state and its existing parent. Creation or execution failures
+retain quarantine and durable intent; neither a fresh process nor the same
+process silently retries. Persistent custody state likewise requires an existing
+qualified parent and flushes the state directory and its parent before packing.
+Both fresh and preserved private Dataset receipts must match the requested stage
+and run ID in addition to byte inventory, handle and version. These changes do
+not supply a native, filesystem, capacity or scientific admission record.
