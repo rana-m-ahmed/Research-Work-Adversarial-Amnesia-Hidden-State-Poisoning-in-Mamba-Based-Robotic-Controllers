@@ -112,27 +112,33 @@ def execution_sequence() -> dict:
     }
 
 
-def validate_step_record(record: dict, *, binding: dict, step: str) -> str:
-    """Validate a COMPLETE immutable record, not its private payload custody.
-
-    A trusted reader must independently audit the bytes named by every digest.
-    A syntactically valid record is never proof of execution or authorization.
-    """
-    if step not in CONTRACTS or set(binding) != {
+def _validate_binding(binding):
+    if type(binding) is not dict or set(binding) != {
         "study_id",
         "protocol_hash",
         "source_commit",
         "runtime_hash",
     }:
-        raise RepairError("workflow binding or step differs")
+        raise RepairError("workflow binding fields differ")
     if (
-        not isinstance(binding["study_id"], str)
+        type(binding["study_id"]) is not str
         or not binding["study_id"]
         or not digest(binding["protocol_hash"])
         or not digest(binding["source_commit"], 40)
         or not digest(binding["runtime_hash"])
     ):
         raise RepairError("workflow identity is unresolved")
+
+
+def validate_step_record(record: dict, *, binding: dict, step: str) -> str:
+    """Validate a COMPLETE immutable record, not its private payload custody.
+
+    A trusted reader must independently audit the bytes named by every digest.
+    A syntactically valid record is never proof of execution or authorization.
+    """
+    _validate_binding(binding)
+    if type(step) is not str or step not in CONTRACTS:
+        raise RepairError("workflow binding or step differs")
     if not isinstance(record, dict) or set(record) != {
         "schema_version",
         *binding,
@@ -163,7 +169,8 @@ def validate_step_record(record: dict, *, binding: dict, step: str) -> str:
 
 def resolve_inputs(*, step: str, binding: dict, predecessors: dict) -> dict:
     """Require exact upstream records and return their bound artifact hashes."""
-    if step not in CONTRACTS:
+    _validate_binding(binding)
+    if type(step) is not str or step not in CONTRACTS:
         raise RepairError("unknown workflow step")
     inputs = CONTRACTS[step][0]
     if not isinstance(predecessors, dict) or set(predecessors) != set(inputs.values()):
@@ -186,3 +193,46 @@ def resolve_inputs(*, step: str, binding: dict, predecessors: dict) -> dict:
         "custody_verified": False,
         "execution_authorized": False,
     }
+
+
+def ancestor_steps(step: str) -> tuple[str, ...]:
+    """Return the complete fixed dependency closure in execution order."""
+    execution_sequence()  # Refuse a changed graph with cycles/missing producers.
+    if type(step) is not str or step not in CONTRACTS:
+        raise RepairError("unknown workflow step")
+    required = set()
+
+    def visit(name):
+        for producer in CONTRACTS[name][0].values():
+            if producer not in required:
+                required.add(producer)
+                visit(producer)
+
+    visit(step)
+    return tuple(name for name in CONTRACTS if name in required)
+
+
+def resolve_ancestry(*, step: str, binding: dict, records: dict) -> dict:
+    """Verify every ancestor and every embedded edge, not only direct inputs.
+
+    Callers must authenticate these records from one immutable public snapshot.
+    Artifact hashes remain declarations until private byte custody is audited.
+    """
+    required = ancestor_steps(step)
+    if type(records) is not dict or set(records) != set(required):
+        raise RepairError("missing or extra workflow ancestor")
+    hashes = {
+        name: validate_step_record(records[name], binding=binding, step=name)
+        for name in required
+    }
+    for name in required:
+        for producer, expected in records[name]["input_records"].items():
+            if hashes[producer] != expected:
+                raise RepairError("workflow ancestors disagree on immutable history")
+    direct = set(CONTRACTS[step][0].values())
+    result = resolve_inputs(
+        step=step,
+        binding=binding,
+        predecessors={name: records[name] for name in direct},
+    )
+    return result | {"ancestor_records": hashes}

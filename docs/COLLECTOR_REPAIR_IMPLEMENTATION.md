@@ -818,7 +818,8 @@ Numba layouts before reading fields; it invokes no compiled function. Native
 entry addresses are process-local guard material only. The private pinned Linux
 builder now includes a separately compiled, never-invoked diagnostic identity
 fixture and rejects a foreign native callable. It preserves robosuite's cache
-policy. This source has not yet been compiled or qualified. It does not prove the
+policy. The later Linux CPU diagnostic below compiled this source; production
+qualification remains pending. The primitive diagnostic does not prove the
 Numba C++ dispatcher table, cached artifact/engine mapping or full site-sensor
 transitive dependencies: the production CPUDispatcher guard still fails closed.
 
@@ -884,3 +885,30 @@ actions and cache/controller/recurrent snapshots matched. Complete snapshot hash
 differed because the separate processes did not initialize global Python/NumPy
 RNG identically; those original snapshots are preserved without normalization.
 These are diagnostic observations, not pinned GPU timings or resource ceilings.
+
+### Production work-unit predecessor resolution
+
+`work_units.RemoteWorkUnitInputs` maps all fourteen prospective work units to
+the existing coarse approval stages. Frozen protocol, tracked stage approval and
+exact live runtime preflight precede network access or work-record reads. The
+qualified supervisor supplies the authenticated/redacted Git transport. This
+component reads only public metadata and does not open private payloads.
+
+The reader requires local HEAD to equal the authenticated fetched main commit.
+The HEAD admitted before fetch remains fixed through completion; branch, index
+and worktree changes reject even when local and remote advance together.
+It reads every transitive predecessor from that single immutable Git snapshot at
+`governance/repair/<study>/work-units/<step>.json`. Each record must be a regular
+tracked file, at most64 KiB, with the same study/protocol/source/runtime binding.
+`workflow.resolve_ancestry` checks every embedded predecessor record hash,
+including ancestors that a direct-input-only comparison cannot inspect. Missing,
+extra, failed, cross-runtime or historically inconsistent records fail closed.
+The initial work unit also requires a resolved binding despite having no inputs.
+
+The result exposes exact direct artifact digests and the complete ancestor map;
+it keeps custody and execution authorization false. COMPLETE metadata is not a
+scientific PASS and cannot establish private-byte preservation. Downstream
+executors still require authenticated custody, runtime/profile admission, sealed
+reservations, measured resource limits and stage-specific operational wiring.
+This read-only component neither writes a COMPLETE record nor authorizes motion,
+training, evaluation, retry or a successor stage.
