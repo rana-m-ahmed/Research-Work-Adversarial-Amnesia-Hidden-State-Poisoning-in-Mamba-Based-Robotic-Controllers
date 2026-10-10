@@ -1,0 +1,96 @@
+{
+  "bundle_receipt": {
+    "bundle_sha256": "ac17199b0d4a966ff2cc70278c2915150be639809c531f070fb33fd997258213",
+    "bundle_size_bytes": 200247,
+    "manifest": {
+      "binding_hash": "482dc7fd524bde8cda0b95b63bdbcb96bd662ceeac8d24a705f0bd9f6be45ef3",
+      "boundary_hash": "e07e85ad5bf5681f6ec5601a774e2ea384ffb4bf52c2b13082e0189d8d1fd956",
+      "completed_steps": 2,
+      "files": {
+        "boundary-000000.json": {
+          "sha256": "caa523a3d08b0a826c66a0c6d204a215eb4242488a542796dadce88495301f3b",
+          "size_bytes": 1085153
+        },
+        "boundary-000001.json": {
+          "sha256": "33ef4e04fabe765e5ef0770f0cf18ea069aba07f64cd62a17cef9d82becb7f09",
+          "size_bytes": 1106360
+        },
+        "boundary-000002.json": {
+          "sha256": "99dcae0ba9aa0ef1f8c41e31a3cf7c23dece18c10b53d24185e5fc46b94a7c96",
+          "size_bytes": 1105879
+        },
+        "header.json": {
+          "sha256": "6eb490f7b7bb1e1d3702a2a673fd89c8d9b5b5866a29b7d95b63a6b3789e08aa",
+          "size_bytes": 1037
+        },
+        "intent-000001.json": {
+          "sha256": "693333a62af8e98cce270c8b24e0a5303831643aeccd1eae4a95f053c842ee19",
+          "size_bytes": 262
+        },
+        "intent-000002.json": {
+          "sha256": "1d61d1c15b0fba40eb7b619324dc1b8d8b05a5a09cfec79d61d6b47eb2ec21a2",
+          "size_bytes": 262
+        },
+        "owner.lock": {
+          "sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+          "size_bytes": 1
+        }
+      },
+      "header_hash": "e3363bb3447886f35741b6cebd977138f70b27f5caa64008411fd1ffda1fe9e6",
+      "record_codec": "json-v1",
+      "record_limit": 16777216,
+      "schema_version": "hispa-repair-closed-bundle/v1",
+      "stop_contract_hash": "319a94e4a1641028000bf5c91a6d059e7be7a64bdc8d8bc3aecf05652823fc33",
+      "total_file_bytes": 3298954
+    },
+    "manifest_hash": "27cb010e7d7fa391f2e3fb00eba5d90d63b31b04234ba6f9c95dfba5af019b0f",
+    "schema_version": "hispa-repair-closed-bundle-receipt/v1",
+    "scientific_evidence": false,
+    "successor_authorized": false
+  },
+  "dataset_receipt": {
+    "adopted_existing_version_one": true,
+    "creation_visibility_requested": "private",
+    "dataset_handle": "sabahatabbas/hispa-v5-repair-storage-canary-20261010t063445z",
+    "dataset_inventory": {
+      "closed-journal.bin": {
+        "sha256": "ac17199b0d4a966ff2cc70278c2915150be639809c531f070fb33fd997258213",
+        "size_bytes": 200247
+      }
+    },
+    "dataset_inventory_hash": "862b7854c1eb233e6ceb21cab5918d7ab0460066cc65969371d4a5d65e742667",
+    "dataset_version": 1,
+    "decision": "KAGGLE_DATASET_VERIFIED",
+    "remote_verification": {
+      "dataset_handle": "sabahatabbas/hispa-v5-repair-storage-canary-20261010t063445z",
+      "dataset_inventory_hash": "862b7854c1eb233e6ceb21cab5918d7ab0460066cc65969371d4a5d65e742667",
+      "dataset_version": 1,
+      "decision": "KAGGLE_REMOTE_VERIFIED"
+    },
+    "run_id": "20261010T063445Z",
+    "schema_version": "hispa-v5-kaggle-dataset-receipt/v1",
+    "scientific_evidence": false,
+    "stage": "repair_storage_canary",
+    "verified_utc": "2026-10-10T07:11:49.748646+00:00"
+  },
+  "diagnostic_only": true,
+  "pinned_kaggle_runtime_qualified": false,
+  "production_resource_budget_qualified": false,
+  "result": {
+    "dataset_handle": "sabahatabbas/hispa-v5-repair-storage-canary-20261010t063445z",
+    "dataset_version": 1,
+    "decision": "PRIVATE_DIAGNOSTIC_REMOTE_BYTE_CANARY_PASS",
+    "is_private": true,
+    "original_files_preserved": true,
+    "payload_bytes": 200247,
+    "payload_sha256": "ac17199b0d4a966ff2cc70278c2915150be639809c531f070fb33fd997258213",
+    "remote_receipt_hash": "68011081e7578c09cc2af1c66975591def11f4ac48c8d667d3680fd1c138ee3a",
+    "scientific_evidence": false,
+    "successor_authorized": false,
+    "upload_request_started": true
+  },
+  "schema_version": "hispa-repair-opaque-storage-canary/v1",
+  "scientific_evidence": false,
+  "scope": "Preserved two-step mechanical diagnostic; not original V5 C2 scientific payload",
+  "successor_authorized": false
+}
