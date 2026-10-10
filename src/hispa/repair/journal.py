@@ -525,10 +525,11 @@ def audit_closed_episode(
         if not value.latest["terminal"] or value.latest_hash != expected_boundary_hash:
             raise RepairError("completed journal terminal/tip differs")
         initial = _read(value.root / "boundary-000000.json", record_limit)
-        records = [
-            _read(value.root / f"boundary-{index:06d}.json", record_limit)["transition"]
-            for index in range(1, value.count + 1)
-        ]
+        records, recurrent_records = [], []
+        for index in range(1, value.count + 1):
+            boundary = _read(value.root / f"boundary-{index:06d}.json", record_limit)
+            records.append(boundary["transition"])
+            recurrent_records.append(boundary["snapshot"]["recurrent"])
         if value._file_stamps() != value.file_stamps:
             raise RepairError("completed journal changed during read")
         return {
@@ -537,6 +538,8 @@ def audit_closed_episode(
             "initial_snapshot_hash": initial["snapshot_hash"],
             "reset_hash": canonical_json_hash(initial["snapshot"]["cache"]),
             "initial_oracle": initial["snapshot"]["oracle"],
+            "initial_recurrent": initial["snapshot"]["recurrent"],
+            "recurrent_records": recurrent_records,
             "records": records,
             "completed_steps": value.count,
             "terminal": True,

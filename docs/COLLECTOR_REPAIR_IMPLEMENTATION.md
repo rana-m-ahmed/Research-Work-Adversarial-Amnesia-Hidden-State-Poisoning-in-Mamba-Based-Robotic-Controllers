@@ -503,3 +503,55 @@ interrupted evaluation. No real repair-study claim has been published by QA.
 These mechanics are tested with real isolated Git remotes, concurrent sessions,
 lost push responses, checkpoint changes, deleted claims and dirty checkouts.
 Managed stage integration and target Kaggle qualification remain pending.
+
+
+## Journal-derived assessment reader
+
+`hispa.repair.assessment.audit_journal_assessment` audits a complete ordered bank
+from closed journals, using an externally authenticated assessment-plan hash.
+It invokes no receiver, policy, reset or simulator step. The source/runtime/study,
+registered bank, checkpoint file hash, actual model-weight payload hash, generated
+55-feature schema, profile, storage review, initial snapshot, journal header and
+terminal boundary identities must agree. Missing, duplicate, substituted, extra
+or partially completed episodes cannot produce an assessment.
+
+This prospective reader explicitly defines registered `state_hash` as the
+canonical policy-independent physics-cache hash, with
+`state_hash_kind=canonical-physics-cache/v1`. This convention must be admitted in
+the new bank producer/sampler and frozen assessment plan before registration.
+It does not reinterpret or migrate the original V5 state/XML hashes. Registered
+seed provenance remains the separately reviewed sampler's responsibility.
+
+Evaluation uses exactly the protocol's400-step opportunity and stops early on the
+existing task success predicate. A shorter failed journal cannot count as a valid
+qualification failure. Learned-policy banks reject expert intervention; expert
+smoke requires expert actions. Every recorded action must have finite bounded
+arms and categorical gripper, and the executed command must equal the declared
+source. Success is derived from terminal physical telemetry, not supplied success
+counts. Contact/aperture/cube motion remain distinct physical diagnostics and do
+not silently replace the task predicate.
+
+The required safety contract is explicitly
+`finite-bounded-arms-categorical-grip/v1`. A complete conforming journal therefore
+has zero violations of those numerical action rules. This does not assert
+collision-free motion, joint safety or any other physical safety rule. Invalid
+or interrupted telemetry is incomplete evidence, not a fabricated valid failure.
+A later physical-safety metric would require its own prospectively reviewed
+contract and telemetry; this reader cannot claim it from absent measurements.
+
+Raw numerical observations may contain sensor keys beyond selected policy inputs.
+The selected widths are checked, the complete raw shape/dtype schema is preserved,
+and successive recorded observation and physical boundaries must be continuous.
+Initial hidden/cell arrays must be zero. Every recurrent snapshot must preserve
+model/checkpoint identity, layout, device and reset count, with last action matching
+the recorded learner output. These are consistency checks, not an independent
+replay proof of every RNN computation. Exact checkpoint bytes, admitted execution
+source/profile and owned runner execution remain prerequisites.
+
+The closed-journal reader returns recurrent records in memory; existing on-disk
+journal and certification schemas are unchanged. The returned assessment receipt
+binds the plan, episode proofs and derived record hashes and remains non-authorizing.
+Production launchers must complete frozen preflight, reservation, checkpoint/profile
+admission and transitive private byte custody before this reader is usable for a
+governed result. Mechanical fixture tests cannot qualify the native runtime or
+advance the original V5 C2 finalFAIL.
