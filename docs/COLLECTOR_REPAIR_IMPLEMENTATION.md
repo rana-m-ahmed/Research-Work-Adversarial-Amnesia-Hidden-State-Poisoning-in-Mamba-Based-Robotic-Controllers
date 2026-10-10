@@ -555,3 +555,35 @@ Production launchers must complete frozen preflight, reservation, checkpoint/pro
 admission and transitive private byte custody before this reader is usable for a
 governed result. Mechanical fixture tests cannot qualify the native runtime or
 advance the original V5 C2 finalFAIL.
+
+
+### Lossless journal wire format (draft storage repair)
+
+The default v1 journal remains byte-compatible plain JSON. New, prospectively
+reviewed v2 collection and assessment plans must explicitly bind
+`record_codec=json-zlib-base64-v1`. Their v2 journal headers bind the same codec;
+there is no automatic format fallback. Every record preserves its complete
+snapshot and transition. Losslessness refers to the existing serialized JSON
+bytes of the generated, string-keyed journal records, not arbitrary Python
+container identity: the legacy serializer normalizes tuples
+(such as the oracle transition pair) to JSON lists. No Python object is restored
+from an envelope. Decoded hashes and the existing snapshot/transition
+schemas are unchanged. The wire envelope binds decoded byte length and SHA256.
+Remote custody must inventory the actual encoded files as well as the externally
+verified journal header and tip. Existing scientific evidence is never converted.
+
+Both wire and decoded records are bounded by the reviewed record limit. Readers
+reject wrong codecs, duplicate keys, nonfinite numbers, corrupted/truncated streams,
+trailing streams and nested envelopes. Exclusive writes and fsync retain the
+existing uncertain-action quarantine and no-repeat recovery contract. Compression
+does not relax pre-action decoded-growth or disk-free checks.
+
+The preserved native sample reaches 1,106,360 bytes per plain boundary. Multiplying
+that sample by 1,000 states and 400 steps projects 442,544,000,000 bytes; it is not a
+production upper bound. Compression alone does not establish Kaggle readiness.
+The remaining storage gate requires measured worst-case bounds, capacity including
+the managed runtime and other outputs, verified remote offloading between closed
+episodes, and bounded read-only assessment of those remotely retained episodes.
+No private file may be removed on an unverified or uncertain upload. Scientific
+workers cannot receive transport credentials. Full snapshots remain mandatory.
+This draft component grants no scientific or successor authorization.

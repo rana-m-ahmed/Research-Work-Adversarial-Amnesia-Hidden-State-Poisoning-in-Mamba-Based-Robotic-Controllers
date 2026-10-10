@@ -18,6 +18,7 @@ from hispa.repair.journal import MAX_RECORD_BYTES, audit_closed_episode
 from hispa.repair.numerical import decode
 from hispa.repair.oracle import action, physical
 from hispa.repair.protocol import RepairError, audit_banks, digest, validate_protocol
+from hispa.repair.record_codec import JSON_CODEC, ZLIB_CODEC
 from hispa.repair.runner import StopContract
 
 PLAN_FIELDS = {
@@ -78,12 +79,24 @@ def validate_assessment_plan(
     forbidden_lineages: set[str],
 ):
     validate_protocol(protocol)
+    version2 = (
+        type(plan) is dict
+        and plan.get("schema_version") == "hispa-repair-journal-assessment/v2"
+    )
+    expected_fields = PLAN_FIELDS | ({"record_codec"} if version2 else set())
+    if version2 and plan.get("record_codec") != ZLIB_CODEC:
+        raise RepairError("version2 plan requires explicit lossless journal codec")
     if (
         type(plan) is not dict
-        or set(plan) != PLAN_FIELDS
+        or set(plan) != expected_fields
         or not digest(expected_hash)
         or canonical_json_hash(plan) != expected_hash
-        or plan["schema_version"] != "hispa-repair-journal-assessment/v1"
+        or plan["schema_version"]
+        != (
+            "hispa-repair-journal-assessment/v2"
+            if version2
+            else "hispa-repair-journal-assessment/v1"
+        )
     ):
         raise RepairError("assessment plan or externally authenticated hash differs")
     binding = plan["binding"]
@@ -379,6 +392,7 @@ def audit_journal_assessment(
             binding=binding,
             contract=contract,
             record_limit=plan["record_limit"],
+            record_codec=plan.get("record_codec", JSON_CODEC),
             expected_header_hash=entry["header_hash"],
             expected_boundary_hash=entry["boundary_hash"],
         )

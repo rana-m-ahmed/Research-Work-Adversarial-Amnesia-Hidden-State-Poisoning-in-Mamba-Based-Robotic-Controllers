@@ -28,6 +28,7 @@ from hispa.repair.journal import (
 from hispa.repair.numerical import decode, encode
 from hispa.repair.oracle import action, physical
 from hispa.repair.protocol import RepairError, digest
+from hispa.repair.record_codec import JSON_CODEC, ZLIB_CODEC
 from hispa.repair.runner import EpisodeRunner, StopContract
 
 STRATA = (
@@ -62,11 +63,23 @@ def validate_plan(plan, *, expected_hash):
         "exclusions",
         "prerequisites",
     }
+    version2 = (
+        type(plan) is dict
+        and plan.get("schema_version") == "hispa-repair-collection-plan/v2"
+    )
+    expected_fields = fields | ({"record_codec"} if version2 else set())
+    if version2 and plan.get("record_codec") != ZLIB_CODEC:
+        raise RepairError("version2 plan requires explicit lossless journal codec")
     if (
         type(plan) is not dict
-        or set(plan) != fields
+        or set(plan) != expected_fields
         or (
-            plan["schema_version"] != "hispa-repair-collection-plan/v1"
+            plan["schema_version"]
+            != (
+                "hispa-repair-collection-plan/v2"
+                if version2
+                else "hispa-repair-collection-plan/v1"
+            )
             or not digest(expected_hash)
             or canonical_json_hash(plan) != expected_hash
             or plan["kind"] not in KINDS
@@ -640,6 +653,7 @@ class CollectionExecutor:
             binding=_journal_binding(self.plan, self.plan["attempts"][index]),
             contract=self.contract,
             record_limit=self.plan["record_limit"],
+            record_codec=self.plan.get("record_codec", JSON_CODEC),
             expected_header_hash=header,
             expected_boundary_hash=tip,
         )
@@ -689,6 +703,7 @@ class CollectionExecutor:
             binding=_journal_binding(self.plan, attempt),
             runner=runner,
             record_limit=self.plan["record_limit"],
+            record_codec=self.plan.get("record_codec", JSON_CODEC),
         )
         root = self.root / f"episode-{index:04d}"
         if create:

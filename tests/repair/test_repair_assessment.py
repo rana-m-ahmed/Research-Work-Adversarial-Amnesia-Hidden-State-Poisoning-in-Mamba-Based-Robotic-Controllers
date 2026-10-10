@@ -359,3 +359,58 @@ def test_two_actual_completed_steps_preserve_alignment_and_recurrence(
             bad["recurrent_records"][1]["reset_count"] += 1
         with pytest.raises(RepairError):
             a._episode_result(plan, entry, registered, bad, contract)
+
+
+def test_version2_lossless_fixture_audit_preserves_legacy_source(preserved, tmp_path):
+    # Encode copies of mechanical fixtures, never migrate original scientific journals.
+    from hispa.repair.record_codec import ZLIB_CODEC, encode_record
+
+    root, repo, original, protocol, banks = preserved
+    source_bytes = {
+        str(p.relative_to(root)): p.read_bytes() for p in root.rglob("*") if p.is_file()
+    }
+    plan = deepcopy(original)
+    plan["schema_version"] = "hispa-repair-journal-assessment/v2"
+    plan["record_codec"] = ZLIB_CODEC
+    encoded = tmp_path / "encoded"
+    for entry in plan["episodes"]:
+        directory = encoded / entry["lineage_id"]
+        directory.mkdir(parents=True)
+        for source in (root / entry["lineage_id"]).iterdir():
+            raw = source.read_bytes()
+            if source.name == "owner.lock":
+                (directory / source.name).write_bytes(raw)
+                continue
+            record = json.loads(raw)
+            if source.name == "header.json":
+                record["schema_version"] = "hispa-repair-episode-journal/v2"
+                record["record_codec"] = ZLIB_CODEC
+                entry["header_hash"] = canonical_json_hash(record)
+            (directory / source.name).write_bytes(
+                encode_record(record, limit=plan["record_limit"], codec=ZLIB_CODEC)
+            )
+    receipt = a.audit_journal_assessment(
+        encoded,
+        repository=repo,
+        plan=plan,
+        expected_plan_hash=canonical_json_hash(plan),
+        protocol=protocol,
+        banks=banks,
+        forbidden_lineages=set(),
+    )
+    legacy = read(preserved)
+    assert receipt["assessment"] == legacy["assessment"]
+    assert receipt["derived_records_hash"] == legacy["derived_records_hash"]
+    assert not receipt["scientific_evidence"] and not receipt["successor_authorized"]
+    assert {
+        str(p.relative_to(root)): p.read_bytes() for p in root.rglob("*") if p.is_file()
+    } == source_bytes
+    plan["record_codec"] = "json-v1"
+    with pytest.raises(RepairError, match="explicit lossless"):
+        a.validate_assessment_plan(
+            plan,
+            expected_hash=canonical_json_hash(plan),
+            protocol=protocol,
+            banks=banks,
+            forbidden_lineages=set(),
+        )

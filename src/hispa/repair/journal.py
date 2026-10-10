@@ -11,8 +11,15 @@ from pathlib import Path
 import shutil
 import threading
 from hispa.artifacts.records import canonical_json_hash
-from hispa.repair.artifacts import private_root, write_once
+from hispa.repair.artifacts import private_root
 from hispa.repair.protocol import RepairError, digest
+from hispa.repair.record_codec import (
+    JSON_CODEC,
+    ZLIB_CODEC,
+    read_record,
+    write_record,
+    validate_codec,
+)
 from hispa.repair.runner import EpisodeRunner
 
 MAX_RECORD_BYTES = 64 * 1024 * 1024
@@ -45,31 +52,8 @@ def _binding(value):
     return json.loads(json.dumps(value))
 
 
-def _read(path, limit):
-    if path.is_symlink() or not path.is_file() or path.stat().st_size > limit:
-        raise RepairError("journal file missing, unsafe or oversized")
-
-    def pairs(items):
-        out = {}
-        for key, value in items:
-            if key in out:
-                raise RepairError("duplicate journal JSON key")
-            out[key] = value
-        return out
-
-    try:
-        value = json.loads(
-            path.read_bytes(),
-            object_pairs_hook=pairs,
-            parse_constant=lambda x: (_ for _ in ()).throw(
-                RepairError("nonfinite journal JSON")
-            ),
-        )
-        if type(value) is not dict:
-            raise RepairError("journal record must be an object")
-        return value
-    except (ValueError, OSError) as exc:
-        raise RepairError("invalid or interrupted journal file; preserve it") from exc
+def _read(path, limit, codec=JSON_CODEC):
+    return read_record(path, limit=limit, codec=codec)
 
 
 def _flush_directory(root):
@@ -88,8 +72,18 @@ class JournalledEpisode:
     """Exclusive mechanical episode continuation; caller supplies governance."""
 
     @classmethod
-    def create(cls, root, *, repository, binding, runner, record_limit):
-        obj = cls(root, repository, binding, runner, record_limit, create=True)
+    def create(
+        cls, root, *, repository, binding, runner, record_limit, record_codec=JSON_CODEC
+    ):
+        obj = cls(
+            root,
+            repository,
+            binding,
+            runner,
+            record_limit,
+            create=True,
+            record_codec=record_codec,
+        )
         try:
             if runner.state.completed_steps != 0 or runner.state.terminal:
                 raise RepairError("new journal requires a pristine episode")
@@ -102,6 +96,9 @@ class JournalledEpisode:
                 "record_limit": record_limit,
                 "initial_snapshot_hash": canonical_json_hash(snapshot),
             }
+            if obj.codec == ZLIB_CODEC:
+                header["schema_version"] = "hispa-repair-episode-journal/v2"
+                header["record_codec"] = obj.codec
             obj._publish("header.json", header)
             boundary = obj._boundary(0, None, None, snapshot, False)
             obj._publish("boundary-000000.json", boundary)
@@ -127,10 +124,19 @@ class JournalledEpisode:
         record_limit,
         expected_header_hash,
         expected_boundary_hash,
+        record_codec=JSON_CODEC,
     ):
         if not digest(expected_header_hash) or not digest(expected_boundary_hash):
             raise RepairError("reviewed journal header hash required")
-        obj = cls(root, repository, binding, runner, record_limit, create=False)
+        obj = cls(
+            root,
+            repository,
+            binding,
+            runner,
+            record_limit,
+            create=False,
+            record_codec=record_codec,
+        )
         try:
             obj._audit(expected_header_hash)
             if obj.latest_hash != expected_boundary_hash:
@@ -150,7 +156,18 @@ class JournalledEpisode:
             obj.close()
             raise
 
-    def __init__(self, root, repository, binding, runner, record_limit, *, create):
+    def __init__(
+        self,
+        root,
+        repository,
+        binding,
+        runner,
+        record_limit,
+        *,
+        create,
+        record_codec=JSON_CODEC,
+    ):
+        self.codec = validate_codec(record_codec)
         if (
             type(runner) is not EpisodeRunner
             or type(record_limit) is not int
@@ -193,12 +210,7 @@ class JournalledEpisode:
             raise RepairError("episode journal already owned or lock unavailable")
 
     def _publish(self, name, value):
-        raw = json.dumps(value, sort_keys=True, indent=2, allow_nan=False).encode(
-            "utf-8"
-        )
-        if len(raw) + 1 > self.limit:
-            raise RepairError("journal record exceeds declared budget")
-        write_once(self.root / name, value)
+        write_record(self.root / name, value, limit=self.limit, codec=self.codec)
         _flush_directory(self.root)
 
     def _record_budget(self, snapshot):
@@ -254,12 +266,17 @@ class JournalledEpisode:
 
     def _audit(self, expected_header_hash):
         stamps = self._file_stamps()
-        header = _read(self.root / "header.json", self.limit)
+        header = _read(self.root / "header.json", self.limit, self.codec)
+        fields = {"schema_version", "binding", "record_limit", "initial_snapshot_hash"}
+        schema = "hispa-repair-episode-journal/v1"
+        if self.codec == ZLIB_CODEC:
+            fields.add("record_codec")
+            schema = "hispa-repair-episode-journal/v2"
         if (
             type(header) is not dict
-            or set(header)
-            != {"schema_version", "binding", "record_limit", "initial_snapshot_hash"}
-            or header["schema_version"] != "hispa-repair-episode-journal/v1"
+            or set(header) != fields
+            or header["schema_version"] != schema
+            or (self.codec == ZLIB_CODEC and header.get("record_codec") != self.codec)
             or header["binding"] != self.binding
             or header["record_limit"] != self.limit
             or not digest(header["initial_snapshot_hash"])
@@ -273,13 +290,15 @@ class JournalledEpisode:
         previous = None
         last = None
         while f"boundary-{count:06d}.json" in names:
-            current = _read(self.root / f"boundary-{count:06d}.json", self.limit)
+            current = _read(
+                self.root / f"boundary-{count:06d}.json", self.limit, self.codec
+            )
             intent = None
             transition = None
             if count:
                 name = f"intent-{count:06d}.json"
                 known.add(name)
-                intent = _read(self.root / name, self.limit)
+                intent = _read(self.root / name, self.limit, self.codec)
                 if intent != {
                     "schema_version": "hispa-repair-action-intent/v1",
                     "binding_hash": canonical_json_hash(self.binding),
@@ -351,12 +370,14 @@ class JournalledEpisode:
         if (stat.st_ino, stat.st_dev) != (owned.st_ino, owned.st_dev):
             raise RepairError("journal lock file changed outside owner")
         if (
-            canonical_json_hash(_read(self.root / "header.json", self.limit))
+            canonical_json_hash(
+                _read(self.root / "header.json", self.limit, self.codec)
+            )
             != self.header_hash
         ):
             raise RepairError("journal header changed outside owner")
         if {p.name for p in self.root.iterdir()} != self.known or canonical_json_hash(
-            _read(self.root / f"boundary-{self.count:06d}.json", self.limit)
+            _read(self.root / f"boundary-{self.count:06d}.json", self.limit, self.codec)
         ) != self.latest_hash:
             raise RepairError("journal history changed outside owner")
         if (
@@ -487,6 +508,7 @@ def audit_closed_episode(
     record_limit,
     expected_header_hash,
     expected_boundary_hash,
+    record_codec=JSON_CODEC,
 ):
     """Read-only completed journal audit; no receiver, action or authorization.
 
@@ -505,6 +527,7 @@ def audit_closed_episode(
     if not digest(expected_header_hash) or not digest(expected_boundary_hash):
         raise RepairError("externally verified closed-journal header/tip required")
     value = object.__new__(JournalledEpisode)
+    value.codec = validate_codec(record_codec)
     value.binding = _binding(binding)
     if value.binding["stop_contract_hash"] != contract.hash:
         raise RepairError("closed-journal stop contract differs")
@@ -524,10 +547,12 @@ def audit_closed_episode(
         value._audit(expected_header_hash)
         if not value.latest["terminal"] or value.latest_hash != expected_boundary_hash:
             raise RepairError("completed journal terminal/tip differs")
-        initial = _read(value.root / "boundary-000000.json", record_limit)
+        initial = _read(value.root / "boundary-000000.json", record_limit, value.codec)
         records, recurrent_records = [], []
         for index in range(1, value.count + 1):
-            boundary = _read(value.root / f"boundary-{index:06d}.json", record_limit)
+            boundary = _read(
+                value.root / f"boundary-{index:06d}.json", record_limit, value.codec
+            )
             records.append(boundary["transition"])
             recurrent_records.append(boundary["snapshot"]["recurrent"])
         if value._file_stamps() != value.file_stamps:
