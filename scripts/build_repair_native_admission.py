@@ -78,6 +78,7 @@ def main():
         str(copied),
         "-o",
         str(extension),
+        "-ldl",
     ]
     compiled = run_logged(output / "logs", "native-inspector", command, environment)
     if compiled.returncode:
@@ -96,6 +97,48 @@ assert callable(v['relevant_args'])
 try:m.read_numpy_dispatch(object(),_ArrayFunctionDispatcher)
 except TypeError:pass
 else:raise RuntimeError('foreign object accepted')
+import _io,types
+from pathlib import Path
+native_io_types=(_io.StringIO,_io._TextIOBase,_io._IOBase)
+io_rows=[]
+for original in native_io_types:
+    io_result=m.read_io_type_bindings(_io,original)
+    assert io_result['defining_module'] is _io
+    assert tuple(row['type'] for row in io_result['native_types'])==native_io_types
+    library=Path(io_result['module_definition_origin']['path']).resolve()
+    assert library.is_file() and library.stat().st_size>0
+    for row in io_result['native_types']:
+        assert row['flags'] & (1<<8) and row['flags'] & (1<<9)
+        assert row['bases']==row['type'].__bases__
+        assert row['mro']==row['type'].__mro__
+        assert set(row['namespace'])==set(vars(row['type']))
+        assert all(row['namespace'][key] is item for key,item in vars(row['type']).items())
+        for pointer in row['slots'].values():
+            if pointer is not None: assert Path(pointer['path']).resolve()==library
+        for method in row['methods']:
+            assert Path(method['native']['path']).resolve()==library
+        for field in row['getsets']:
+            for direction in ('get','set'):
+                if field[direction] is not None:assert Path(field[direction]['path']).resolve()==library
+    io_rows.append(io_result)
+class ForeignIO(_io.StringIO):pass
+for foreign in (object,ForeignIO,len,object()):
+    try:m.read_io_type_bindings(_io,foreign)
+    except TypeError:pass
+    else:raise RuntimeError('foreign native IO type accepted')
+try:m.read_io_type_bindings(types.ModuleType('_io'),native_io_types[0])
+except TypeError:pass
+else:raise RuntimeError('unbacked native IO module accepted')
+for alias,original in zip(('StringIO','_TextIOBase','_IOBase'),native_io_types):
+    try:
+        setattr(_io,alias,ForeignIO)
+        try:m.read_io_type_bindings(_io,native_io_types[0])
+        except TypeError:pass
+        else:raise RuntimeError('changed native IO alias accepted')
+    finally:setattr(_io,alias,original)
+# Strong snapshots survived the alias mutations; no IO instance is constructed.
+assert tuple(row['type'] for row in io_rows[0]['native_types'])==native_io_types
+print('NATIVE_IO_MODULE_STATE_AND_SLOT_OWNERS_PASS')
 import numba, numba._dynfunc as dynfunc
 assert numba.__version__=='0.60.0'
 @numba.njit(cache=False)
@@ -186,6 +229,9 @@ print('NATIVE_INSPECTOR_READONLY_BINDING_PASS')
             "post_return_mutation_detected": True,
             "diagnostic_jit_fixture_compiled": True,
             "native_dispatch_table_verified": True,
+            "native_io_module_state_verified": True,
+            "native_io_alias_mutation_rejected": True,
+            "native_io_instance_invoked": False,
             "runtime_qualified": False,
             "scientific_evidence": False,
             "successor_authorized": False,

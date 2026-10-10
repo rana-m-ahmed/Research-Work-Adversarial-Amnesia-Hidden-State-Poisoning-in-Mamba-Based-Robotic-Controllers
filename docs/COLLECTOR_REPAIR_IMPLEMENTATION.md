@@ -919,3 +919,27 @@ executors still require authenticated custody, runtime/profile admission, sealed
 reservations, measured resource limits and stage-specific operational wiring.
 This read-only component neither writes a COMPLETE record nor authorizes motion,
 training, evaluation, retry or a successor stage.
+
+
+### Native IO Linux CPU build diagnostic (2026-10-10)
+
+The separately approved private version4 diagnostic compiled the IO reader twice
+using managed CPython3.12.13 and GCC13.3.0. Both 38,984-byte binaries matched
+SHA256 `fce368b804aa8a14c299426a91d83bd4a17fb9922a19b64097f00f9dfaab4783`.
+Downloaded source, two actual binaries, per-build logs and results were verified
+under matching version4 saved-source guards before and after output reads.
+
+The reader binds StringIO, TextIOBase and IOBase to the pinned native module
+state rather than treating heap-allocated type addresses as library symbols.
+It verifies immutable heap flags, exact inheritance and defining module, then
+records the interpreter library owning native slots, methods and descriptors.
+The Linux probes rejected foreign types, an unbacked module and individual alias
+replacement, retaining strong references without constructing an IO instance.
+Existing NumPy/Numba probes and executable equality checks also passed.
+
+This describes native ownership and process-local guards; it does not supply
+an independently admitted symbol/payload profile or IO provider to the production
+semantic exporter. UnsupportedOperation state, complete inheritance semantics,
+loaded-library identity and serializer dependencies remain admission requirements.
+Original version3 evidence stays unchanged. No Dataset, GPU, scientific callback,
+release, capacity or scientific gate approval was used or produced.

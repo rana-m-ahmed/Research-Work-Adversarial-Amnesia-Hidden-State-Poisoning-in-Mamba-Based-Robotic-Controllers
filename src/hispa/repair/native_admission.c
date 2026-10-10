@@ -3,11 +3,18 @@
  * A qualified loader must verify NumPy, interpreter and this binary's payloads
  * before inspecting objects. This source alone is not native admission.
  */
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE
+#endif
 #define PY_SSIZE_T_CLEAN
 #include <Python.h>
 #include <string.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <structmember.h>
+#ifdef __linux__
+#include <dlfcn.h>
+#endif
 
 #if PY_MAJOR_VERSION != 3 || PY_MINOR_VERSION != 12
 #error "Repair native inspector requires the declared CPython 3.12 ABI"
@@ -337,6 +344,299 @@ failed:
 
 }
 
+/* CPython v3.12.13 Modules/_io/_iomodule.h, Linux (no console type field).
+ * These types are immutable HEAP types. Their PyObject address is not a native
+ * library address. Match the owning module's internal type pointers instead. */
+typedef struct {
+    int initialized;
+    PyObject *unsupported_operation;
+    PyTypeObject *iobase, *newline_decoder, *rawiobase, *bufferediobase;
+    PyTypeObject *bufferedrwpair, *bufferedrandom, *bufferedreader, *bufferedwriter;
+    PyTypeObject *bytesiobuffer, *bytesio, *fileio, *stringio, *textiobase, *textwrapper;
+} RepairIOState;
+
+#ifdef __linux__
+static PyObject *
+native_owner(void *address, void *expected_base)
+{
+    Dl_info info;
+    if (address == NULL) return Py_NewRef(Py_None);
+    if (dladdr(address, &info) == 0 || info.dli_fname == NULL ||
+        info.dli_fbase == NULL || (expected_base && info.dli_fbase != expected_base)) {
+        PyErr_SetString(PyExc_TypeError, "IO native pointer has an unexpected loaded owner");
+        return NULL;
+    }
+    return Py_BuildValue("{s:s,s:K,s:K,s:K}",
+        "path", info.dli_fname,
+        "library_base", (unsigned long long)(uintptr_t)info.dli_fbase,
+        "address", (unsigned long long)(uintptr_t)address,
+        "relative_address", (unsigned long long)((uintptr_t)address-(uintptr_t)info.dli_fbase));
+}
+
+static int
+io_slot(PyObject *slots, const char *name, void *pointer, void *owner)
+{
+    PyObject *record = native_owner(pointer, owner);
+    if (record == NULL) return -1;
+    int result = PyDict_SetItemString(slots, name, record);
+    Py_DECREF(record);
+    return result;
+}
+
+static PyObject *
+io_type_snapshot(PyTypeObject *type, void *owner)
+{
+    PyObject *slots = PyDict_New(), *methods = PyList_New(0), *getsets = PyList_New(0);
+    PyObject *members = PyList_New(0);
+    PyObject *namespace = NULL, *result = NULL;
+    if (slots == NULL || methods == NULL || getsets == NULL || members == NULL) goto done;
+#define IO_SLOT(field) if (io_slot(slots, #field, (void *)(uintptr_t)type->field, owner) < 0) goto done
+    IO_SLOT(tp_dealloc); IO_SLOT(tp_getattr); IO_SLOT(tp_setattr); IO_SLOT(tp_repr);
+    IO_SLOT(tp_hash); IO_SLOT(tp_call); IO_SLOT(tp_str); IO_SLOT(tp_getattro);
+    IO_SLOT(tp_setattro); IO_SLOT(tp_traverse); IO_SLOT(tp_clear); IO_SLOT(tp_richcompare);
+    IO_SLOT(tp_iter); IO_SLOT(tp_iternext); IO_SLOT(tp_descr_get); IO_SLOT(tp_descr_set);
+    IO_SLOT(tp_init); IO_SLOT(tp_alloc); IO_SLOT(tp_new); IO_SLOT(tp_free);
+    IO_SLOT(tp_is_gc); IO_SLOT(tp_del); IO_SLOT(tp_finalize); IO_SLOT(tp_vectorcall);
+#undef IO_SLOT
+#define IO_TABLE(table, field) if (io_slot(slots, #table "." #field, type->table ? (void *)(uintptr_t)type->table->field : NULL, owner) < 0) goto done
+    IO_TABLE(tp_as_async, am_await); IO_TABLE(tp_as_async, am_aiter);
+    IO_TABLE(tp_as_async, am_anext); IO_TABLE(tp_as_async, am_send);
+    IO_TABLE(tp_as_buffer, bf_getbuffer); IO_TABLE(tp_as_buffer, bf_releasebuffer);
+    IO_TABLE(tp_as_mapping, mp_length); IO_TABLE(tp_as_mapping, mp_subscript);
+    IO_TABLE(tp_as_mapping, mp_ass_subscript);
+    IO_TABLE(tp_as_sequence, sq_length); IO_TABLE(tp_as_sequence, sq_concat);
+    IO_TABLE(tp_as_sequence, sq_repeat); IO_TABLE(tp_as_sequence, sq_item);
+    IO_TABLE(tp_as_sequence, sq_ass_item); IO_TABLE(tp_as_sequence, sq_contains);
+    IO_TABLE(tp_as_sequence, sq_inplace_concat); IO_TABLE(tp_as_sequence, sq_inplace_repeat);
+    IO_TABLE(tp_as_number, nb_add); IO_TABLE(tp_as_number, nb_subtract);
+    IO_TABLE(tp_as_number, nb_multiply); IO_TABLE(tp_as_number, nb_remainder);
+    IO_TABLE(tp_as_number, nb_divmod); IO_TABLE(tp_as_number, nb_power);
+    IO_TABLE(tp_as_number, nb_negative); IO_TABLE(tp_as_number, nb_positive);
+    IO_TABLE(tp_as_number, nb_absolute); IO_TABLE(tp_as_number, nb_bool);
+    IO_TABLE(tp_as_number, nb_invert); IO_TABLE(tp_as_number, nb_lshift);
+    IO_TABLE(tp_as_number, nb_rshift); IO_TABLE(tp_as_number, nb_and);
+    IO_TABLE(tp_as_number, nb_xor); IO_TABLE(tp_as_number, nb_or);
+    IO_TABLE(tp_as_number, nb_int); IO_TABLE(tp_as_number, nb_float);
+    IO_TABLE(tp_as_number, nb_inplace_add); IO_TABLE(tp_as_number, nb_inplace_subtract);
+    IO_TABLE(tp_as_number, nb_inplace_multiply); IO_TABLE(tp_as_number, nb_inplace_remainder);
+    IO_TABLE(tp_as_number, nb_inplace_power); IO_TABLE(tp_as_number, nb_inplace_lshift);
+    IO_TABLE(tp_as_number, nb_inplace_rshift); IO_TABLE(tp_as_number, nb_inplace_and);
+    IO_TABLE(tp_as_number, nb_inplace_xor); IO_TABLE(tp_as_number, nb_inplace_or);
+    IO_TABLE(tp_as_number, nb_floor_divide); IO_TABLE(tp_as_number, nb_true_divide);
+    IO_TABLE(tp_as_number, nb_inplace_floor_divide); IO_TABLE(tp_as_number, nb_inplace_true_divide);
+    IO_TABLE(tp_as_number, nb_index); IO_TABLE(tp_as_number, nb_matrix_multiply);
+    IO_TABLE(tp_as_number, nb_inplace_matrix_multiply);
+#undef IO_TABLE
+    if (type->tp_members != NULL) {
+        int terminated = 0;
+        for (int i = 0; i < 128; ++i) {
+            PyMemberDef *definition = &type->tp_members[i];
+            if (definition->name == NULL) { terminated = 1; break; }
+            if (strnlen(definition->name, 256) == 256) {
+                PyErr_SetString(PyExc_TypeError, "IO member name exceeds its declared bound");
+                goto done;
+            }
+            PyObject *row = Py_BuildValue("{s:s,s:i,s:n,s:i}", "name", definition->name,
+                "type", definition->type, "offset", definition->offset,
+                "flags", definition->flags);
+            if (row == NULL) goto done;
+            int added = PyList_Append(members, row);
+            Py_DECREF(row);
+            if (added < 0) goto done;
+        }
+        if (!terminated) {
+            PyErr_SetString(PyExc_TypeError, "IO member table lacks a bounded sentinel");
+            goto done;
+        }
+    }
+    if (type->tp_methods != NULL) {
+        int terminated = 0;
+        for (int i = 0; i < 128; ++i) {
+            PyMethodDef *definition = &type->tp_methods[i];
+            if (definition->ml_name == NULL) { terminated = 1; break; }
+            if (strnlen(definition->ml_name, 256) == 256 || definition->ml_meth == NULL) {
+                PyErr_SetString(PyExc_TypeError, "IO method table exceeds its declared bounds");
+                goto done;
+            }
+            PyObject *binding = native_owner((void *)(uintptr_t)definition->ml_meth, owner);
+            if (binding == NULL) goto done;
+            PyObject *row = Py_BuildValue("{s:s,s:i,s:O}", "name", definition->ml_name,
+                "flags", definition->ml_flags, "native", binding);
+            Py_DECREF(binding);
+            if (row == NULL) goto done;
+            int added = PyList_Append(methods, row);
+            Py_DECREF(row);
+            if (added < 0) goto done;
+        }
+        if (!terminated) {
+            PyErr_SetString(PyExc_TypeError, "IO method table lacks a bounded sentinel");
+            goto done;
+        }
+    }
+    if (type->tp_getset != NULL) {
+        int terminated = 0;
+        for (int i = 0; i < 128; ++i) {
+            PyGetSetDef *definition = &type->tp_getset[i];
+            if (definition->name == NULL) { terminated = 1; break; }
+            if (strnlen(definition->name, 256) == 256) {
+                PyErr_SetString(PyExc_TypeError, "IO getset name exceeds its declared bound");
+                goto done;
+            }
+            PyObject *get = native_owner((void *)(uintptr_t)definition->get, owner);
+            PyObject *set = native_owner((void *)(uintptr_t)definition->set, owner);
+            if (get == NULL || set == NULL) { Py_XDECREF(get); Py_XDECREF(set); goto done; }
+            PyObject *row = Py_BuildValue("{s:s,s:O,s:O,s:K}", "name", definition->name,
+                "get", get, "set", set,
+                "closure_address", (unsigned long long)(uintptr_t)definition->closure);
+            Py_DECREF(get); Py_DECREF(set);
+            if (row == NULL) goto done;
+            int added = PyList_Append(getsets, row);
+            Py_DECREF(row);
+            if (added < 0) goto done;
+        }
+        if (!terminated) {
+            PyErr_SetString(PyExc_TypeError, "IO getset table lacks a bounded sentinel");
+            goto done;
+        }
+    }
+    namespace = PyDict_Copy(type->tp_dict);
+    if (namespace == NULL) goto done;
+    result = Py_BuildValue("{s:O,s:O,s:O,s:O,s:O,s:O,s:k,s:n,s:n,s:n,s:n,s:n}",
+        "type", (PyObject *)type, "bases", type->tp_bases, "mro", type->tp_mro,
+        "namespace", namespace, "slots", slots, "methods", methods,
+        "flags", type->tp_flags, "basicsize", type->tp_basicsize,
+        "itemsize", type->tp_itemsize, "dictoffset", type->tp_dictoffset,
+        "weaklistoffset", type->tp_weaklistoffset,
+        "vectorcall_offset", type->tp_vectorcall_offset);
+    if (result && PyDict_SetItemString(result, "getsets", getsets) < 0) Py_CLEAR(result);
+    if (result && PyDict_SetItemString(result, "members", members) < 0) Py_CLEAR(result);
+done:
+    Py_XDECREF(namespace); Py_XDECREF(slots); Py_XDECREF(methods); Py_XDECREF(getsets);
+    Py_XDECREF(members);
+    return result;
+}
+#endif
+
+static PyObject *
+read_io_type_bindings(PyObject *module, PyObject *args)
+{
+    (void)module;
+#ifndef __linux__
+    (void)args;
+    PyErr_SetString(PyExc_TypeError, "IO native provenance requires qualified Linux");
+    return NULL;
+#else
+    PyObject *io, *value;
+    if (!PyArg_ParseTuple(args, "OO:read_io_type_bindings", &io, &value)) return NULL;
+    if (sizeof(void *) != 8 || !PyModule_CheckExact(io) || Py_TYPE(value) != &PyType_Type) {
+        PyErr_SetString(PyExc_TypeError, "exact Linux64 module and native IO type required");
+        return NULL;
+    }
+    PyModuleDef *definition = PyModule_GetDef(io);
+    if (definition == NULL) {
+        if (!PyErr_Occurred()) PyErr_SetString(PyExc_TypeError, "native IO module definition required");
+        return NULL;
+    }
+    Dl_info definition_info, interpreter_info;
+    if (!dladdr(definition, &definition_info) ||
+        !dladdr(&PyType_Type, &interpreter_info) ||
+        definition_info.dli_fbase == NULL ||
+        definition_info.dli_fbase != interpreter_info.dli_fbase) {
+        PyErr_SetString(PyExc_TypeError, "IO definition must belong to the loaded interpreter");
+        return NULL;
+    }
+    const char *module_name = PyModule_GetName(io);
+    if (module_name == NULL) return NULL;
+    if (definition->m_name == NULL || strcmp(definition->m_name, "io") != 0 ||
+        definition->m_size != (Py_ssize_t)sizeof(RepairIOState) ||
+        strcmp(module_name, "_io") != 0) {
+        PyErr_SetString(PyExc_TypeError, "IO module does not match the pinned native definition");
+        return NULL;
+    }
+    RepairIOState *state = PyModule_GetState(io);
+    if (state == NULL) {
+        if (!PyErr_Occurred()) PyErr_SetString(PyExc_TypeError, "native IO module state required");
+        return NULL;
+    }
+    RepairIOState before;
+    memcpy(&before, state, sizeof(before));
+    PyTypeObject *type = (PyTypeObject *)value;
+    const char *symbol = NULL;
+    if (type == state->stringio) symbol = "StringIO";
+    else if (type == state->textiobase) symbol = "_TextIOBase";
+    else if (type == state->iobase) symbol = "_IOBase";
+    /* initialized is an unused, zero-initialized field in this pinned source. */
+    if (state->initialized != 0 || state->unsupported_operation == NULL || symbol == NULL ||
+        PyDict_GetItemString(PyModule_GetDict(io), symbol) != value) {
+        PyErr_SetString(PyExc_TypeError, "IO type differs from its native state or module slot");
+        return NULL;
+    }
+    PyTypeObject *chain[] = {state->stringio, state->textiobase, state->iobase};
+    const char *symbols[] = {"StringIO", "_TextIOBase", "_IOBase"};
+    PyObject *snapshots = PyTuple_New(3), *origin = NULL, *result = NULL;
+    if (snapshots == NULL) return NULL;
+    Dl_info info;
+    if (!dladdr(definition, &info) || info.dli_fname == NULL || info.dli_fbase == NULL) {
+        PyErr_SetString(PyExc_TypeError, "IO module native library ownership is unresolved");
+        goto done;
+    }
+    origin = native_owner(definition, NULL);
+    if (origin == NULL) goto done;
+    for (int i = 0; i < 3; ++i) {
+        PyTypeObject *current = chain[i];
+        PyTypeObject *base = i == 2 ? &PyBaseObject_Type : chain[i+1];
+        if (current == NULL || Py_TYPE(current) != &PyType_Type ||
+            PyDict_GetItemString(PyModule_GetDict(io), symbols[i]) != (PyObject *)current ||
+            !(current->tp_flags & Py_TPFLAGS_IMMUTABLETYPE) ||
+            !(current->tp_flags & Py_TPFLAGS_HEAPTYPE) ||
+            current->tp_base != base || !PyTuple_CheckExact(current->tp_bases) ||
+            PyTuple_GET_SIZE(current->tp_bases) != 1 ||
+            PyTuple_GET_ITEM(current->tp_bases, 0) != (PyObject *)base ||
+            !PyTuple_CheckExact(current->tp_mro) || PyTuple_GET_SIZE(current->tp_mro) != 4-i ||
+            !PyDict_CheckExact(current->tp_dict) || PyDict_Size(current->tp_dict) > 256) {
+            PyErr_SetString(PyExc_TypeError, "IO immutable native inheritance layout differs");
+            goto done;
+        }
+        PyObject *owner = PyType_GetModule(current);
+        if (owner == NULL) goto done;
+        if (owner != io) {
+            PyErr_SetString(PyExc_TypeError, "IO native type has a different defining module");
+            goto done;
+        }
+        for (int j = i; j < 3; ++j) {
+            if (PyTuple_GET_ITEM(current->tp_mro, j-i) != (PyObject *)chain[j]) {
+                PyErr_SetString(PyExc_TypeError, "IO native MRO entry differs");
+                goto done;
+            }
+        }
+        if (PyTuple_GET_ITEM(current->tp_mro, 3-i) != (PyObject *)&PyBaseObject_Type) {
+            PyErr_SetString(PyExc_TypeError, "IO native MRO object root differs");
+            goto done;
+        }
+        PyObject *snapshot = io_type_snapshot(current, info.dli_fbase);
+        if (snapshot == NULL) goto done;
+        PyTuple_SET_ITEM(snapshots, i, snapshot);
+    }
+    result = Py_BuildValue("{s:O,s:s,s:O,s:O}", "defining_module", io,
+        "requested_symbol", symbol, "module_definition_origin", origin,
+        "native_types", snapshots);
+    if (result && (PyModule_GetDef(io) != definition || PyModule_GetState(io) != state ||
+        memcmp(state, &before, sizeof(before)) != 0)) {
+        PyErr_SetString(PyExc_TypeError, "IO native module state changed during inspection");
+        Py_CLEAR(result);
+    }
+    for (int i = 0; result && i < 3; ++i) {
+        if (PyDict_GetItemString(PyModule_GetDict(io), symbols[i]) != (PyObject *)chain[i]) {
+            PyErr_SetString(PyExc_TypeError, "IO alias changed during inspection");
+            Py_CLEAR(result);
+        }
+    }
+done:
+    Py_XDECREF(origin); Py_DECREF(snapshots);
+    return result;
+#endif
+}
+
 static PyMethodDef methods[] = {
     {"read_numpy_dispatch", read_numpy_dispatch, METH_VARARGS,
      "Read actual sealed NumPy callback bindings; never call them."},
@@ -344,6 +644,8 @@ static PyMethodDef methods[] = {
      "Read actual compiled closure/environment bindings without invocation."},
     {"read_numba_dispatch_table", read_numba_dispatch_table, METH_VARARGS,
      "Read actual native dispatch entries/signatures without invocation."},
+    {"read_io_type_bindings", read_io_type_bindings, METH_VARARGS,
+     "Read original native IO types, inheritance and loaded slot owners without invocation."},
     {NULL, NULL, 0, NULL}
 };
 
