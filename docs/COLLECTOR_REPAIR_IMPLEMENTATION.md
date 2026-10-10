@@ -618,3 +618,33 @@ one-create/read-only recovery, verified private upload and public-receipt commit
 barriers, then safe release of only the verified closed local episode. No source
 component here releases a journal or authorizes a scientific successor. The
 original V5 C2 record is unchanged.
+
+
+### Authenticated closed-episode read provider
+
+`custody_provider.RemoteEpisodeProvider` supplies the streamed assessment reader
+with a concrete read-only transport. Each catalog entry names a public regular
+Git blob under `governance/repair/<study>/closed-episodes/<lineage>.json`. The
+record binds the exact assessment plan, lineage, bundle receipt and Dataset
+receipt using `hispa-repair-closed-episode-custody/v1`. It has no scientific or
+successor authority. The named evidence commit must descend from execution
+source, remain reachable from authenticated origin/main, and contain the same
+bounded regular-file bytes as current remote main. Both receipt hashes must
+match the externally authenticated catalog before private download.
+
+The provider requires a ready immutable version-one Dataset before and after
+download. It inventories the actual downloaded bytes, restores and re-audits
+the externally bound full journal, and yields one private episode. Only the
+creating thread may use it; overlapping contexts and changed plan identities
+are rejected before remote/private access. It removes only its own newly
+created scratch copy after the consumer returns successfully. Any download,
+restore, consumer or cleanup failure quarantines the provider and preserves
+the failed directory. Original journals and remote files are never deleted.
+
+This component does not publish a public receipt or offload the original local
+journal. The transport supervisor still needs verified one-create upload,
+public receipt commit and safe original-release barriers. The downloader and
+network Git adapter belong to that qualified supervisor; injectable test
+transports do not establish trust. Real local-Git/mechanical-journal tests
+establish these delivery bindings, not Kaggle privacy/quota, bounded transfer
+behavior, complete production admission or scientific execution readiness.

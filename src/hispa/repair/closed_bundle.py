@@ -261,12 +261,9 @@ class _Reader:
             raise RepairError("closed bundle has unexpected decoded payload")
 
 
-def restore_closed_episode(
-    bundle,
-    root,
-    *,
-    repository,
+def validate_closed_bundle_receipt(
     receipt,
+    *,
     expected_receipt_hash,
     binding,
     contract,
@@ -276,6 +273,7 @@ def restore_closed_episode(
     expected_boundary_hash,
     episode_byte_budget,
 ):
+    """Validate public identity and bounded inventory before private access."""
     _budget(episode_byte_budget)
     if (
         type(receipt) is not dict
@@ -314,6 +312,36 @@ def restore_closed_episode(
     )
     if canonical_json_hash(manifest) != receipt["manifest_hash"]:
         raise RepairError("closed bundle manifest hash differs")
+    return total
+
+
+def restore_closed_episode(
+    bundle,
+    root,
+    *,
+    repository,
+    receipt,
+    expected_receipt_hash,
+    binding,
+    contract,
+    record_limit,
+    record_codec,
+    expected_header_hash,
+    expected_boundary_hash,
+    episode_byte_budget,
+):
+    total = validate_closed_bundle_receipt(
+        receipt,
+        expected_receipt_hash=expected_receipt_hash,
+        binding=binding,
+        contract=contract,
+        record_limit=record_limit,
+        record_codec=record_codec,
+        expected_header_hash=expected_header_hash,
+        expected_boundary_hash=expected_boundary_hash,
+        episode_byte_budget=episode_byte_budget,
+    )
+    manifest = receipt["manifest"]
     bundle = Path(bundle)
     root = private_root(Path(root), Path(repository))
     if (
