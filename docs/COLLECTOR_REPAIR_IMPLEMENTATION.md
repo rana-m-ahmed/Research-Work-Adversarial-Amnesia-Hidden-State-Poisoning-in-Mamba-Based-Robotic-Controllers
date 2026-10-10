@@ -833,3 +833,54 @@ qualified parent and flushes the state directory and its parent before packing.
 Both fresh and preserved private Dataset receipts must match the requested stage
 and run ID in addition to byte inventory, handle and version. These changes do
 not supply a native, filesystem, capacity or scientific admission record.
+
+
+### Native dispatch-table Linux CPU diagnostic (2026-10-10)
+
+The private version3 diagnostic built the reviewed inspector twice in managed
+CPython3.12.13 with NumPy2.0.2, Numba0.60.0 and llvmlite0.43.0. Both binaries
+matched SHA256 `d5881c3808521f25a247c88bf11aa3c59b5954d399a55f825e81f0c8b6efca17`.
+The probe checked actual ordered native entries and signature codes, rejected
+foreign entries, retained an owned result and rejected a deliberately cleared
+native table on the next inspection. It compiled a separate identity fixture
+without invoking it. No Dataset, GPU or scientific callback was used.
+
+Version2 remains preserved as a failed diagnostic. Its assertion incorrectly
+expected synchronous Python GC reentrancy during C allocation. CPython3.12
+schedules automatic collection at interpreter safe points. Version3 explicitly
+reports `allocation_reentrancy_exercised=false`; it proves post-return mutation
+rejection, not dynamic execution of the within-C final drift branch. The defensive
+buffer copies and final checks remain intact. Diagnostic GC callback execution is
+reported separately from scientific/compiled-fixture invocation.
+
+These are primitive build/ABI probes, not a production Numba admission provider.
+Type-manager conversion semantics, compiled engine/library mappings, production
+cache ownership and complete callback/configuration/assets/XML provenance still
+require frozen pinned-runtime qualification. No native-admission, release,
+filesystem, capacity or scientific approval record is created by this diagnostic.
+
+
+### Measured model-fingerprint overhead and compatible optimization
+
+A completed host-CPU engineering run preserved all400 steps in a40,625,806-byte
+journal, packed a29,637,270-byte opaque bundle, and restored exact local bytes.
+Original plus bundle plus local restore occupied110,888,882 bytes. This single
+untrained/expert fixture took7213.703 seconds. It does not qualify production
+capacity, GPU RAM, worst-case bounds, cloud quota or remote throughput. The legacy
+sample phase `remote_verified` in this diagnostic denotes LOCAL restore only;
+its controlling result explicitly says `kaggle_remote_verified=false`.
+
+Profiling identified repeated JSON serialization of the entire compiled model.
+The fingerprint emitter now streams the same legacy canonical JSON tokens for
+encode-generated numerical records, avoiding a second JSON escape scan of large
+hex strings. It still enumerates, encodes and hashes every previously included
+model/option byte on every call: no digest cache, field exclusion, quantization,
+changed digest schema or weakened mutation detection is introduced.
+
+Fifty-three encoding cases and five actual-model comparisons reproduced exact
+legacy digests, including option, numerical-array and texture-byte mutations and
+restoration. On this host one diagnostic step fell from16.351 to8.214 seconds;
+actions and cache/controller/recurrent snapshots matched. Complete snapshot hashes
+differed because the separate processes did not initialize global Python/NumPy
+RNG identically; those original snapshots are preserved without normalization.
+These are diagnostic observations, not pinned GPU timings or resource ceilings.

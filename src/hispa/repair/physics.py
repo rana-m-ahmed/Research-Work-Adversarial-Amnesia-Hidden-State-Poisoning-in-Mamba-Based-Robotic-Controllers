@@ -84,6 +84,49 @@ def _mujoco(model):
     return mujoco
 
 
+def _model_records_hash(records):
+    """Preserve legacy canonical JSON bytes without escaping large known hex.
+
+    Values originate solely from numerical.encode or bytes.hex above. No digest
+    cache, field exclusion, quantization or executable-payload exclusion occurs.
+    """
+    import json
+
+    result = hashlib.sha256()
+
+    def small(value):
+        return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode()
+
+    def value(record):
+        if type(record) is dict and set(record) == {"scalar"}:
+            result.update(b'{"scalar":')
+            value(record["scalar"])
+            result.update(b'}')
+        elif type(record) is dict and set(record) == {"array"}:
+            array = record["array"]
+            result.update(b'{"array":{"dtype":')
+            result.update(small(array["dtype"]))
+            result.update(b',"hex":"')
+            # encode() generated this exact lowercase hex. It contains no JSON
+            # escapes; update its UTF-8 bytes without JSON's second full scan.
+            result.update(array["hex"].encode("ascii"))
+            result.update(b'","shape":')
+            result.update(small(array["shape"]))
+            result.update(b'}}')
+        else:
+            result.update(small(record))
+
+    result.update(b'{')
+    for index, key in enumerate(sorted(records)):
+        if index:
+            result.update(b',')
+        result.update(small(key))
+        result.update(b':')
+        value(records[key])
+    result.update(b'}')
+    return result.hexdigest()
+
+
 def model_fingerprint(model) -> str:
     """Hash compiled numerical model and options, not just its source XML."""
     _mujoco(model)
@@ -99,7 +142,7 @@ def model_fingerprint(model) -> str:
                 records[prefix + "." + name] = encode(value)
             elif isinstance(value, bytes):
                 records[prefix + "." + name] = value.hex()
-    return canonical_json_hash(records)
+    return _model_records_hash(records)
 
 
 def export_integration(

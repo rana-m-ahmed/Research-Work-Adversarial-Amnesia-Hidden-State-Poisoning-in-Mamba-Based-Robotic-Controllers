@@ -113,6 +113,47 @@ assert type(n['entrypoint_address']) is int and n['entrypoint_address']>0
 try:m.read_numba_entrypoint(len,dynfunc._Closure,dynfunc.Environment)
 except TypeError:pass
 else:raise RuntimeError('foreign native entry accepted')
+import gc,numba._dispatcher as native_dispatcher
+owned=tuple(item.entry_point for item in diagnostic_identity.overloads.values())
+table=m.read_numba_dispatch_table(diagnostic_identity,type(diagnostic_identity),native_dispatcher.Dispatcher,owned)
+assert table['entry_points']==owned and len(table['signature_codes'])==1
+assert table['signature_codes'][0]==(numba.types.float64._code,)
+assert table['argument_names']==('value',)
+try:m.read_numba_dispatch_table(diagnostic_identity,type(diagnostic_identity),native_dispatcher.Dispatcher,())
+except TypeError:pass
+else:raise RuntimeError('empty owned entry set accepted')
+try:m.read_numba_dispatch_table(diagnostic_identity,type(diagnostic_identity),native_dispatcher.Dispatcher,(len,))
+except TypeError:pass
+else:raise RuntimeError('foreign native entry accepted')
+# CPython3.12 schedules automatic GC at interpreter safe points, so a pure
+# C reader does not synchronously run Python GC callbacks while allocating.
+# Retain its successful snapshot, explicitly mutate only the isolated fixture,
+# then prove the next inspection detects actual native population drift.
+reader=m.read_numba_dispatch_table
+reader_arguments=(diagnostic_identity,type(diagnostic_identity),native_dispatcher.Dispatcher,owned)
+retained=reader(*reader_arguments)
+assert retained['entry_points']==owned
+original_callbacks=tuple(gc.callbacks);events=[];armed=False
+def clear_after_return(phase,info):
+    if armed and phase=='start' and not events:
+        diagnostic_identity._clear();events.append('native_table_cleared')
+gc.callbacks.append(clear_after_return)
+try:
+    armed=True
+    gc.collect()
+finally:
+    armed=False
+    gc.callbacks.remove(clear_after_return)
+assert events==['native_table_cleared'],'post-return mutation was not exercised'
+assert tuple(gc.callbacks)==original_callbacks
+assert retained['entry_points']==owned,'owned result snapshot lost its entries'
+try:
+    reader(*reader_arguments)
+except TypeError as exc:
+    assert str(exc)=='unsupported or changed actual native overload population',str(exc)
+else:
+    raise RuntimeError('post-return native population mutation was accepted')
+print('NATIVE_DISPATCH_TABLE_POST_RETURN_MUTATION_REJECTED')
 print('NATIVE_INSPECTOR_READONLY_BINDING_PASS')
 """
     verified = run_logged(
@@ -137,8 +178,14 @@ print('NATIVE_INSPECTOR_READONLY_BINDING_PASS')
             "binary_size_bytes": extension.stat().st_size,
             "toolchain": config,
             "callback_invoked": False,
+            "callback_invoked_scope": "scientific_callback_only",
+            "scientific_callback_invoked": False,
+            "compiled_fixture_invoked": False,
+            "diagnostic_gc_callback_invoked": True,
+            "allocation_reentrancy_exercised": False,
+            "post_return_mutation_detected": True,
             "diagnostic_jit_fixture_compiled": True,
-            "native_dispatch_table_verified": False,
+            "native_dispatch_table_verified": True,
             "runtime_qualified": False,
             "scientific_evidence": False,
             "successor_authorized": False,

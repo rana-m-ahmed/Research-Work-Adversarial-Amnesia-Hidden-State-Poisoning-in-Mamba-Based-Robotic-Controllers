@@ -1,0 +1,19 @@
+{
+  "decision": "HOST_ENGINEERING_RESOURCE_AND_DIGEST_COMPATIBILITY_OBSERVED",
+  "horizon": 400,
+  "journal_bytes": 40625806,
+  "opaque_bundle_bytes": 29637270,
+  "workspace_bytes": 110888882,
+  "elapsed_seconds": 7213.7029999999795,
+  "local_restoration_exact": true,
+  "kaggle_remote_verified": false,
+  "production_capacity_qualified": false,
+  "linux_peak_ram_measured": false,
+  "legacy_digest_case_count": 53,
+  "actual_model_case_count": 5,
+  "legacy_profile_step_seconds": 16.351,
+  "optimized_profile_step_seconds": 8.214,
+  "full_snapshot_match_claimed": false,
+  "scientific_evidence": false,
+  "successor_authorized": false
+}
