@@ -739,6 +739,13 @@ source and both native binary hashes, exact pins and independent review identity
 An absent or unfrozen study cannot load the artifact. No admission record has
 been manufactured by this implementation.
 
+The native loader binds the checkout HEAD before protocol/runtime preflight.
+It requires that same clean main checkout after preflight, authenticated fetch,
+public admission reads and immediately before private artifact access and native
+initialization. Advancing both local and remote main during that audit cannot
+rebind the already reviewed source. This is a race rejection under the qualified
+exclusive supervisor; it does not attest arbitrary concurrent native writers.
+
 The loader holds original module/type/entry-point references and filesystem
 stamps. Only the owner thread can inspect; replaced namespaces, metadata or
 entry points reject. Failed module initialization leaves its namespace occupied

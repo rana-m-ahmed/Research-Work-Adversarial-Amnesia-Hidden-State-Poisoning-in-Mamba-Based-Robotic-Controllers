@@ -1,0 +1,163 @@
+"""Real Git admission races; synthetic records confer no native approval."""
+
+import json
+import subprocess
+from types import SimpleNamespace
+
+import pytest
+from hispa.artifacts.records import canonical_json_hash
+from hispa.repair import native_reader as n
+from hispa.repair.protocol import RepairError
+
+
+def git(root, *args):
+    return (
+        subprocess.run(["git", "-C", str(root), *args], capture_output=True, check=True)
+        .stdout.decode()
+        .strip()
+    )
+
+
+@pytest.fixture
+def admission_repository(tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        n,
+        "sys",
+        SimpleNamespace(platform="diagnostic-unsupported", version_info=(3, 12, 13)),
+    )
+    root = tmp_path / "repository"
+    root.mkdir()
+    git(root, "init", "-b", "main")
+    git(root, "config", "user.name", "Diagnostic Fixture")
+    git(root, "config", "user.email", "diagnostic@example.invalid")
+    binding = {
+        "study_id": "repair-fixture",
+        "source_commit": "a" * 40,
+        "protocol_hash": "b" * 64,
+        "runtime_hash": "c" * 64,
+    }
+    record = {
+        "schema_version": "hispa-repair-native-inspector-admission/v1",
+        "decision": "NATIVE_DISPATCH_INSPECTOR_ADMITTED",
+        **binding,
+        "python": [3, 12, 13],
+        "numpy_version": "2.0.2",
+        "inspector_source_sha256": "d" * 64,
+        "inspector_binary_sha256": "e" * 64,
+        "numpy_native_sha256": "f" * 64,
+        "independent_review_hash": "1" * 64,
+        "scientific_evidence": False,
+        "successor_authorized": False,
+    }
+    path = root / "governance/repair/repair-fixture/native_inspector_admission.json"
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps(record), encoding="utf-8")
+    git(root, "add", ".")
+    git(root, "commit", "-m", "Synthetic admission race fixture, no approval")
+    remote = tmp_path / "origin.git"
+    subprocess.run(
+        ["git", "init", "--bare", str(remote)], capture_output=True, check=True
+    )
+    git(root, "remote", "add", "origin", str(remote))
+    git(root, "push", "origin", "HEAD:main")
+    monkeypatch.setattr(
+        n, "load_protocol", lambda *_args, **_kw: {"study_id": binding["study_id"]}
+    )
+    monkeypatch.setattr(n, "preflight_stage", lambda *_: dict(binding))
+    monkeypatch.setattr(
+        n,
+        "private_root",
+        lambda *_: pytest.fail("private binary access before rejected admission"),
+    )
+    monkeypatch.setattr(
+        n,
+        "_load_once",
+        lambda *_: pytest.fail("native initialization before rejected admission"),
+    )
+    return root, path, record, binding
+
+
+def construct(fixture, network=None):
+    root, _, record, _ = fixture
+    return n.NativeDispatchReader(
+        repository=root,
+        protocol_path=root / "unused.json",
+        stage="physical_audit",
+        artifact=root.parent / "private.so",
+        expected_admission_hash=canonical_json_hash(record),
+        network_git=network or (lambda args: git(root, *args)),
+    )
+
+
+def advance_both(root):
+    git(root, "commit", "--allow-empty", "-m", "Source changed after initial audit")
+    git(root, "push", "origin", "HEAD:main")
+
+
+def test_valid_metadata_reaches_platform_barrier_without_private_access(
+    admission_repository,
+):
+    with pytest.raises(RepairError, match="pinned Linux Python"):
+        construct(admission_repository)
+
+
+def test_preflight_cannot_rebind_initial_source(admission_repository, monkeypatch):
+    root, _, _, binding = admission_repository
+
+    def preflight(*_):
+        advance_both(root)
+        return dict(binding)
+
+    monkeypatch.setattr(n, "preflight_stage", preflight)
+    with pytest.raises(RepairError, match="admitted source changed"):
+        construct(admission_repository)
+
+
+@pytest.mark.parametrize(
+    "mutation", ["both_heads", "worktree", "index", "untracked", "detached"]
+)
+def test_authenticated_fetch_cannot_change_admitted_checkout(
+    admission_repository, mutation
+):
+    root, path, _, _ = admission_repository
+
+    def network(args):
+        git(root, *args)
+        if mutation == "both_heads":
+            advance_both(root)
+            return git(root, *args)
+        if mutation in ("worktree", "index"):
+            path.write_text("{}", encoding="utf-8")
+            if mutation == "index":
+                git(root, "add", ".")
+        elif mutation == "untracked":
+            (root / "unadmitted.txt").write_text("untracked source")
+        else:
+            git(root, "checkout", "--detach", "HEAD")
+        return ""
+
+    with pytest.raises(RepairError, match="admitted source changed"):
+        construct(admission_repository, network)
+
+
+def test_record_read_cannot_change_source_before_platform_or_private_access(
+    admission_repository, monkeypatch
+):
+    root, _, _, _ = admission_repository
+    original = n.RemoteReservations._read
+
+    def changed(reader, head, path):
+        raw = original(reader, head, path)
+        (root / "unadmitted.txt").write_text("changed during public metadata read")
+        return raw
+
+    monkeypatch.setattr(n.RemoteReservations, "_read", changed)
+    with pytest.raises(RepairError, match="admitted source changed"):
+        construct(admission_repository)
+
+
+def test_unpublished_head_rejects_before_private_access(admission_repository):
+    root, _, _, _ = admission_repository
+    git(root, "commit", "--allow-empty", "-m", "Unpublished fixture")
+    with pytest.raises(RepairError, match="current authenticated main"):
+        construct(admission_repository)

@@ -43,8 +43,11 @@ class NativeDispatchReader:
         load_state=None,
     ):
         self.repository = Path(repository).resolve()
+        git = RemoteReservations(self.repository, network_git)
+        audited_head = git._git("rev-parse", "HEAD")
         protocol = load_protocol(Path(protocol_path), frozen=True)
         preflight = preflight_stage(self.repository, Path(protocol_path), stage)
+        self._source_unchanged(git, audited_head)
         study = protocol["study_id"]
         if (
             type(study) is not str
@@ -52,9 +55,9 @@ class NativeDispatchReader:
         ):
             raise RepairError("unsafe native admission study")
         relative = f"governance/repair/{study}/native_inspector_admission.json"
-        git = RemoteReservations(self.repository, network_git)
         head = git._head()
-        if git._git("rev-parse", "HEAD") != head:
+        self._source_unchanged(git, audited_head)
+        if audited_head != head:
             raise RepairError("native admission requires current authenticated main")
         if not git._git("ls-tree", head, "--", relative).startswith("100644 blob "):
             raise RepairError("native admission must be a public regular Git file")
@@ -107,6 +110,7 @@ class NativeDispatchReader:
             )
         ):
             raise RepairError("native inspector independent admission differs")
+        self._source_unchanged(git, audited_head)
         if sys.platform != "linux" or tuple(sys.version_info[:3]) != (3, 12, 13):
             raise RepairError("native inspection requires pinned Linux Python 3.12.13")
         source = self.repository / "src/hispa/repair/native_admission.c"
@@ -118,6 +122,7 @@ class NativeDispatchReader:
             raise RepairError("native inspector source is unsafe or oversized")
         if sha256_file(source) != admission["inspector_source_sha256"]:
             raise RepairError("native inspector source differs from admitted bytes")
+        self._source_unchanged(git, audited_head)
         artifact = private_root(Path(artifact), self.repository)
         self._check_file(
             artifact, admission["inspector_binary_sha256"], 4 * 1024 * 1024
@@ -155,6 +160,7 @@ class NativeDispatchReader:
         if any(p.is_symlink() for p in (requested_state, *requested_state.parents)):
             raise RepairError("native load state cannot traverse symlinks")
         state = private_root(requested_state, self.repository)
+        self._source_unchanged(git, audited_head)
         module = _load_once(name, artifact, state, admission, expected_admission_hash)
         reader = vars(module).get("read_numpy_dispatch")
         if (
@@ -175,6 +181,15 @@ class NativeDispatchReader:
         self.admission_hash = expected_admission_hash
         self.owner = threading.current_thread()
         self.stamps = self._stamps()
+
+    @staticmethod
+    def _source_unchanged(git, audited_head):
+        if (
+            git._git("rev-parse", "HEAD") != audited_head
+            or git._git("branch", "--show-current") != "main"
+            or git._git("status", "--porcelain")
+        ):
+            raise RepairError("admitted source changed during native loader admission")
 
     @staticmethod
     def _check_file(path, expected_hash, bound):
