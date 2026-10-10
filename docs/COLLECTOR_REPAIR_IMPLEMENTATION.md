@@ -943,3 +943,31 @@ semantic exporter. UnsupportedOperation state, complete inheritance semantics,
 loaded-library identity and serializer dependencies remain admission requirements.
 Original version3 evidence stays unchanged. No Dataset, GPU, scientific callback,
 release, capacity or scientific gate approval was used or produced.
+
+
+## Source-bound original-journal retirement (2026-10-10)
+
+JournalRelease retains the clean main HEAD observed before frozen protocol and
+runtime preflight. It rejects local/index/untracked changes, detached checkouts,
+and source changes during authenticated metadata retrieval. The same source is
+checked at release entry, after public custody lookup, after fresh remote
+restoration, before durable release intent and immediately before quarantine
+rename. Detected drift preserves original bytes; an already-written intent
+remains pending and cannot be automatically retried. Exclusive supervisor and
+independently admitted filesystem requirements still apply.
+
+The no-science `scripts/qualify_repair_filesystem.py --workspace /kaggle/working`
+probe requires managed Linux Python 3.12.13 and an exclusive fresh fixture
+folder. It uses production lock, directory-fsync and mount-resolution helpers,
+checks competing subprocess ownership and same-mount rename identity, then
+preserves an interrupted fixture after one descriptor-relative unlink. It
+records exact source hashes, child exit codes and disk availability. A recorded
+no-retry flag is descriptive; it is not a production retry-rejection test.
+All fixture outputs remain outside Git. It touches no scientific journals,
+uploads nothing and grants no filesystem, sole-writer, power-loss, remote-custody
+or scientific admission. Portable source checks do not qualify Linux behavior.
+
+Production callback admission (including compiled callbacks), measured resource
+limits, fresh remote restoration with qualified journal release, complete stage
+executor wiring, resolved prospective specification and fresh independently
+reviewed release certification remain required. The original V5 C2 FAIL is final.

@@ -57,11 +57,14 @@ class JournalRelease:
         network_git,
     ):
         repository = Path(repository).resolve()
+        git = RemoteReservations(repository, network_git)
+        audited_head = git._git("rev-parse", "HEAD")
         protocol = load_protocol(Path(protocol_path), frozen=True)
         preflight = preflight_stage(repository, Path(protocol_path), stage)
-        git = RemoteReservations(repository, network_git)
+        self._source_unchanged(git, audited_head)
         head = git._head()
-        if git._git("rev-parse", "HEAD") != head:
+        self._source_unchanged(git, audited_head)
+        if audited_head != head:
             raise RepairError("release requires authenticated current main")
         relative = f"governance/repair/{protocol['study_id']}/filesystem_admission.json"
         if not git._git("ls-tree", head, "--", relative).startswith("100644 blob "):
@@ -116,6 +119,7 @@ class JournalRelease:
             or record["successor_authorized"] is not False
         ):
             raise RepairError("independent filesystem admission differs")
+        self._source_unchanged(git, audited_head)
         if sys.platform != "linux":
             raise RepairError("journal release requires qualified Linux filesystem")
         root = private_root(Path(workspace), repository)
@@ -125,11 +129,22 @@ class JournalRelease:
             raise RepairError(
                 "live filesystem differs from independently qualified mount"
             )
+        self._source_unchanged(git, audited_head)
+        self.git, self.audited_head = git, audited_head
         self.repository, self.workspace = repository, root
         self.record, self.admission_hash = record, expected_admission_hash
         self.owner = threading.current_thread()
         self.identity = (root.stat().st_dev, root.stat().st_ino)
         self.active = False
+
+    @staticmethod
+    def _source_unchanged(git, audited_head):
+        if (
+            git._git("rev-parse", "HEAD") != audited_head
+            or git._git("branch", "--show-current") != "main"
+            or git._git("status", "--porcelain")
+        ):
+            raise RepairError("admitted source changed during journal release")
 
     def release(self, *, provider, entry, catalog, original, state):
         """Re-download and audit before moving/unlinking only exact journal files."""
@@ -148,6 +163,7 @@ class JournalRelease:
             or _mount_type(self.workspace) != self.record["filesystem_type"]
         ):
             raise RepairError("release ownership, runtime or filesystem differs")
+        self._source_unchanged(self.git, self.audited_head)
         original = private_root(Path(original), self.repository)
         state = private_root(Path(state), self.repository)
         if (
@@ -169,12 +185,14 @@ class JournalRelease:
         try:
             br, _ = provider._public(entry, catalog)
             expected = br["manifest"]["files"]
+            self._source_unchanged(self.git, self.audited_head)
             # A full freshly downloaded, restored, chain-audited copy must match.
             with provider(entry, catalog) as remote:
                 if inventory(remote["root"]) != expected:
                     raise RepairError(
                         "fresh remote restoration differs; retain original"
                     )
+            self._source_unchanged(self.git, self.audited_head)
             if (
                 not original.is_dir()
                 or original.is_symlink()
@@ -207,12 +225,14 @@ class JournalRelease:
                     "scientific_evidence": False,
                     "successor_authorized": False,
                 }
+                self._source_unchanged(self.git, self.audited_head)
                 write_once(intent, proof)
                 _flush_directory(state)
                 if (original.stat().st_dev, original.stat().st_ino) != ident:
                     raise RepairError(
                         "original identity changed; preserve release intent"
                     )
+                self._source_unchanged(self.git, self.audited_head)
                 os.rename(original, quarantine)
                 _flush_directory(original.parent)
                 _flush_directory(state)
