@@ -102,7 +102,11 @@ class RemoteEpisodeProvider:
         }
         return contract, binding
 
+    def _record_contract(self):
+        return SCHEMA, "assessment_plan_hash"
+
     def _public(self, entry, custody):
+        schema, plan_field = self._record_contract()
         if (
             type(entry) is not dict
             or entry not in self.plan["episodes"]
@@ -160,15 +164,15 @@ class RemoteEpisodeProvider:
             or set(record)
             != {
                 "schema_version",
-                "assessment_plan_hash",
+                plan_field,
                 "lineage_id",
                 "bundle_receipt",
                 "dataset_receipt",
                 "scientific_evidence",
                 "successor_authorized",
             }
-            or record["schema_version"] != SCHEMA
-            or record["assessment_plan_hash"] != self.plan_hash
+            or record["schema_version"] != schema
+            or record[plan_field] != self.plan_hash
             or record["lineage_id"] != entry["lineage_id"]
             or record["scientific_evidence"] is not False
             or record["successor_authorized"] is not False

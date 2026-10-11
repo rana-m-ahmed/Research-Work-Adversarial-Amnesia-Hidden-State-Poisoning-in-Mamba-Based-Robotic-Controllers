@@ -91,7 +91,10 @@ class RemoteReservations:
 
     def _read(self, head: str, path: str) -> bytes | None:
         result = subprocess.run(
-            ["git", "show", f"{head}:{path}"],
+            # Read a blob directly: `show` first probes the revision:path as a
+            # filesystem name, which can exceed Windows MAX_PATH even when the
+            # tracked filename itself fits. Keep raw bytes and file validation.
+            ["git", "cat-file", "blob", f"{head}:{path}"],
             cwd=self.root,
             capture_output=True,
             timeout=60,

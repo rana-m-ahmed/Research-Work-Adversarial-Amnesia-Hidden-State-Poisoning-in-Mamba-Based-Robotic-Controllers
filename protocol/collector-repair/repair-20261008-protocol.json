@@ -40,12 +40,25 @@
     "seed_namespace": null,
     "stress_ranges": null,
     "restore_tolerances": null,
-    "quality_rule": null,
+    "quality_rule": {
+      "rule": "expert-height-success-finite-bounded",
+      "all_attempts_retained": true,
+      "role_assigned_before_outcome": true,
+      "unsuccessful": "retain-exclude-training"
+    },
     "sampler_contract": null,
-    "selection_rule": null,
+    "selection_rule": {
+      "primary": "nominal_successes",
+      "tie_break": ["stress_successes", "validation_loss", "candidate_order", "seed_order", "earliest_update"]
+    },
     "corrective_source_selection_rule": null,
     "expert_contract": null,
-    "mixed_control_rule": null,
+    "mixed_control_rule": {
+      "phase_progression": "actual_executed_motion",
+      "proposed_and_executed_actions": true,
+      "observation_history": "actual_observations_continuous",
+      "interventions": ["learned_learned", "expert_learned", "learned_expert", "expert_expert"]
+    },
     "historical_compatibility": null,
     "resource_budget": null,
     "data_sampling_rule": null

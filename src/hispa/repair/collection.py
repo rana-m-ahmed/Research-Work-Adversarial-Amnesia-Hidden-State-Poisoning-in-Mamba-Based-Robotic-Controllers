@@ -467,9 +467,43 @@ class CollectionExecutor:
             obj.close()
             raise
 
-    def __init__(
-        self, root, *, repository, plan, expected_plan_hash, create, predecessor
+    @classmethod
+    def open_reconciled(
+        cls, root, *, repository, plan, expected_plan_hash, expected_ledger_hash,
+        reconciliation, predecessor=None
     ):
+        """Worker reopen against authenticated supervisor audit; no Kaggle access.
+
+        Execution/runtime/stage admission remains a mandatory caller duty.
+        The reconciliation witness grants no scientific or retirement authority.
+        expected_ledger_hash must be the separately preserved latest verified
+        whole-ledger anchor. A historical prefix witness cannot establish which
+        whole-ledger tip is current; never reconstruct that anchor from the
+        locally supplied root or the witness alone.
+        """
+        obj = cls(root, repository=repository, plan=plan,
+                  expected_plan_hash=expected_plan_hash, create=False,
+                  predecessor=predecessor, reconciliation=reconciliation)
+        try:
+            obj._audit(expected_ledger_hash)
+            return obj
+        except BaseException:
+            obj.close()
+            raise
+
+    def __init__(
+        self, root, *, repository, plan, expected_plan_hash, create, predecessor,
+        reconciliation=None
+    ):
+        from hispa.repair.collection_reconciliation import CollectionReconciliation
+
+        if reconciliation is not None:
+            if create or type(reconciliation) is not CollectionReconciliation:
+                raise RepairError("explicit authenticated collection reconciliation required")
+            if reconciliation.repository != Path(repository).resolve():
+                raise RepairError("collection reconciliation repository differs")
+            CollectionReconciliation.guard(reconciliation, expected_plan_hash)
+        self.reconciliation = reconciliation
         self.plan = deepcopy(plan)
         self.contract = validate_plan(self.plan, expected_hash=expected_plan_hash)
         self.plan_hash, self.repository = expected_plan_hash, Path(repository)
@@ -520,6 +554,9 @@ class CollectionExecutor:
         return stamps
 
     def _ready(self):
+        if self.reconciliation is not None:
+            from hispa.repair.collection_reconciliation import CollectionReconciliation
+            CollectionReconciliation.guard(self.reconciliation, self.plan_hash)
         if self.closed or self.failed or threading.get_ident() != self.owner:
             raise RepairError("collection is closed, failed or on another thread")
         if hasattr(self, "stamps") and self._file_stamps() != self.stamps:
@@ -620,17 +657,27 @@ class CollectionExecutor:
                 )
             ):
                 raise RepairError("collection result chain differs")
-            audit = self._read_episode(
-                index,
-                result["episode"]["journal_header_hash"],
-                result["episode"]["journal_boundary_hash"],
-            )
-            episode = _episode(self.plan, attempt, audit)
+            episode = None
+            if self.reconciliation is not None:
+                from hispa.repair.collection_reconciliation import CollectionReconciliation
+                episode = CollectionReconciliation.retired_episode(self.reconciliation, index, result)
+            if episode is None:
+                audit = self._read_episode(
+                    index,
+                    result["episode"]["journal_header_hash"],
+                    result["episode"]["journal_boundary_hash"],
+                )
+                episode = _episode(self.plan, attempt, audit)
+                known.add(directory)
+            elif (self.root / directory).exists():
+                raise RepairError("retired collection journal is unexpectedly present")
             if canonical_json_hash(episode) != canonical_json_hash(result["episode"]):
                 raise RepairError("collection episode differs from durable journal")
             self.results.append(episode)
             self.latest_hash = canonical_json_hash(result)
-            known.update((result_name, directory))
+            known.add(result_name)
+        if self.reconciliation is not None and len(self.results) < len(self.reconciliation.record["retired"]):
+            raise RepairError("retired collection prefix is missing; no episode regeneration")
         if self.latest_hash != expected_hash:
             raise RepairError(
                 "collection ledger tip differs; rewind/substitution prohibited"

@@ -25,7 +25,7 @@ from hispa.repair.closed_bundle import (
     pack_closed_episode,
     validate_closed_bundle_receipt,
 )
-from hispa.repair.custody_provider import RemoteEpisodeProvider, SCHEMA, custody_path
+from hispa.repair.custody_provider import RemoteEpisodeProvider, custody_path
 from hispa.repair.journal import _flush_directory, audit_closed_episode
 from hispa.repair.protocol import RepairError, digest
 from hispa.repair.record_codec import JSON_CODEC, read_record
@@ -197,6 +197,8 @@ class ClosedEpisodeCustodian:
             raise RepairError(
                 "original release requires independently admitted capability"
             )
+        if release_original and type(p) is not RemoteEpisodeProvider:
+            JournalRelease.preflight_collection(self.release, provider=p, original=original, state=state)
         if (
             threading.current_thread() is not self.owner_thread
             or threading.current_thread() is not p._owner_thread
@@ -315,8 +317,12 @@ class ClosedEpisodeCustodian:
                 )
             self._sample("bundle_ready", audit["completed_steps"])
             transfer_intent = {
-                "schema_version": "hispa-repair-custody-transfer-intent/v1",
-                "assessment_plan_hash": p.plan_hash,
+                "schema_version": (
+                    "hispa-repair-custody-transfer-intent/v1"
+                    if p._record_contract()[1] == "assessment_plan_hash"
+                    else "hispa-repair-collection-custody-transfer-intent/v1"
+                ),
+                p._record_contract()[1]: p.plan_hash,
                 "lineage_id": entry["lineage_id"],
                 "bundle_receipt_hash": canonical_json_hash(br),
                 "dataset_handle": handle,
@@ -366,9 +372,10 @@ class ClosedEpisodeCustodian:
                     "preserved Dataset receipt differs from verified transfer"
                 )
             self._sample("remote_verified", audit["completed_steps"])
+            schema, plan_field = p._record_contract()
             record = {
-                "schema_version": SCHEMA,
-                "assessment_plan_hash": p.plan_hash,
+                "schema_version": schema,
+                plan_field: p.plan_hash,
                 "lineage_id": entry["lineage_id"],
                 "bundle_receipt": br,
                 "dataset_receipt": dr,

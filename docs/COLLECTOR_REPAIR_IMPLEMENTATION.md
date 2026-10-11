@@ -1049,9 +1049,61 @@ graph recapture and namespace-mutation rejection passed. This used an explicitly
 manual reader fixture: full reader construction and production profile admission
 remain unqualified. Diagnostics are separate from release certification.
 
-Collection ownership/reopen/export still require local journals. Do not retire
-collection journals between attempts until the separately versioned collection
-custody mode and supervisor reconcile/reopen path are implemented and qualified.
-Existing release mechanics alone do not establish this integration. Production
+Default collection ownership/reopen/export require local journals. An explicit
+collection custody/reconciliation mode is described below; do not retire
+collection journals between attempts until its production filesystem, runtime
+and supervisor integration are qualified. Existing release mechanics alone do
+not establish this qualification. Production
 resource limits, complete stage wiring, protocol resolution and fresh independently
 reviewed GPU certification remain pending. The original V5 C2 FAIL is unchanged.
+
+## Collection custody and explicit reconciliation
+
+CollectionEpisodeProvider derives a transport plan from the exact preassigned
+attempt, original collection plan and completed result. Its public receipt and
+transfer intent use collection-specific schemas; assessment receipts cannot
+substitute. The supervisor authenticates the entire claim/result prefix and all
+public catalogs before private downloads. It restores and fully audits one
+closed remote journal at a time, checks the unchanged episode payload, and
+preserves unsuccessful attempts and preassigned training/validation roles.
+Complete remote corpus export retains the original export contract.
+
+Collection retirement requires the independently admitted JournalRelease
+capability. The parent collection owner lock excludes a live executor; its inode,
+root identity, durable plan and completed result are retained and rechecked after
+remote callbacks, before rename and during unlink. A preflight rejects absent
+admission before any upload. Interrupted retirement preserves intent/quarantine;
+automatic repeated deletion is prohibited.
+
+prepare_reconciliation requires that intact release capability, completed private
+release proofs, absence of originals/quarantines and a fresh complete remote
+journal/result audit. publish_reconciliation publishes only bounded public
+metadata with a durable intent before its one push. Uncertain publication has
+read-only recovery, never automatic re-push. No private journal, checkpoint,
+state/XML or credential is committed.
+
+CollectionExecutor.open_reconciled accepts an authenticated immutable public
+CollectionReconciliation witness. The worker receives no Kaggle provider or API
+credential. Local journals are required for later unretired results; retired
+results retain their original hashes and remain in the ledger. Missing results,
+unexpected retained originals, substituted metadata and ledger rewinds fail
+before a new attempt. The caller must supply the separately preserved latest
+verified WHOLE ledger hash. A historical prefix witness does not determine
+current progress and cannot be used to reconstruct that anchor.
+
+Shared public metadata reads use git cat-file blob, preserving raw bytes and
+regular-file/bounded-size checks while avoiding git show's Windows revision:path
+filename heuristic. Use short Windows QA temporary roots for long tracked paths.
+
+These are implementation mechanics, not runtime, filesystem or scientific
+admission. Qualification still requires actual admitted Linux retirement,
+authenticated cloud restoration, production factories and managed launchers,
+measured capacity and fresh independently reviewed GPU certification. No new
+scientific run is authorized; the original C2 FAIL remains final.
+
+The prospective draft now spells out the existing enforced nominal quality,
+final development selection and mixed-control rules from protocol.py. This
+resolves three declarations without introducing new thresholds or choosing
+unmeasured parameters. Nine specification fields and all four runtime fields
+remain unresolved. IMPLEMENTATION_DRAFT and false authorization are retained;
+this edit is not a protocol freeze or retrospective change to the V5 outcome.

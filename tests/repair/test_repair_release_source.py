@@ -191,6 +191,10 @@ def test_source_drift_preserves_original_at_release_boundaries(
         plan = {"binding": dict(binding)}
         plan_hash = "d" * 64
 
+        def _record_contract(self):
+            # Match the assessment provider interface; this grants no admission.
+            return "hispa-repair-episode-custody/v1", "assessment_plan_hash"
+
         def _public(self, *_):
             calls.append("public")
             if boundary == "public_read":
