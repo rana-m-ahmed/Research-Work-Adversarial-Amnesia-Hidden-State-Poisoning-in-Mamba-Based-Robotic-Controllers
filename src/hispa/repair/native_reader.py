@@ -16,6 +16,7 @@ import types
 
 from hispa.artifacts.records import canonical_json_hash, sha256_file
 from hispa.repair.artifacts import private_root, write_once
+from hispa.repair.mapped_payload import MAPPED_TYPE, MAPPED_METHODS, MAPPED_NAMESPACE
 from hispa.repair.preflight import preflight_stage
 from hispa.repair.protocol import RepairError, digest, load_protocol
 from hispa.repair.record_codec import JSON_CODEC, decode_record
@@ -82,13 +83,23 @@ class NativeDispatchReader:
             "scientific_evidence",
             "successor_authorized",
         }
+        extended = (
+            type(admission) is dict
+            and admission.get("schema_version")
+            == "hispa-repair-native-inspector-admission/v2"
+        )
+        if extended:
+            required |= {"interpreter_library_path", "interpreter_library_sha256"}
         if (
             not digest(expected_admission_hash)
             or type(admission) is not dict
             or set(admission) != required
             or canonical_json_hash(admission) != expected_admission_hash
             or admission["schema_version"]
-            != "hispa-repair-native-inspector-admission/v1"
+            not in {
+                "hispa-repair-native-inspector-admission/v1",
+                "hispa-repair-native-inspector-admission/v2",
+            }
             or admission["decision"] != "NATIVE_DISPATCH_INSPECTOR_ADMITTED"
             or admission["study_id"] != study
             or admission["source_commit"] != preflight["source_commit"]
@@ -110,9 +121,26 @@ class NativeDispatchReader:
             )
         ):
             raise RepairError("native inspector independent admission differs")
+        if extended and (
+            type(admission["interpreter_library_path"]) is not str
+            or not admission["interpreter_library_path"].startswith("/")
+            or not admission["interpreter_library_path"].endswith(
+                "/libpython3.12.so.1.0"
+            )
+            or not digest(admission["interpreter_library_sha256"])
+        ):
+            raise RepairError("native interpreter admission fields differ")
         self._source_unchanged(git, audited_head)
         if sys.platform != "linux" or tuple(sys.version_info[:3]) != (3, 12, 13):
             raise RepairError("native inspection requires pinned Linux Python 3.12.13")
+        self.mapped_payloads = ()
+        if extended:
+            self._mapping_methods_unchanged()
+            interpreter = MAPPED_TYPE(
+                path=admission["interpreter_library_path"],
+                expected_sha256=admission["interpreter_library_sha256"],
+            )
+            self.mapped_payloads = (interpreter,)
         source = self.repository / "src/hispa/repair/native_admission.c"
         if (
             source.is_symlink()
@@ -170,6 +198,18 @@ class NativeDispatchReader:
             raise RepairError(
                 "native inspector entry point is not the admitted extension"
             )
+        if extended:
+            self._mapping_methods_unchanged()
+            self.mapped_payloads += (
+                MAPPED_TYPE(
+                    path=str(artifact),
+                    expected_sha256=admission["inspector_binary_sha256"],
+                ),
+                MAPPED_TYPE(
+                    path=str(native_file),
+                    expected_sha256=admission["numpy_native_sha256"],
+                ),
+            )
         # Retain every native/module reference. No private study objects are read.
         self.module, self.reader = module, reader
         self.module_name = name
@@ -181,6 +221,11 @@ class NativeDispatchReader:
         self.admission_hash = expected_admission_hash
         self.owner = threading.current_thread()
         self.stamps = self._stamps()
+        self._mapped_originals = self.mapped_payloads
+        self._mapped_baselines = tuple(
+            self._mapping_baseline(p) for p in self.mapped_payloads
+        )
+        self._mapping_guard()
 
     @staticmethod
     def _source_unchanged(git, audited_head):
@@ -220,6 +265,154 @@ class NativeDispatchReader:
             )
         return tuple(values)
 
+    @staticmethod
+    def _mapping_methods_unchanged():
+        from hispa.repair import mapped_payload
+
+        if (
+            type(MAPPED_TYPE) is not type
+            or MAPPED_TYPE.__bases__ != (object,)
+            or MAPPED_TYPE.__mro__ != (MAPPED_TYPE, object)
+            or vars(mapped_payload).get("MappedNativePayload") is not MAPPED_TYPE
+            or vars(mapped_payload).get("MAPPED_TYPE") is not MAPPED_TYPE
+            or vars(mapped_payload).get("MAPPED_METHODS") is not MAPPED_METHODS
+            or vars(mapped_payload).get("MAPPED_NAMESPACE") is not MAPPED_NAMESPACE
+        ):
+            raise RepairError("native mapping inspection class changed")
+        namespace = vars(MAPPED_TYPE)
+        names = tuple(namespace)
+        if (
+            any(type(name) is not str for name in names)
+            or set(names) != {name for name, _ in MAPPED_NAMESPACE}
+            or any(
+                namespace[name] is not original for name, original in MAPPED_NAMESPACE
+            )
+        ):
+            raise RepairError("native mapping inspection class namespace changed")
+        if (
+            type(MAPPED_TYPE.__name__) is not str
+            or MAPPED_TYPE.__name__ != "MappedNativePayload"
+            or type(MAPPED_TYPE.__qualname__) is not str
+            or MAPPED_TYPE.__qualname__ != "MappedNativePayload"
+        ):
+            raise RepairError("native mapping inspection class identity changed")
+        for name, function, code, defaults, kwdefaults, closure in MAPPED_METHODS:
+            if (
+                vars(MAPPED_TYPE).get(name) is not function
+                or type(function) is not types.FunctionType
+                or function.__code__ is not code
+                or function.__defaults__ is not defaults
+                or function.__kwdefaults__ is not kwdefaults
+                or function.__closure__ is not closure
+            ):
+                raise RepairError("native mapping inspection methods changed")
+
+    @staticmethod
+    def _mapping_baseline(payload):
+        if type(payload) is not MAPPED_TYPE or set(vars(payload)) != {
+            "path",
+            "sha256",
+            "thread",
+            "stamp",
+            "mappings",
+            "base",
+        }:
+            raise RepairError("native mapping provider namespace changed")
+        if (
+            type(payload.path) is not type(Path("/"))
+            or payload.thread is not threading.current_thread()
+            or type(payload.stamp) is not tuple
+            or len(payload.stamp) != 6
+            or any(type(v) is not int for v in payload.stamp)
+            or type(payload.mappings) is not tuple
+            or not 1 <= len(payload.mappings) <= 16384
+            or type(payload.base) is not int
+            or type(payload.sha256) is not str
+        ):
+            raise RepairError("native mapping baseline fields changed")
+        rows = []
+        for row in payload.mappings:
+            if (
+                type(row) is not dict
+                or set(row)
+                != {"start", "end", "permissions", "offset", "device", "inode", "path"}
+                or any(
+                    type(row[k]) is not int for k in ("start", "end", "offset", "inode")
+                )
+                or type(row["permissions"]) is not str
+                or type(row["path"]) is not str
+                or type(row["device"]) is not tuple
+                or len(row["device"]) != 2
+                or any(type(v) is not int for v in row["device"])
+            ):
+                raise RepairError("native mapping baseline row changed")
+            rows.append(
+                tuple(
+                    row[k]
+                    for k in (
+                        "start",
+                        "end",
+                        "permissions",
+                        "offset",
+                        "device",
+                        "inode",
+                        "path",
+                    )
+                )
+            )
+        return (
+            payload.path,
+            payload.sha256,
+            payload.thread,
+            payload.stamp,
+            tuple(rows),
+            payload.base,
+        )
+
+    def _mapping_guard(self):
+        if type(self.mapped_payloads) is not tuple:
+            raise RepairError("native mapping providers are not the sealed tuple")
+        if (
+            self.admission["schema_version"]
+            == "hispa-repair-native-inspector-admission/v1"
+        ):
+            if self.mapped_payloads:
+                raise RepairError("v1 cannot acquire extended native admission")
+            return
+        self._mapping_methods_unchanged()
+        if (
+            self.mapped_payloads is not vars(self).get("_mapped_originals")
+            or type(vars(self).get("_mapped_baselines")) is not tuple
+        ):
+            raise RepairError("native mapping providers replaced after admission")
+        expected = (
+            (
+                self.admission["interpreter_library_path"],
+                self.admission["interpreter_library_sha256"],
+            ),
+            (str(self.artifact), self.admission["inspector_binary_sha256"]),
+            (str(self.native_file), self.admission["numpy_native_sha256"]),
+        )
+        if len(self.mapped_payloads) != len(expected) or len(
+            self._mapped_baselines
+        ) != len(expected):
+            raise RepairError("native mapping provider population changed")
+        for payload, original, (path, checksum) in zip(
+            self.mapped_payloads, self._mapped_baselines, expected
+        ):
+            live = self._mapping_baseline(payload)
+            if (
+                live[1] != original[1]
+                or live[3:] != original[3:]
+                or payload.path is not original[0]
+                or payload.thread is not original[2]
+                or str(payload.path) != path
+                or payload.sha256 != checksum
+            ):
+                raise RepairError("native mapping provider baseline changed")
+            MAPPED_TYPE.guard(payload)
+        self._mapping_methods_unchanged()
+
     def accepts(self, value):
         return type(value) is self.dispatcher
 
@@ -246,7 +439,9 @@ class NativeDispatchReader:
             or type(value) is not self.dispatcher
         ):
             raise RepairError("native inspector ownership or sealed bindings changed")
+        self._mapping_guard()
         result = self.reader(value, self.dispatcher)
+        self._mapping_guard()
         if type(result) is not dict or set(result) != {
             "implementation",
             "relevant_args",

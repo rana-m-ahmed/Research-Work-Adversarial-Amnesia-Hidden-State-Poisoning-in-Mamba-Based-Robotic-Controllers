@@ -971,3 +971,26 @@ Production callback admission (including compiled callbacks), measured resource
 limits, fresh remote restoration with qualified journal release, complete stage
 executor wiring, resolved prospective specification and fresh independently
 reviewed release certification remain required. The original V5 C2 FAIL is final.
+
+
+## Mapped native payload binding (2026-10-10)
+
+Version-two native-inspector admission requires an independently reviewed exact
+interpreter library path and SHA256 in addition to the existing source/runtime,
+inspector and NumPy bindings. Before private inspector loading, the loader
+verifies admitted interpreter bytes against live Linux mappings. After loading,
+it seals equivalent inspector and NumPy file/mapping identities. Inspection
+checks these three payloads before and after the native snapshot. Version-one
+approval retains its existing NumPy-only scope and cannot gain extended mapping
+providers. No IO or Numba semantic provider is admitted by this change.
+
+MappedNativePayload reads bounded /proc/self/maps records without invoking
+symbols, callbacks, constructors or ctypes. It rejects overlapping/invalid maps,
+changed device/inode/bytes, deleted files, shared maps and writable-executable
+maps. Bounded address batches use before/after guards, bind relative addresses to
+the reviewed payload and check executable permission for code pointers. This is
+file/mapping provenance, not an in-memory code-integrity or sole-writer proof;
+a qualified exclusive process remains required. IO module/state-to-interpreter
+address binding, UnsupportedOperation semantics, compiled dispatch semantics and
+full production profile admission remain pending. Synthetic portable fixtures
+cannot qualify the pinned Linux runtime or approve a scientific run.

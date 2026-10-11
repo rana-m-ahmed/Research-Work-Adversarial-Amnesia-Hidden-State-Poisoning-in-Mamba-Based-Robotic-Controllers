@@ -108,3 +108,107 @@ def test_native_load_missing_parent_rejected_before_initialization(
             "_hispa_missing_parent", tmp_path / "native.so", state, {}, "a" * 64
         )
     assert not state.parent.exists()
+
+
+@pytest.mark.parametrize(
+    "schema, providers",
+    [("v1", (object(),)), ("v2", []), ("v2", (object(), object(), object()))],
+)
+def test_mapped_provider_cannot_be_arbitrary_or_extend_v1(schema, providers):
+    # Synthetic guard fixture never loads a payload or invokes a callback.
+    reader = object.__new__(n.NativeDispatchReader)
+    reader.mapped_payloads = providers
+    reader.admission = {
+        "schema_version": "hispa-repair-native-inspector-admission/" + schema,
+        "interpreter_library_path": "/qualified/libpython3.12.so.1.0",
+        "interpreter_library_sha256": "a" * 64,
+        "inspector_binary_sha256": "b" * 64,
+        "numpy_native_sha256": "c" * 64,
+    }
+    reader.artifact, reader.native_file = Path("/inspector.so"), Path("/numpy.so")
+    with pytest.raises(RepairError):
+        n.NativeDispatchReader._mapping_guard(reader)
+
+
+@pytest.mark.parametrize(
+    "method", ["guard", "_stamp", "_mappings", "owners", "_owner", "__init__"]
+)
+def test_mapping_class_method_replacement_rejects_without_invocation(
+    monkeypatch, method
+):
+    def forbidden(*_args, **_kwargs):
+        pytest.fail("substituted mapping method was invoked")
+
+    monkeypatch.setattr(n.MAPPED_TYPE, method, forbidden)
+    with pytest.raises(
+        RepairError, match="inspection (methods|class namespace) changed"
+    ):
+        n.NativeDispatchReader._mapping_methods_unchanged()
+
+
+def test_mapping_method_code_replacement_rejects_without_invocation(monkeypatch):
+    function = vars(n.MAPPED_TYPE)["guard"]
+
+    def substituted(self):
+        pytest.fail("substituted code was invoked")
+
+    monkeypatch.setattr(function, "__code__", substituted.__code__)
+    with pytest.raises(
+        RepairError, match="inspection (methods|class namespace) changed"
+    ):
+        n.NativeDispatchReader._mapping_methods_unchanged()
+
+
+def test_equal_declaration_provider_replacement_cannot_rebaseline():
+    reader = object.__new__(n.NativeDispatchReader)
+
+    def fixture():
+        # Same exact class and declarations; neither instance is admitted.
+        payload = object.__new__(n.MAPPED_TYPE)
+        payload.path, payload.sha256 = Path("/same.so"), "a" * 64
+        return payload
+
+    original = (fixture(), fixture(), fixture())
+    reader._mapped_originals = original
+    reader._mapped_baselines = ((), (), ())
+    reader.mapped_payloads = (fixture(), fixture(), fixture())
+    reader.admission = {"schema_version": "hispa-repair-native-inspector-admission/v2"}
+    with pytest.raises(RepairError, match="replaced after admission"):
+        n.NativeDispatchReader._mapping_guard(reader)
+
+
+def test_mutated_mapping_row_cannot_change_retained_baseline():
+    import threading
+
+    payload = object.__new__(n.MAPPED_TYPE)
+    payload.path, payload.sha256 = Path("/diagnostic.so"), "a" * 64
+    payload.thread = threading.current_thread()
+    payload.stamp = (1, 2, 3, 4, 5, 1)
+    payload.base = 0x1000
+    payload.mappings = (
+        {
+            "start": 0x1000,
+            "end": 0x2000,
+            "permissions": "r-xp",
+            "offset": 0,
+            "device": (8, 1),
+            "inode": 42,
+            "path": "/diagnostic.so",
+        },
+    )
+    before = n.NativeDispatchReader._mapping_baseline(payload)
+    payload.mappings[0]["end"] = 0x3000
+    after = n.NativeDispatchReader._mapping_baseline(payload)
+    assert before != after
+    assert before[4][0][1] == 0x2000
+
+
+@pytest.mark.parametrize("hook", ["__getattribute__", "path"])
+def test_mapping_class_lookup_hook_rejects_before_provider_access(monkeypatch, hook):
+    def forbidden(*_):
+        pytest.fail("foreign class lookup hook was invoked")
+
+    replacement = forbidden if hook == "__getattribute__" else property(forbidden)
+    monkeypatch.setattr(n.MAPPED_TYPE, hook, replacement, raising=False)
+    with pytest.raises(RepairError, match="class namespace changed"):
+        n.NativeDispatchReader._mapping_methods_unchanged()

@@ -161,3 +161,31 @@ def test_unpublished_head_rejects_before_private_access(admission_repository):
     git(root, "commit", "--allow-empty", "-m", "Unpublished fixture")
     with pytest.raises(RepairError, match="current authenticated main"):
         construct(admission_repository)
+
+
+@pytest.mark.parametrize(
+    "mutation",
+    ["valid", "missing_hash", "bad_hash", "foreign_library", "relative_path"],
+)
+def test_v2_interpreter_metadata_checked_before_private_payload(
+    admission_repository, mutation
+):
+    root, path, record, _ = admission_repository
+    record["schema_version"] = "hispa-repair-native-inspector-admission/v2"
+    record["interpreter_library_path"] = "/qualified/python/lib/libpython3.12.so.1.0"
+    record["interpreter_library_sha256"] = "2" * 64
+    if mutation == "missing_hash":
+        del record["interpreter_library_sha256"]
+    elif mutation == "bad_hash":
+        record["interpreter_library_sha256"] = "invalid"
+    elif mutation == "foreign_library":
+        record["interpreter_library_path"] = "/qualified/foreign.so"
+    elif mutation == "relative_path":
+        record["interpreter_library_path"] = "libpython3.12.so.1.0"
+    path.write_text(json.dumps(record), encoding="utf-8")
+    git(root, "add", ".")
+    git(root, "commit", "-m", "Synthetic v2 fields, no interpreter admission")
+    git(root, "push", "origin", "HEAD:main")
+    error = "pinned Linux Python" if mutation == "valid" else "admission"
+    with pytest.raises(RepairError, match=error):
+        construct(admission_repository)
