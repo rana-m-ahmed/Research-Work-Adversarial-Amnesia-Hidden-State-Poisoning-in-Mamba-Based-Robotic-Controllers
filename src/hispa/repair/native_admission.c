@@ -386,9 +386,21 @@ io_slot(PyObject *slots, const char *name, void *pointer, void *owner)
 static PyObject *
 io_type_snapshot(PyTypeObject *type, void *owner)
 {
-    PyObject *slots = PyDict_New(), *methods = PyList_New(0), *getsets = PyList_New(0);
-    PyObject *members = PyList_New(0);
+    /* Static builtins keep tp_dict in interpreter state on CPython3.12.
+     * Public accessor returns an owned reference and invokes no Python lookup. */
+    PyObject *type_namespace = PyType_GetDict(type);
+    PyObject *slots = NULL, *methods = NULL, *getsets = NULL, *members = NULL;
     PyObject *namespace = NULL, *result = NULL;
+    if (type_namespace == NULL) {
+        if (!PyErr_Occurred()) PyErr_SetString(PyExc_TypeError, "native type dictionary absent");
+        goto done;
+    }
+    if (!PyDict_CheckExact(type_namespace) || PyDict_Size(type_namespace) > 256) {
+        PyErr_SetString(PyExc_TypeError, "native type dictionary exceeds its contract");
+        goto done;
+    }
+    slots = PyDict_New(); methods = PyList_New(0); getsets = PyList_New(0);
+    members = PyList_New(0);
     if (slots == NULL || methods == NULL || getsets == NULL || members == NULL) goto done;
 #define IO_SLOT(field) if (io_slot(slots, #field, (void *)(uintptr_t)type->field, owner) < 0) goto done
     IO_SLOT(tp_dealloc); IO_SLOT(tp_getattr); IO_SLOT(tp_setattr); IO_SLOT(tp_repr);
@@ -499,7 +511,7 @@ io_type_snapshot(PyTypeObject *type, void *owner)
             goto done;
         }
     }
-    namespace = PyDict_Copy(type->tp_dict);
+    namespace = PyDict_Copy(type_namespace);
     if (namespace == NULL) goto done;
     result = Py_BuildValue("{s:O,s:O,s:O,s:O,s:O,s:O,s:k,s:n,s:n,s:n,s:n,s:n}",
         "type", (PyObject *)type, "bases", type->tp_bases, "mro", type->tp_mro,
@@ -511,7 +523,7 @@ io_type_snapshot(PyTypeObject *type, void *owner)
     if (result && PyDict_SetItemString(result, "getsets", getsets) < 0) Py_CLEAR(result);
     if (result && PyDict_SetItemString(result, "members", members) < 0) Py_CLEAR(result);
 done:
-    Py_XDECREF(namespace); Py_XDECREF(slots); Py_XDECREF(methods); Py_XDECREF(getsets);
+    Py_XDECREF(type_namespace); Py_XDECREF(namespace); Py_XDECREF(slots); Py_XDECREF(methods); Py_XDECREF(getsets);
     Py_XDECREF(members);
     return result;
 }
@@ -589,11 +601,10 @@ read_io_type_bindings(PyObject *module, PyObject *args)
             PyDict_GetItemString(PyModule_GetDict(io), symbols[i]) != (PyObject *)current ||
             !(current->tp_flags & Py_TPFLAGS_IMMUTABLETYPE) ||
             !(current->tp_flags & Py_TPFLAGS_HEAPTYPE) ||
-            current->tp_base != base || !PyTuple_CheckExact(current->tp_bases) ||
+            current->tp_base != base || (current->tp_bases == NULL || !PyTuple_CheckExact(current->tp_bases)) ||
             PyTuple_GET_SIZE(current->tp_bases) != 1 ||
             PyTuple_GET_ITEM(current->tp_bases, 0) != (PyObject *)base ||
-            !PyTuple_CheckExact(current->tp_mro) || PyTuple_GET_SIZE(current->tp_mro) != 4-i ||
-            !PyDict_CheckExact(current->tp_dict) || PyDict_Size(current->tp_dict) > 256) {
+            (current->tp_mro == NULL || !PyTuple_CheckExact(current->tp_mro)) || PyTuple_GET_SIZE(current->tp_mro) != 4-i) {
             PyErr_SetString(PyExc_TypeError, "IO immutable native inheritance layout differs");
             goto done;
         }
@@ -637,6 +648,106 @@ done:
 #endif
 }
 
+/* Dynamic UnsupportedOperation is mutable, unlike the three IO heap types.
+ * Export its actual state-owned identity, fixed native exception ancestry and
+ * complete namespace/slot snapshots. This is inspection, never admission. */
+static PyObject *
+read_io_exception_bindings(PyObject *module, PyObject *args)
+{
+    (void)module;
+#ifndef __linux__
+    (void)args;
+    PyErr_SetString(PyExc_TypeError, "IO native provenance requires qualified Linux");
+    return NULL;
+#else
+    PyObject *io, *value;
+    if (!PyArg_ParseTuple(args, "OO:read_io_exception_bindings", &io, &value)) return NULL;
+    if (sizeof(void *) != 8 || !PyModule_CheckExact(io) || Py_TYPE(value) != &PyType_Type) {
+        PyErr_SetString(PyExc_TypeError, "exact Linux64 module and native IO exception required");
+        return NULL;
+    }
+    PyModuleDef *definition = PyModule_GetDef(io);
+    if (definition == NULL) {
+        if (!PyErr_Occurred()) PyErr_SetString(PyExc_TypeError, "native IO module definition required");
+        return NULL;
+    }
+    Dl_info origin_info, interpreter_info;
+    const char *name = PyModule_GetName(io);
+    if (name == NULL) return NULL;
+    if (!dladdr(definition, &origin_info) || !dladdr(&PyType_Type, &interpreter_info) ||
+        origin_info.dli_fbase == NULL || origin_info.dli_fbase != interpreter_info.dli_fbase ||
+        definition->m_name == NULL || strcmp(definition->m_name, "io") != 0 ||
+        definition->m_size != (Py_ssize_t)sizeof(RepairIOState) || strcmp(name, "_io") != 0) {
+        PyErr_SetString(PyExc_TypeError, "IO exception definition differs from the pinned interpreter");
+        return NULL;
+    }
+    RepairIOState *state = PyModule_GetState(io);
+    if (state == NULL) {
+        if (!PyErr_Occurred()) PyErr_SetString(PyExc_TypeError, "native IO module state required");
+        return NULL;
+    }
+    RepairIOState before;
+    memcpy(&before, state, sizeof(before));
+    if (state->initialized != 0 || value != state->unsupported_operation ||
+        PyDict_GetItemString(PyModule_GetDict(io), "UnsupportedOperation") != value) {
+        PyErr_SetString(PyExc_TypeError, "IO exception differs from its native state or alias");
+        return NULL;
+    }
+    PyTypeObject *chain[] = {(PyTypeObject *)value, (PyTypeObject *)PyExc_OSError,
+        (PyTypeObject *)PyExc_ValueError, (PyTypeObject *)PyExc_Exception,
+        (PyTypeObject *)PyExc_BaseException};
+    PyTypeObject *roots[] = {chain[0], chain[1], chain[2], chain[3], chain[4], &PyBaseObject_Type};
+    /* Retain every type before allocating snapshot containers. */
+    for (int i = 0; i < 5; ++i) Py_INCREF(chain[i]);
+    PyObject *snapshots = NULL, *origin = NULL, *result = NULL;
+    for (int i = 0; i < 5; ++i) {
+        PyTypeObject *current = chain[i];
+        PyTypeObject *base = i == 0 ? chain[1] : i < 3 ? chain[3] : i == 3 ? chain[4] : &PyBaseObject_Type;
+        Py_ssize_t base_count = i == 0 ? 2 : 1;
+        int first = i;
+        Py_ssize_t mro_count = i == 0 ? 6 : i < 3 ? 4 : i == 3 ? 3 : 2;
+        if (Py_TYPE(current) != &PyType_Type || current->tp_base != base ||
+            (current->tp_bases == NULL || !PyTuple_CheckExact(current->tp_bases)) || PyTuple_GET_SIZE(current->tp_bases) != base_count ||
+            PyTuple_GET_ITEM(current->tp_bases, 0) != (PyObject *)base ||
+            (i == 0 && PyTuple_GET_ITEM(current->tp_bases, 1) != (PyObject *)chain[2]) ||
+            (current->tp_mro == NULL || !PyTuple_CheckExact(current->tp_mro)) || PyTuple_GET_SIZE(current->tp_mro) != mro_count ||
+            !(current->tp_flags & Py_TPFLAGS_BASE_EXC_SUBCLASS) ||
+            (i == 0 && !(current->tp_flags & Py_TPFLAGS_HEAPTYPE))) {
+            PyErr_SetString(PyExc_TypeError, "IO native exception inheritance layout differs");
+            goto done;
+        }
+        for (Py_ssize_t j = 0; j < mro_count; ++j) {
+            int index = i == 0 ? (int)j : j == 0 ? first : (i < 3 ? 2 + (int)j : i + (int)j);
+            if (PyTuple_GET_ITEM(current->tp_mro, j) != (PyObject *)roots[index]) {
+                PyErr_SetString(PyExc_TypeError, "IO native exception MRO entry differs");
+                goto done;
+            }
+        }
+    }
+    snapshots = PyTuple_New(5);
+    origin = native_owner(definition, interpreter_info.dli_fbase);
+    if (snapshots == NULL || origin == NULL) goto done;
+    for (int i = 0; i < 5; ++i) {
+        PyObject *snapshot = io_type_snapshot(chain[i], interpreter_info.dli_fbase);
+        if (snapshot == NULL) goto done;
+        PyTuple_SET_ITEM(snapshots, i, snapshot);
+    }
+    result = Py_BuildValue("{s:O,s:s,s:O,s:O}", "defining_module", io,
+        "requested_symbol", "UnsupportedOperation", "module_definition_origin", origin,
+        "exception_types", snapshots);
+    if (result && (PyModule_GetDef(io) != definition || PyModule_GetState(io) != state ||
+        memcmp(state, &before, sizeof(before)) != 0 ||
+        PyDict_GetItemString(PyModule_GetDict(io), "UnsupportedOperation") != value)) {
+        PyErr_SetString(PyExc_TypeError, "IO native exception state changed during inspection");
+        Py_CLEAR(result);
+    }
+done:
+    Py_XDECREF(origin); Py_XDECREF(snapshots);
+    for (int i = 0; i < 5; ++i) Py_DECREF(chain[i]);
+    return result;
+#endif
+}
+
 static PyMethodDef methods[] = {
     {"read_numpy_dispatch", read_numpy_dispatch, METH_VARARGS,
      "Read actual sealed NumPy callback bindings; never call them."},
@@ -646,6 +757,8 @@ static PyMethodDef methods[] = {
      "Read actual native dispatch entries/signatures without invocation."},
     {"read_io_type_bindings", read_io_type_bindings, METH_VARARGS,
      "Read original native IO types, inheritance and loaded slot owners without invocation."},
+    {"read_io_exception_bindings", read_io_exception_bindings, METH_VARARGS,
+     "Read actual native IO exception identity, inheritance and slots without invocation."},
     {NULL, NULL, 0, NULL}
 };
 

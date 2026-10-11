@@ -72,6 +72,10 @@ def main():
         environment["CC"],
         "-shared",
         *shlex.split(environment["CFLAGS"]),
+        # CPython inline assertions embed header __FILE__ strings. Normalize
+        # their build location at compilation, never remove bytes from hashing.
+        "-ffile-prefix-map=" + config["actual_include"] + "=/hispa-python/include/python3.12",
+        "-fdebug-prefix-map=" + config["actual_include"] + "=/hispa-python/include/python3.12",
         "-Wl,--build-id=none",
         "-fno-record-gcc-switches",
         "-I" + config["actual_include"],
@@ -85,7 +89,8 @@ def main():
         raise RepairError(
             "native inspector compiler failed; preserve complete build logs"
         )
-    probe = """import importlib.util,sys,numpy as np
+    probe = """import faulthandler;faulthandler.enable()
+import importlib.util,sys,numpy as np
 from numpy._core._multiarray_umath import _ArrayFunctionDispatcher
 spec=importlib.util.spec_from_file_location('_native_admission',sys.argv[1])
 m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
@@ -139,6 +144,42 @@ for alias,original in zip(('StringIO','_TextIOBase','_IOBase'),native_io_types):
 # Strong snapshots survived the alias mutations; no IO instance is constructed.
 assert tuple(row['type'] for row in io_rows[0]['native_types'])==native_io_types
 print('NATIVE_IO_MODULE_STATE_AND_SLOT_OWNERS_PASS')
+exception_original=_io.UnsupportedOperation
+exception_types=(exception_original,OSError,ValueError,Exception,BaseException)
+exception_result=m.read_io_exception_bindings(_io,exception_original)
+assert exception_result['defining_module'] is _io
+assert tuple(row['type'] for row in exception_result['exception_types'])==exception_types
+for row in exception_result['exception_types']:
+    assert row['bases']==row['type'].__bases__ and row['mro']==row['type'].__mro__
+    assert set(row['namespace'])==set(vars(row['type']))
+    assert all(row['namespace'][key] is item for key,item in vars(row['type']).items())
+    for pointer in row['slots'].values():
+        if pointer is not None:assert Path(pointer['path']).resolve()==library
+    for method in row['methods']:assert Path(method['native']['path']).resolve()==library
+class ForeignException(exception_original):pass
+for foreign in (ForeignException,OSError,ValueError,object,object()):
+    try:m.read_io_exception_bindings(_io,foreign)
+    except TypeError:pass
+    else:raise RuntimeError('foreign IO exception accepted')
+try:m.read_io_exception_bindings(types.ModuleType('_io'),exception_original)
+except TypeError:pass
+else:raise RuntimeError('unbacked IO exception module accepted')
+try:
+    _io.UnsupportedOperation=ForeignException
+    try:m.read_io_exception_bindings(_io,exception_original)
+    except TypeError:pass
+    else:raise RuntimeError('changed IO exception alias accepted')
+finally:_io.UnsupportedOperation=exception_original
+# The mutable namespace is inspected, never implicitly admitted as original.
+assert 'hispa_diagnostic_marker' not in vars(exception_original)
+try:
+    exception_original.hispa_diagnostic_marker=object()
+    changed=m.read_io_exception_bindings(_io,exception_original)
+    assert 'hispa_diagnostic_marker' not in exception_result['exception_types'][0]['namespace']
+    assert changed['exception_types'][0]['namespace']['hispa_diagnostic_marker'] is exception_original.hispa_diagnostic_marker
+finally:del exception_original.hispa_diagnostic_marker
+print('NATIVE_IO_EXCEPTION_STATE_AND_NAMESPACE_PASS')
+
 import numba, numba._dynfunc as dynfunc
 assert numba.__version__=='0.60.0'
 @numba.njit(cache=False)
@@ -202,7 +243,7 @@ print('NATIVE_INSPECTOR_READONLY_BINDING_PASS')
     verified = run_logged(
         output / "logs",
         "native-inspector-import",
-        [sys.executable, "-I", "-c", probe, str(extension)],
+        [sys.executable, "-u", "-X", "faulthandler", "-I", "-c", probe, str(extension)],
         environment,
     )
     if (
@@ -232,6 +273,9 @@ print('NATIVE_INSPECTOR_READONLY_BINDING_PASS')
             "native_io_module_state_verified": True,
             "native_io_alias_mutation_rejected": True,
             "native_io_instance_invoked": False,
+            "native_io_exception_state_verified": True,
+            "native_io_exception_alias_mutation_rejected": True,
+            "native_io_exception_namespace_mutation_observed": True,
             "runtime_qualified": False,
             "scientific_evidence": False,
             "successor_authorized": False,

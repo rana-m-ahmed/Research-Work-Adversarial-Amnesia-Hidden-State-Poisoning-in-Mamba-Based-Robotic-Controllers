@@ -143,3 +143,21 @@ def test_bounded_mapping_input_and_batch(payload):
     item, _ = payload
     with pytest.raises(RepairError):
         item.owners((), executable=True)
+
+def test_anonymous_mapping_with_kernel_trailing_delimiter():
+    raw=b"1000-2000 rw-p 00000000 00:00 0 \n"
+    row,=m.parse_maps(raw)
+    assert row['path'] is None and row['inode']==0
+    assert row['start']==0x1000 and row['end']==0x2000
+    with pytest.raises(RepairError):
+        m.payload_mappings((row,),'/admitted/lib.so',(0,0,0))
+
+def test_anonymous_trailing_delimiter_does_not_admit_bad_permissions():
+    with pytest.raises(RepairError):
+        m.parse_maps(b"1000-2000 rw-q 00000000 00:00 0 \n")
+
+def test_named_mapping_path_retains_trailing_path_bytes():
+    row,=m.parse_maps(b"1000-2000 r-xp 00000000 08:01 42 /admitted/lib.so \n")
+    assert row['path']=='/admitted/lib.so '
+    with pytest.raises(RepairError):
+        m.payload_mappings((row,),'/admitted/lib.so',(8,1,42))

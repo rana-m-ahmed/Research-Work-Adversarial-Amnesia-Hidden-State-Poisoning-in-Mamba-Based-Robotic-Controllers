@@ -994,3 +994,12 @@ a qualified exclusive process remains required. IO module/state-to-interpreter
 address binding, UnsupportedOperation semantics, compiled dispatch semantics and
 full production profile admission remain pending. Synthetic portable fixtures
 cannot qualify the pinned Linux runtime or approve a scientific run.
+
+
+### Native inspection and Linux filesystem component evidence
+
+A private no-data CPU diagnostic on managed Python3.12.13 built the native inspector twice and obtained identical binary bytes. It verified original IO type/exception module state and slot owners, rejected foreign aliases, observed mutable exception namespace changes, and rejected Numba dispatch-table drift. The IO reader uses the owned public PyType_GetDict accessor for CPython3.12 static builtin dictionaries; raw tp_dict access is not valid for those types.
+
+The actual Kaggle mapping inventory exposed anonymous rows with a trailing delimiter after inode0. The parser accepts that absent-pathname format while retaining file identity, overlap, deletion, executable ownership and private-mapping checks. Diagnostic path normalization preserves the original dladdr records and checks stable canonical file identity; it never constructs an admitted expectation. Python header build paths are normalized at compilation with GCC prefix maps; full executable bytes remain hashed. Cross-interpreter-prefix reproducibility remains to be measured separately.
+
+The same diagnostic passed actual Linux mapping ownership and ext4 cross-process flock exclusion/release, same-mount rename identity, directory fsync return, and interrupted local retirement preservation. These are component checks. They do not establish power-loss recovery, exclusive process/sole-writer admission, remote restore, complete Numba/IO semantic admission, production resource budgets, production factories or GPU certification. The original V5 C2 FAIL remains final and unchanged.
