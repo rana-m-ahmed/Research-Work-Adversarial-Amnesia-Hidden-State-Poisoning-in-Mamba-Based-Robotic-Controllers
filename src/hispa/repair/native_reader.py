@@ -17,6 +17,15 @@ import types
 from hispa.artifacts.records import canonical_json_hash, sha256_file
 from hispa.repair.artifacts import private_root, write_once
 from hispa.repair.mapped_payload import MAPPED_TYPE, MAPPED_METHODS, MAPPED_NAMESPACE
+from hispa.repair.interpreter_owner import (
+    OWNER_TYPE,
+    OWNER_NAMESPACE,
+    OWNER_METHODS,
+    OWNER_MODULE_NAMESPACE,
+    OWNER_MODULE,
+    DECLARATION,
+    DECLARATION_ANCHORS,
+)
 from hispa.repair.preflight import preflight_stage
 from hispa.repair.protocol import RepairError, digest, load_protocol
 from hispa.repair.record_codec import JSON_CODEC, decode_record
@@ -83,12 +92,24 @@ class NativeDispatchReader:
             "scientific_evidence",
             "successor_authorized",
         }
-        extended = (
+        extended = type(admission) is dict and admission.get("schema_version") in {
+            "hispa-repair-native-inspector-admission/v2",
+            "hispa-repair-native-inspector-admission/v3",
+        }
+        io_enabled = (
             type(admission) is dict
             and admission.get("schema_version")
-            == "hispa-repair-native-inspector-admission/v2"
+            == "hispa-repair-native-inspector-admission/v3"
         )
-        if extended:
+        if io_enabled:
+            required |= {
+                "allowed_operations",
+                "interpreter_payload_kind",
+                "interpreter_payload_path",
+                "interpreter_payload_sha256",
+                "interpreter_owner_paths",
+            }
+        elif extended:
             required |= {"interpreter_library_path", "interpreter_library_sha256"}
         if (
             not digest(expected_admission_hash)
@@ -99,6 +120,7 @@ class NativeDispatchReader:
             not in {
                 "hispa-repair-native-inspector-admission/v1",
                 "hispa-repair-native-inspector-admission/v2",
+                "hispa-repair-native-inspector-admission/v3",
             }
             or admission["decision"] != "NATIVE_DISPATCH_INSPECTOR_ADMITTED"
             or admission["study_id"] != study
@@ -121,15 +143,39 @@ class NativeDispatchReader:
             )
         ):
             raise RepairError("native inspector independent admission differs")
-        if extended and (
-            type(admission["interpreter_library_path"]) is not str
-            or not admission["interpreter_library_path"].startswith("/")
-            or not admission["interpreter_library_path"].endswith(
-                "/libpython3.12.so.1.0"
+        if io_enabled and (
+            type(admission["allowed_operations"]) is not list
+            or any(type(v) is not str for v in admission["allowed_operations"])
+            or admission["allowed_operations"]
+            != ["numpy_dispatch", "io_types", "io_exception"]
+        ):
+            raise RepairError("native IO operation declarations differ")
+        if (
+            extended
+            and not io_enabled
+            and (
+                type(admission["interpreter_library_path"]) is not str
+                or not admission["interpreter_library_path"].startswith("/")
+                or not admission["interpreter_library_path"].endswith(
+                    "/libpython3.12.so.1.0"
+                )
+                or not digest(admission["interpreter_library_sha256"])
             )
-            or not digest(admission["interpreter_library_sha256"])
         ):
             raise RepairError("native interpreter admission fields differ")
+        if io_enabled:
+            self._owner_methods_unchanged()
+            interpreter_path, interpreter_hash, _ = DECLARATION(
+                admission["interpreter_payload_kind"],
+                admission["interpreter_payload_path"],
+                admission["interpreter_payload_sha256"],
+                admission["interpreter_owner_paths"],
+            )
+        elif extended:
+            interpreter_path, interpreter_hash = (
+                admission["interpreter_library_path"],
+                admission["interpreter_library_sha256"],
+            )
         self._source_unchanged(git, audited_head)
         if sys.platform != "linux" or tuple(sys.version_info[:3]) != (3, 12, 13):
             raise RepairError("native inspection requires pinned Linux Python 3.12.13")
@@ -137,8 +183,8 @@ class NativeDispatchReader:
         if extended:
             self._mapping_methods_unchanged()
             interpreter = MAPPED_TYPE(
-                path=admission["interpreter_library_path"],
-                expected_sha256=admission["interpreter_library_sha256"],
+                path=interpreter_path,
+                expected_sha256=interpreter_hash,
             )
             self.mapped_payloads = (interpreter,)
         source = self.repository / "src/hispa/repair/native_admission.c"
@@ -198,6 +244,36 @@ class NativeDispatchReader:
             raise RepairError(
                 "native inspector entry point is not the admitted extension"
             )
+        if io_enabled:
+            io_module = sys.modules.get("_io")
+            if type(io_module) is not types.ModuleType:
+                raise RepairError("original loaded native IO module required")
+            io_types = tuple(
+                vars(io_module).get(symbol)
+                for symbol in (
+                    "StringIO",
+                    "_TextIOBase",
+                    "_IOBase",
+                    "UnsupportedOperation",
+                )
+            )
+            if any(type(value) is not type for value in io_types):
+                raise RepairError("original native IO type aliases required")
+            io_readers = tuple(
+                (symbol, vars(module).get(symbol))
+                for symbol in ("read_io_type_bindings", "read_io_exception_bindings")
+            )
+            if any(
+                type(function) is not types.BuiltinFunctionType
+                or function.__self__ is not module
+                for _, function in io_readers
+            ):
+                raise RepairError(
+                    "IO entry points absent from admitted native extension"
+                )
+            self.io_module = self._io_original_module = io_module
+            self.io_types = self._io_original_types = io_types
+            self.io_readers = self._io_original_readers = io_readers
         if extended:
             self._mapping_methods_unchanged()
             self.mapped_payloads += (
@@ -226,6 +302,20 @@ class NativeDispatchReader:
             self._mapping_baseline(p) for p in self.mapped_payloads
         )
         self._mapping_guard()
+        if io_enabled:
+            self._owner_methods_unchanged()
+            self.interpreter_owners = self._owner_original = OWNER_TYPE(
+                payload=self.mapped_payloads[0],
+                kind=admission["interpreter_payload_kind"],
+                path=admission["interpreter_payload_path"],
+                checksum=admission["interpreter_payload_sha256"],
+                aliases=admission["interpreter_owner_paths"],
+            )
+            self._owner_baseline = (
+                self.interpreter_owners.declared,
+                self.interpreter_owners.baselines,
+            )
+            self._io_guard()
 
     @staticmethod
     def _source_unchanged(git, audited_head):
@@ -387,8 +477,12 @@ class NativeDispatchReader:
             raise RepairError("native mapping providers replaced after admission")
         expected = (
             (
-                self.admission["interpreter_library_path"],
-                self.admission["interpreter_library_sha256"],
+                self.admission["interpreter_payload_path"]
+                if self.admission["schema_version"].endswith("/v3")
+                else self.admission["interpreter_library_path"],
+                self.admission["interpreter_payload_sha256"]
+                if self.admission["schema_version"].endswith("/v3")
+                else self.admission["interpreter_library_sha256"],
             ),
             (str(self.artifact), self.admission["inspector_binary_sha256"]),
             (str(self.native_file), self.admission["numpy_native_sha256"]),
@@ -412,6 +506,223 @@ class NativeDispatchReader:
                 raise RepairError("native mapping provider baseline changed")
             MAPPED_TYPE.guard(payload)
         self._mapping_methods_unchanged()
+
+    def _io_guard(self):
+        """IO is a separately declared ABI inspection operation, never science."""
+        if (
+            self.admission["schema_version"]
+            != "hispa-repair-native-inspector-admission/v3"
+            or self.admission["allowed_operations"]
+            != ["numpy_dispatch", "io_types", "io_exception"]
+            or threading.current_thread() is not self.owner
+            or canonical_json_hash(self.admission) != self.admission_hash
+            or self._stamps() != self.stamps
+            or type(self.module) is not types.ModuleType
+            or sys.modules.get(self.module_name) is not self.module
+            or type(self.io_module) is not types.ModuleType
+            or sys.modules.get("_io") is not self.io_module
+            or self.io_module is not self._io_original_module
+            or type(self.io_types) is not tuple
+            or len(self.io_types) != 4
+            or self.io_types is not self._io_original_types
+            or type(self.io_readers) is not tuple
+            or len(self.io_readers) != 2
+            or self.io_readers is not self._io_original_readers
+        ):
+            raise RepairError("explicit sealed native IO inspection admission required")
+        for symbol, original in zip(
+            ("StringIO", "_TextIOBase", "_IOBase", "UnsupportedOperation"),
+            self.io_types,
+        ):
+            if vars(self.io_module).get(symbol) is not original:
+                raise RepairError("native IO aliases replaced after admission")
+        for symbol, function in self.io_readers:
+            if (
+                vars(self.module).get(symbol) is not function
+                or type(function) is not types.BuiltinFunctionType
+                or function.__self__ is not self.module
+            ):
+                raise RepairError("native IO inspection entry point changed")
+        self._mapping_guard()
+        self._owner_methods_unchanged()
+        bindings = self.interpreter_owners
+        if (
+            type(bindings) is not OWNER_TYPE
+            or set(vars(bindings))
+            != {
+                "payload",
+                "declared",
+                "_original_declared",
+                "baselines",
+                "_original_baselines",
+            }
+            or bindings is not self._owner_original
+            or bindings.payload is not self.mapped_payloads[0]
+            or bindings.declared is not self._owner_baseline[0]
+            or bindings.baselines is not self._owner_baseline[1]
+            or bindings.declared
+            != (
+                self.admission["interpreter_payload_path"],
+                self.admission["interpreter_payload_sha256"],
+                tuple(self.admission["interpreter_owner_paths"]),
+            )
+        ):
+            raise RepairError("interpreter owner provider changed after admission")
+        OWNER_METHODS[2][1](bindings)
+
+    @staticmethod
+    def _owner_methods_unchanged():
+        module = OWNER_MODULE
+        if (
+            type(module) is not types.ModuleType
+            or sys.modules.get("hispa.repair.interpreter_owner") is not module
+            or type(OWNER_TYPE) is not type
+            or OWNER_TYPE.__bases__ != (object,)
+            or OWNER_TYPE.__mro__ != (OWNER_TYPE, object)
+            or type(OWNER_TYPE.__name__) is not str
+            or OWNER_TYPE.__name__ != "InterpreterOwnerBindings"
+            or type(OWNER_TYPE.__qualname__) is not str
+            or OWNER_TYPE.__qualname__ != "InterpreterOwnerBindings"
+            or vars(module).get("MAPPED_TYPE") is not MAPPED_TYPE
+            or vars(module).get("OWNER_MODULE_NAMESPACE") is not OWNER_MODULE_NAMESPACE
+            or set(vars(module))
+            != {name for name, _ in OWNER_MODULE_NAMESPACE} | {"OWNER_MODULE_NAMESPACE"}
+            or any(
+                vars(module).get(name) is not original
+                for name, original in OWNER_MODULE_NAMESPACE
+            )
+            or set(vars(OWNER_TYPE)) != {name for name, _ in OWNER_NAMESPACE}
+            or any(
+                vars(OWNER_TYPE)[name] is not original
+                for name, original in OWNER_NAMESPACE
+            )
+        ):
+            raise RepairError("interpreter owner inspection implementation changed")
+        for name, function, code, defaults, kwdefaults, closure in OWNER_METHODS:
+            if (
+                vars(OWNER_TYPE)[name] is not function
+                or type(function) is not types.FunctionType
+                or function.__code__ is not code
+                or function.__defaults__ is not defaults
+                or function.__kwdefaults__ is not kwdefaults
+                or function.__closure__ is not closure
+                or function.__globals__ is not vars(module)
+            ):
+                raise RepairError("interpreter owner inspection method changed")
+        if (
+            type(DECLARATION) is not types.FunctionType
+            or DECLARATION.__globals__ is not vars(module)
+            or any(
+                a is not b
+                for a, b in zip(
+                    (
+                        DECLARATION.__code__,
+                        DECLARATION.__defaults__,
+                        DECLARATION.__kwdefaults__,
+                        DECLARATION.__closure__,
+                    ),
+                    DECLARATION_ANCHORS,
+                )
+            )
+        ):
+            raise RepairError("interpreter owner declaration implementation changed")
+
+    def read_io_bindings(self, value):
+        """Read owned IO types and mapped native owners, never construct instances.
+
+        Mutable exception namespaces and transitive values remain the governing
+        profile inspector's responsibility. This does not grant type semantics,
+        callback, private data, execution, filesystem or scientific admission.
+        """
+        self._io_guard()
+        if type(value) is not type or not any(value is t for t in self.io_types):
+            raise RepairError("native IO inspection requires an original owned type")
+        exception = value is self.io_types[3]
+        function = self.io_readers[1 if exception else 0][1]
+        result = function(self.io_module, value)
+        self._io_guard()
+        key = "exception_types" if exception else "native_types"
+        if (
+            type(result) is not dict
+            or set(result)
+            != {"defining_module", "requested_symbol", "module_definition_origin", key}
+            or result["defining_module"] is not self.io_module
+            or type(result["requested_symbol"]) is not str
+            or result["requested_symbol"]
+            not in (
+                ("UnsupportedOperation",)
+                if exception
+                else ("StringIO", "_TextIOBase", "_IOBase")
+            )
+            or type(result[key]) is not tuple
+            or len(result[key]) != (5 if exception else 3)
+        ):
+            raise RepairError("native IO inspector returned unexpected bindings")
+        code = []
+        for row in result[key]:
+            if (
+                type(row) is not dict
+                or set(row)
+                != {
+                    "type",
+                    "bases",
+                    "mro",
+                    "namespace",
+                    "slots",
+                    "methods",
+                    "flags",
+                    "basicsize",
+                    "itemsize",
+                    "dictoffset",
+                    "weaklistoffset",
+                    "vectorcall_offset",
+                    "getsets",
+                    "members",
+                }
+                or type(row["type"]) is not type
+                or type(row["slots"]) is not dict
+                or len(row["slots"]) > 128
+                or type(row["methods"]) is not list
+                or len(row["methods"]) > 128
+                or type(row["getsets"]) is not list
+                or len(row["getsets"]) > 128
+            ):
+                raise RepairError("native IO slot snapshot differs from its contract")
+            code.extend(p for p in row["slots"].values() if p is not None)
+            for method in row["methods"]:
+                if type(method) is not dict or set(method) != {
+                    "name",
+                    "flags",
+                    "native",
+                }:
+                    raise RepairError("native IO method row differs")
+                code.append(method["native"])
+            for field in row["getsets"]:
+                if type(field) is not dict or set(field) != {
+                    "name",
+                    "get",
+                    "set",
+                    "closure_address",
+                }:
+                    raise RepairError("native IO getset row differs")
+                if (
+                    type(field["closure_address"]) is not int
+                    or field["closure_address"] != 0
+                ):
+                    raise RepairError(
+                        "native IO getset closure requires separate semantic admission"
+                    )
+                code.extend(field[k] for k in ("get", "set") if field[k] is not None)
+        bindings = self.interpreter_owners
+        normalized_code = OWNER_METHODS[3][1](bindings, tuple(code), executable=True)
+        normalized_origin = OWNER_METHODS[3][1](
+            bindings, (result["module_definition_origin"],), executable=False
+        )
+        self._io_guard()
+        return result, {
+            "executable_owners": normalized_code,
+            "module_definition_owner": normalized_origin[0],
+        }
 
     def accepts(self, value):
         return type(value) is self.dispatcher

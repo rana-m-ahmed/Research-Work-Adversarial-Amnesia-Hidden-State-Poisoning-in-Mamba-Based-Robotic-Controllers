@@ -1003,3 +1003,24 @@ A private no-data CPU diagnostic on managed Python3.12.13 built the native inspe
 The actual Kaggle mapping inventory exposed anonymous rows with a trailing delimiter after inode0. The parser accepts that absent-pathname format while retaining file identity, overlap, deletion, executable ownership and private-mapping checks. Diagnostic path normalization preserves the original dladdr records and checks stable canonical file identity; it never constructs an admitted expectation. Python header build paths are normalized at compilation with GCC prefix maps; full executable bytes remain hashed. Cross-interpreter-prefix reproducibility remains to be measured separately.
 
 The same diagnostic passed actual Linux mapping ownership and ext4 cross-process flock exclusion/release, same-mount rename identity, directory fsync return, and interrupted local retirement preservation. These are component checks. They do not establish power-loss recovery, exclusive process/sole-writer admission, remote restore, complete Numba/IO semantic admission, production resource budgets, production factories or GPU certification. The original V5 C2 FAIL remains final and unchanged.
+
+
+## Explicit interpreter owner declarations
+
+The v3 native inspector interface declares the interpreter payload kind,
+canonical absolute ELF path, exact complete-file SHA256 and allowed raw loader
+paths. A standalone executable is supported alongside the v2 shared-library
+contract. Raw aliases must be declared externally and remain direct leaf links
+to the same canonical file; receiver observations cannot authorize aliases.
+
+Reader guards retain provider class/module/method/code identities, payload
+identity and alias baselines. Altered aliases, executable addresses, helper
+globals or inspection methods fail closed before IO pointer ownership is used.
+Existing v1/v2 records cannot gain IO operations through the new interface.
+
+The private CPU diagnostic can exercise actual mapped pointers and a relocated
+interpreter-prefix build without opening research inputs. Its observed fixture
+declarations are diagnostic only. Full reader construction, IO namespace
+semantics, exclusive process qualification, production runtime/profile admission
+and fresh GPU certification remain required. This interface grants no science
+authority and does not alter the original C2 FAIL.
