@@ -220,6 +220,7 @@ class Inspector:
         if (
             type(value) in (types.FunctionType, types.MethodType)
             or (self.registered(value))
+            or self.native_io(value)
             or self.native(value)
             or _class(value) == "numba.core.registry.CPUDispatcher"
             or (
@@ -356,6 +357,189 @@ class Inspector:
             self.anchor(method)
         return RegisteredTypes.contains(registry, value)
 
+    def native_io(self, value):
+        """Recognize only original types owned by the separately admitted reader."""
+        reader = self.numpy_reader
+        if reader is None or type(value) is not type:
+            return False
+        from hispa.repair.native_reader import NativeDispatchReader
+
+        if type(reader) is not NativeDispatchReader:
+            raise RepairError("native IO semantics requires the exact admitted reader")
+        admission = vars(reader).get("admission")
+        if type(admission) is not dict:
+            raise RepairError("native IO reader admission is not an exact record")
+        if (
+            admission.get("schema_version")
+            != "hispa-repair-native-inspector-admission/v3"
+        ):
+            return False
+        NativeDispatchReader._io_guard(reader)
+        return any(value is original for original in reader.io_types)
+
+    def _io_fields(self, value):
+        """Describe native layout and live namespace; invoke no IO operations.
+
+        This uses the reader's checked pointer snapshot. It supplies semantics
+        for comparison with an independently reviewed expected graph, never
+        derives approval from the current receiver's observed namespace.
+        """
+        from hispa.repair.native_reader import NativeDispatchReader
+
+        reader = self.numpy_reader
+        raw, owners = NativeDispatchReader.read_io_bindings(reader, value)
+        key = "exception_types" if "exception_types" in raw else "native_types"
+        rows = raw[key]
+        pointers = []
+        for row in rows:
+            pointers.extend(p for p in row["slots"].values() if p is not None)
+            pointers.extend(item["native"] for item in row["methods"])
+            for item in row["getsets"]:
+                pointers.extend(item[k] for k in ("get", "set") if item[k] is not None)
+        if len(pointers) != len(owners["executable_owners"]):
+            raise RepairError("IO semantics pointer ownership count differs")
+        checked = {}
+        for pointer, binding in zip(pointers, owners["executable_owners"], strict=True):
+            identity = tuple(
+                pointer[k]
+                for k in ("path", "library_base", "address", "relative_address")
+            )
+            previous = checked.setdefault(identity, binding)
+            if previous != binding:
+                raise RepairError("IO pointer has inconsistent checked owners")
+
+        def native_pointer(pointer):
+            if pointer is None:
+                return None
+            identity = tuple(
+                pointer[k]
+                for k in ("path", "library_base", "address", "relative_address")
+            )
+            if identity not in checked:
+                raise RepairError("IO semantic pointer was not verified")
+            return dict(checked[identity])
+
+        def label(original):
+            if (
+                type(original) is not type
+                or type(original.__module__) is not str
+                or type(original.__qualname__) is not str
+            ):
+                raise RepairError("IO type name is not a standard type namespace")
+            self.anchor(original)
+            return original.__module__ + "." + original.__qualname__
+
+        native_descriptors = (
+            types.MethodDescriptorType,
+            types.WrapperDescriptorType,
+            types.MemberDescriptorType,
+            types.GetSetDescriptorType,
+        )
+        described = []
+        for row in rows:
+            original = row["type"]
+            namespace = row["namespace"]
+            if (
+                type(namespace) is not dict
+                or len(namespace) > 256
+                or any(type(name) is not str for name in namespace)
+            ):
+                raise RepairError("IO semantic namespace exceeds its exact bound")
+            members = {}
+            for name, item in sorted(namespace.items()):
+                self.consume(len(name.encode("utf-8")))
+                self.anchor(item)
+                if type(item) in native_descriptors:
+                    if (
+                        item.__objclass__ is not original
+                        or type(item.__name__) is not str
+                    ):
+                        raise RepairError(
+                            "IO descriptor belongs to a foreign native type"
+                        )
+                    members[name] = {"kind": type(item).__name__, "name": item.__name__}
+                elif type(item) is types.BuiltinFunctionType:
+                    if item.__self__ is not original or type(item.__name__) is not str:
+                        raise RepairError(
+                            "IO native constructor is not owned by its type"
+                        )
+                    members[name] = {
+                        "kind": "native_type_constructor",
+                        "name": item.__name__,
+                    }
+                else:
+                    members[name] = self.value(item)
+            described.append(
+                {
+                    "type": label(original),
+                    "bases": [label(t) for t in row["bases"]],
+                    "mro": [label(t) for t in row["mro"]],
+                    "layout": {
+                        name: row[name]
+                        for name in (
+                            "flags",
+                            "basicsize",
+                            "itemsize",
+                            "dictoffset",
+                            "weaklistoffset",
+                            "vectorcall_offset",
+                        )
+                    },
+                    "namespace": members,
+                    "slots": {
+                        name: native_pointer(pointer)
+                        for name, pointer in sorted(row["slots"].items())
+                    },
+                    "methods": [
+                        {
+                            "name": item["name"],
+                            "flags": item["flags"],
+                            "native": native_pointer(item["native"]),
+                        }
+                        for item in row["methods"]
+                    ],
+                    "getsets": [
+                        {
+                            "name": item["name"],
+                            "get": native_pointer(item["get"]),
+                            "set": native_pointer(item["set"]),
+                            "closure_address": item["closure_address"],
+                        }
+                        for item in row["getsets"]
+                    ],
+                    "members": self._io_member_metadata(row["members"]),
+                }
+            )
+        for original in (reader, reader.io_module, *reader.io_types):
+            self.anchor(original)
+        NativeDispatchReader._io_guard(reader)
+        return {
+            "kind": "native_io_type",
+            "admission_hash": reader.admission_hash,
+            "requested_type": label(value),
+            "types": described,
+            "module_definition_owner": owners["module_definition_owner"],
+        }
+
+    def _io_member_metadata(self, records):
+        # These are newly allocated C diagnostic rows, not live research objects.
+        # Describe their bounded primitives without anchoring fresh row identities.
+        if type(records) is not list or len(records) > 128:
+            raise RepairError("IO native member metadata exceeds its bound")
+        result = []
+        for row in records:
+            if (
+                type(row) is not dict
+                or set(row) != {"name", "type", "offset", "flags"}
+                or type(row["name"]) is not str
+                or len(row["name"].encode("utf-8")) > 255
+                or any(type(row[key]) is not int for key in ("type", "offset", "flags"))
+            ):
+                raise RepairError("IO native member metadata differs")
+            self.consume(len(row["name"].encode("utf-8")))
+            result.append(dict(row))
+        return result
+
     def callable(self, value):
         if type(value) is types.MethodType:
             self.anchor(value.__self__)
@@ -372,7 +556,9 @@ class Inspector:
         self.seen[id(value)] = token
         self.anchor(value)
         self.nodes[token] = None
-        if self.registered(value):
+        if self.native_io(value):
+            fields = self._io_fields(value)
+        elif self.registered(value):
             from hispa.repair.registered_types import RegisteredTypes
 
             registry = self.type_registry

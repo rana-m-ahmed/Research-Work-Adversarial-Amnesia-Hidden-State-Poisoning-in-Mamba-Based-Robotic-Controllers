@@ -1024,3 +1024,34 @@ declarations are diagnostic only. Full reader construction, IO namespace
 semantics, exclusive process qualification, production runtime/profile admission
 and fresh GPU certification remain required. This interface grants no science
 authority and does not alter the original C2 FAIL.
+
+
+## Native IO semantic and TypeManager components
+
+The v3 reader can supply IO semantic graph nodes for the original StringIO,
+TextIOBase, IOBase and UnsupportedOperation types. The graph records verified
+relative native owners, layout, bases/MRO, complete bounded namespace and native
+descriptor metadata. Fresh C snapshot metadata is copied without treating its
+temporary Python identity as research state. Mutable namespaces and unknown
+descriptors fail closed; no IO constructor or getter is invoked. Existing v1/v2
+admissions do not gain this capability.
+
+The native inspector also exposes a bounded pinned Numba0.60.0 TypeManager
+snapshot primitive. The authentic dispatcher, retained genuine capsule and
+qualified destructor must be supplied by an independently qualified caller;
+capsule name alone proves no provenance. This primitive does not admit the
+LLVM engine, compiled entrypoints, CPU type-code meanings, caches or runtime.
+
+Private CPU diagnostic version13 verified 184 conversion rules, three negative
+cases and restoration after an isolated rule mutation. Three full ELF binaries
+were identical across two builds and one relocated interpreter prefix. Real IO
+graph recapture and namespace-mutation rejection passed. This used an explicitly
+manual reader fixture: full reader construction and production profile admission
+remain unqualified. Diagnostics are separate from release certification.
+
+Collection ownership/reopen/export still require local journals. Do not retire
+collection journals between attempts until the separately versioned collection
+custody mode and supervisor reconcile/reopen path are implemented and qualified.
+Existing release mechanics alone do not establish this integration. Production
+resource limits, complete stage wiring, protocol resolution and fresh independently
+reviewed GPU certification remain pending. The original V5 C2 FAIL is unchanged.

@@ -203,6 +203,60 @@ table=m.read_numba_dispatch_table(diagnostic_identity,type(diagnostic_identity),
 assert table['entry_points']==owned and len(table['signature_codes'])==1
 assert table['signature_codes'][0]==(numba.types.float64._code,)
 assert table['argument_names']==('value',)
+# Appended to the isolated setup probe before dispatcher-table destruction.
+import ctypes
+from numba.core.typeconv import _typeconv
+
+manager_wrapper = vars(diagnostic_identity)['_tm']
+capsule = vars(manager_wrapper)['_ptr']
+destructor_reader = ctypes.pythonapi.PyCapsule_GetDestructor
+destructor_reader.argtypes = [ctypes.py_object]
+destructor_reader.restype = ctypes.c_void_p
+destructor = destructor_reader(capsule)
+arguments = (diagnostic_identity, type(diagnostic_identity),
+             native_dispatcher.Dispatcher, capsule, destructor)
+manager = m.read_numba_type_manager(*arguments)
+assert manager['type_manager_address'] == table['type_manager_address']
+assert manager['capsule_destructor_address'] == destructor
+assert Path(manager['capsule_destructor_owner']['path']).resolve() == Path(_typeconv.__file__).resolve()
+rules = manager['conversion_records']
+assert type(rules) is tuple and 0 < len(rules) <= 4096
+assert len({(row[0], row[1]) for row in rules}) == len(rules)
+for from_code, to_code, conversion in rules:
+    observed = _typeconv.check_compatible(capsule, from_code, to_code)
+    if from_code != to_code:
+        assert observed == {3: 'promote', 4: 'safe', 5: 'unsafe'}[conversion]
+assert m.read_numba_type_manager(*arguments)['conversion_records'] == rules
+negative_checks = {}
+def reject_manager(label, args):
+    try:
+        m.read_numba_type_manager(*args)
+    except TypeError:
+        negative_checks[label] = True
+    else:
+        raise RuntimeError('native manager mutation accepted: ' + label)
+reject_manager('foreign_capsule', (*arguments[:3], object(), destructor))
+reject_manager('foreign_destructor', (*arguments[:4], destructor + 1))
+capsule_factory = ctypes.pythonapi.PyCapsule_New
+capsule_factory.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_void_p]
+capsule_factory.restype = ctypes.py_object
+# No destructor: this foreign address is never dereferenced or freed.
+foreign_capsule = capsule_factory(1, b'*tm', None)
+reject_manager('foreign_pointer_before_read', (*arguments[:3], foreign_capsule, destructor))
+row = next(row for row in rules if row[0] != row[1])
+original_code = {3: ord('p'), 4: ord('s'), 5: ord('u')}[row[2]]
+replacement_code = ord('u') if row[2] != 5 else ord('s')
+try:
+    _typeconv.set_compatible(capsule, row[0], row[1], replacement_code)
+    changed = m.read_numba_type_manager(*arguments)
+    assert changed['conversion_records'] != rules
+    assert manager['conversion_records'] == rules
+finally:
+    _typeconv.set_compatible(capsule, row[0], row[1], original_code)
+assert m.read_numba_type_manager(*arguments)['conversion_records'] == rules
+assert len(negative_checks) == 3
+print('NATIVE_TYPE_MANAGER_RULES_AND_DRIFT_PASS', len(rules), negative_checks)
+
 try:m.read_numba_dispatch_table(diagnostic_identity,type(diagnostic_identity),native_dispatcher.Dispatcher,())
 except TypeError:pass
 else:raise RuntimeError('empty owned entry set accepted')

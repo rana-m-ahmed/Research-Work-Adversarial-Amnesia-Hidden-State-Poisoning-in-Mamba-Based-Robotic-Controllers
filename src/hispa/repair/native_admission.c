@@ -373,6 +373,168 @@ native_owner(void *address, void *expected_base)
         "relative_address", (unsigned long long)((uintptr_t)address-(uintptr_t)info.dli_fbase));
 }
 
+/* DRAFT pinned Numba0.60.0 / Linux64 libstdc++ ABI only.
+ * Loader must retain genuine TypeManager/capsule construction provenance and
+ * attest the _typeconv payload/destructor before this primitive is called.
+ * A capsule name or caller-supplied destructor address grants no admission.
+ */
+#define REPAIR_TM_BINS 512
+#define REPAIR_TM_RECORDS 4096
+typedef struct { int from, to, conversion; } RepairConversion;
+typedef struct {
+    RepairVectorHeader bins[REPAIR_TM_BINS];
+    int count;
+} RepairManagerHeader;
+
+static int
+manager_copy(void *pointer, RepairManagerHeader *header,
+             RepairConversion *records, size_t *sizes)
+{
+    if (pointer == NULL || (uintptr_t)pointer % sizeof(void *)) return 0;
+    memcpy(header, pointer, sizeof(*header));
+    if (header->count < 0 || header->count > REPAIR_TM_RECORDS) return 0;
+    size_t total = 0;
+    for (size_t bin = 0; bin < REPAIR_TM_BINS; ++bin) {
+        RepairVectorHeader v = header->bins[bin];
+        if (v.begin == 0) {
+            if (v.end || v.capacity) return 0;
+            sizes[bin] = 0;
+            continue;
+        }
+        /* std::pair<int,int> + enum has four-byte alignment, not 12. */
+        if (v.begin % sizeof(int) || v.begin > v.end || v.end > v.capacity ||
+            (v.end-v.begin) % sizeof(RepairConversion) ||
+            (v.capacity-v.begin) % sizeof(RepairConversion) ||
+            (v.capacity-v.begin)/sizeof(RepairConversion) > REPAIR_TM_RECORDS)
+            return 0;
+        sizes[bin] = (v.end-v.begin)/sizeof(RepairConversion);
+        if (sizes[bin] > REPAIR_TM_RECORDS-total) return 0;
+        if (sizes[bin])
+            memcpy(records+total, (void *)v.begin,
+                   sizes[bin]*sizeof(RepairConversion));
+        for (size_t j = 0; j < sizes[bin]; ++j) {
+            RepairConversion r = records[total+j];
+            if (r.from < 0 || r.to < 0 || r.conversion < 3 || r.conversion > 5 ||
+                (((unsigned int)r.from ^ (unsigned int)r.to) & 511U) != bin)
+                return 0;
+            for (size_t k = 0; k < j; ++k)
+                if (records[total+k].from == r.from && records[total+k].to == r.to)
+                    return 0;
+        }
+        total += sizes[bin];
+    }
+    return total == (size_t)header->count;
+}
+
+static PyObject *
+read_numba_type_manager(PyObject *module, PyObject *args)
+{
+    (void)module;
+#ifndef __linux__
+    (void)args;
+    PyErr_SetString(PyExc_TypeError, "pinned Linux manager ABI required");
+    return NULL;
+#else
+    PyObject *dispatcher, *cpu_type, *native_type, *capsule;
+    unsigned long long destructor_address;
+    if (!PyArg_ParseTuple(args, "OOOOK:read_numba_type_manager", &dispatcher,
+                          &cpu_type, &native_type, &capsule, &destructor_address))
+        return NULL;
+    if (sizeof(void *) != 8 || sizeof(int) != 4 ||
+        sizeof(RepairConversion) != 12 || sizeof(RepairVectorHeader) != 24 ||
+        !PyType_Check(cpu_type) || !PyType_Check(native_type) ||
+        Py_TYPE(dispatcher) != (PyTypeObject *)cpu_type ||
+        !PyObject_TypeCheck(dispatcher, (PyTypeObject *)native_type) ||
+        !PyCapsule_IsValid(capsule, "*tm")) {
+        PyErr_SetString(PyExc_TypeError, "qualified dispatcher and retained manager capsule required");
+        return NULL;
+    }
+    PyTypeObject *base = (PyTypeObject *)native_type;
+    if (base->tp_flags & Py_TPFLAGS_HEAPTYPE ||
+        !(base->tp_flags & Py_TPFLAGS_IMMUTABLETYPE) ||
+        strcmp(base->tp_name, "_dispatcher.Dispatcher") ||
+        base->tp_basicsize != (Py_ssize_t)sizeof(RepairNumbaDispatcher) ||
+        base->tp_itemsize || Py_TYPE(dispatcher)->tp_basicsize < base->tp_basicsize) {
+        PyErr_SetString(PyExc_TypeError, "unsupported dispatcher manager layout");
+        return NULL;
+    }
+    void *pointer = PyCapsule_GetPointer(capsule, "*tm");
+    PyCapsule_Destructor destructor = PyCapsule_GetDestructor(capsule);
+    void *context = PyCapsule_GetContext(capsule);
+    const char *name = PyCapsule_GetName(capsule);
+    RepairNumbaDispatcher original;
+    memcpy(&original, dispatcher, sizeof(original));
+    /* Reject a forged/repointed foreign pointer before dereferencing it. The
+     * actual dispatcher must itself be independently construction-qualified. */
+    if (pointer != original.type_manager || destructor == NULL || context != NULL ||
+        (uintptr_t)destructor != (uintptr_t)destructor_address) {
+        PyErr_SetString(PyExc_TypeError, "capsule differs from retained dispatch manager");
+        return NULL;
+    }
+    RepairManagerHeader header;
+    RepairConversion records[REPAIR_TM_RECORDS];
+    size_t sizes[REPAIR_TM_BINS];
+    /* No Python allocation or callable invocation while copying borrowed data. */
+    if (!manager_copy(pointer, &header, records, sizes)) {
+        PyErr_SetString(PyExc_TypeError, "unsupported native conversion population");
+        return NULL;
+    }
+    PyObject *rows = PyTuple_New(header.count);
+    PyObject *result = NULL;
+    PyObject *destructor_owner = NULL;
+    if (rows == NULL) return NULL;
+    for (int i = 0; i < header.count; ++i) {
+        PyObject *row = Py_BuildValue("(iii)", records[i].from, records[i].to,
+                                      records[i].conversion);
+        if (row == NULL) goto failed;
+        PyTuple_SET_ITEM(rows, i, row);
+    }
+    destructor_owner = native_owner((void *)destructor, NULL);
+    if (destructor_owner == NULL) goto failed;
+    result = Py_BuildValue("{s:O,s:K,s:K,s:O}", "conversion_records", rows,
+        "type_manager_address", (unsigned long long)(uintptr_t)pointer,
+        "capsule_destructor_address", (unsigned long long)(uintptr_t)destructor,
+        "capsule_destructor_owner", destructor_owner);
+    if (result == NULL) goto failed;
+    RepairNumbaDispatcher live;
+    memcpy(&live, dispatcher, sizeof(live));
+    if (Py_TYPE(dispatcher) != (PyTypeObject *)cpu_type ||
+        live.type_manager != pointer || !PyCapsule_IsValid(capsule, "*tm") ||
+        PyCapsule_GetPointer(capsule, "*tm") != pointer ||
+        PyCapsule_GetDestructor(capsule) != destructor ||
+        PyCapsule_GetContext(capsule) != context || PyCapsule_GetName(capsule) != name) {
+        PyErr_SetString(PyExc_TypeError, "manager ownership changed during allocation");
+        goto failed;
+    }
+    RepairManagerHeader current;
+    memcpy(&current, pointer, sizeof(current));
+    /* Compare only declared fields; C++ tail padding is not semantic data.
+     * Reject vector header drift before following any old borrowed buffer. */
+    if (current.count != header.count ||
+        memcmp(current.bins, header.bins, sizeof(header.bins))) {
+        PyErr_SetString(PyExc_TypeError, "conversion headers changed during allocation");
+        goto failed;
+    }
+    size_t total = 0;
+    for (size_t bin = 0; bin < REPAIR_TM_BINS; ++bin) {
+        if (sizes[bin] && memcmp((void *)current.bins[bin].begin, records+total,
+                                sizes[bin]*sizeof(RepairConversion))) {
+            PyErr_SetString(PyExc_TypeError, "conversion rules changed during allocation");
+            goto failed;
+        }
+        total += sizes[bin];
+    }
+    Py_DECREF(rows);
+    Py_DECREF(destructor_owner);
+    return result;
+failed:
+    Py_XDECREF(result);
+    Py_XDECREF(destructor_owner);
+    Py_DECREF(rows);
+    return NULL;
+#endif
+}
+
 static int
 io_slot(PyObject *slots, const char *name, void *pointer, void *owner)
 {
@@ -753,6 +915,8 @@ static PyMethodDef methods[] = {
      "Read actual sealed NumPy callback bindings; never call them."},
     {"read_numba_entrypoint", read_numba_entrypoint, METH_VARARGS,
      "Read actual compiled closure/environment bindings without invocation."},
+    {"read_numba_type_manager", read_numba_type_manager, METH_VARARGS,
+     "Inspect qualified retained manager conversion rules without invocation."},
     {"read_numba_dispatch_table", read_numba_dispatch_table, METH_VARARGS,
      "Read actual native dispatch entries/signatures without invocation."},
     {"read_io_type_bindings", read_io_type_bindings, METH_VARARGS,
